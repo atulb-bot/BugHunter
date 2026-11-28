@@ -12,6 +12,7 @@ import { Helpers } from '../utils/helpers';
 import { SELECTORS } from '../config/selectors';
 import { APP_URL } from '../utils/account-profile';
 import { seen } from '../utils/wait';
+import { pickOption, DropdownError } from '../utils/dropdown';
 
 export interface ProductConfig {
   key: 'FE' | 'OTO1' | 'DS1' | 'OTO2' | 'DS2';
@@ -1104,119 +1105,54 @@ export class ProductsPage {
 
   private lastProjectName = '';
   private retryingPagePick = false;
+  /** "Select / search your project" -> the project BY NAME (utils/dropdown: waits for the 600+ list, re-opens, never another project). */
   private async selectProject(projectName: string): Promise<void> {
     if (projectName) this.lastProjectName = projectName;
     const trigger = this.page.locator('div').filter({ hasText: /^Select \/ search your project$/ }).last();
-    if (!(await seen(trigger, 5000))) {
-      return; // Project already selected / not on this step.
-    }
-    // pick the project BY NAME - "the 2nd option" (newest project) is wrong as soon as anyone creates another project.
-    // The list loads AFTER the dropdown opens (600+ projects): a list with only the placeholder is not ready yet - wait,
-    // and open it again, before deciding the project is not there.
-    const want = (projectName || '').trim().toLowerCase();
-    let options = this.page.locator('[role="listbox"], .absolute.z-10').locator('li, [role="option"], div[class*="cursor-pointer"], p');
-    let texts: string[] = [];
-    let idx = -1;
-    for (let attempt = 1; attempt <= 3 && idx < 0; attempt++) {
-      if (!(await trigger.isVisible().catch(() => false))) return; // picked meanwhile (or the step moved on)
-      const menu = await Helpers.openDropdownAndGetOptions(this.page, trigger, '[role="listbox"], .absolute.z-10', 1);
-      options = menu.locator('li, [role="option"], div[class*="cursor-pointer"], p');
-      const until = Date.now() + 20000;
-      while (Date.now() < until) {
-        texts = (await options.allInnerTexts().catch(() => [] as string[])).map((t) => t.trim());
-        idx = want ? texts.findIndex((t) => t.toLowerCase() === want) : (texts.length > 1 ? 1 : -1);
-        if (idx < 0 && want) idx = texts.findIndex((t) => t.toLowerCase().includes(want));
-        if (idx >= 0) break;
-        await this.page.waitForTimeout(800);
-      }
-      if (idx < 0) {
-        Logger.warn('PRODUCT', `Project "${projectName}" not in the dropdown yet (${texts.length} option(s) after 20 s, try ${attempt}/3) - opening it again.`);
-        await this.page.keyboard.press('Escape').catch(() => {});
-        await this.page.waitForTimeout(1500);
-      }
-    }
-    if (idx < 0) {
+    try {
+      const got = await pickOption(this.page, trigger, { option: projectName, what: 'project', exact: false, waitMs: 20000, attempts: 3, optional: true, triggerMs: 5000,
+        log: (m) => Logger.info('PRODUCT', m) });
+      if (got === null) return; // project already selected / not on this step
+      Logger.info('PRODUCT', `Selected project "${got}".`);
+    } catch (e) {
+      if (!(e instanceof DropdownError)) throw e;
+      Logger.warn('PRODUCT', e.message);
       // never pick "some other project": that wires the product to the wrong pages and every later step fails
       const ok = await waitForManualStep(this.page, `Select the project "${projectName}"`,
         `In "Select / search your project", pick "${projectName}" (the list did not load it), then press Continue.`,
         async () => !(await trigger.isVisible().catch(() => false)));
       if (!ok) throw new Error(`Project "${projectName}" could not be selected in the product's page picker`);
       Logger.info('PRODUCT', `Project "${projectName}" selected by hand.`);
-      return;
     }
-    await options.nth(idx).click({ force: true }).catch(() => {});
-    Logger.info('PRODUCT', `Selected project "${texts[idx] || projectName}" (option ${idx + 1} of ${texts.length}).`);
   }
 
   /**
-   * Opens a page-picker dropdown matching triggerPattern and selects the
-   * option whose text matches targetText (exact match first, case-insensitive
-   * substring as fallback), instead of blindly always taking the 2nd option.
-   * Blind index-1 selection was wiring every product to whatever page
-   * happened to sit 2nd in the list, rather than that product's own page
-   * (e.g. OTO1 was getting "FE Sales" instead of "OTO1 Sales"). Only falls
-   * back to index 1 if no option's text matches targetText at all, so a
-   * naming mismatch degrades instead of silently picking the wrong page.
+   * A page picker ("Select a sales page", checkout, Thank You) -> THIS product's page by name (utils/dropdown).
+   * Exact name first, "contains" next (e.g. "OTO1 Sales (Published)"). Not in the list: the list belongs to another project ->
+   * choose the project again by name and retry once; still not there -> ask (it never takes "the 2nd option": that wired
+   * OTO1 to "FE Sales" before).
    */
   private async pickDropdownOptionByText(triggerPattern: RegExp, targetText: string, description: string): Promise<void> {
     const trigger = this.page.locator('div').filter({ hasText: triggerPattern }).last();
-    if (!(await this.seen(trigger, 5000))) {
-      Logger.warn('PRODUCT', `Dropdown matching ${triggerPattern} not found — ${description} wiring skipped.`);
-      return;
+    try {
+      const got = await pickOption(this.page, trigger, { option: targetText, what: description, exact: false, waitMs: 15000, attempts: 2, optional: true, triggerMs: 5000,
+        log: (m) => Logger.info('PRODUCT', m) });
+      if (got === null) { Logger.warn('PRODUCT', `Dropdown matching ${triggerPattern} not found — ${description} wiring skipped.`); return; }
+      Logger.info('PRODUCT', `Selected ${description} option "${got}".`);
+    } catch (e) {
+      if (!(e instanceof DropdownError)) throw e;
+      if (!this.retryingPagePick && this.lastProjectName) {
+        Logger.warn('PRODUCT', `${e.message} - choosing project "${this.lastProjectName}" again by name and retrying.`);
+        this.retryingPagePick = true;
+        try { await this.selectProject(this.lastProjectName); await this.page.waitForTimeout(1500); return await this.pickDropdownOptionByText(triggerPattern, targetText, description); }
+        finally { this.retryingPagePick = false; }
+      }
+      Logger.warn('PRODUCT', e.message);
+      const ok = await waitForManualStep(this.page, `Select the ${description} "${targetText}"`,
+        `In the ${description} dropdown pick "${targetText}" (it was not in the list: ${e.offered.slice(0, 6).join(', ') || 'empty'}), then press Continue.`,
+        async () => !(await trigger.isVisible().catch(() => false)));
+      if (!ok) throw new Error(`${description} "${targetText}" could not be selected`);
     }
-
-    const menu = await Helpers.openDropdownAndGetOptions(
-      this.page,
-      trigger,
-      '[role="listbox"], .absolute.z-10',
-      1
-    ).catch(() => {
-      return this.page.locator('[role="listbox"], .absolute.z-10').first();
-    });
-
-    const options = menu.locator('li, [role="option"], div[class*="cursor-pointer"], p');
-    // the page list loads after the project is chosen: wait (up to 15 s) for THIS product's page to show before deciding
-    const tl = targetText.toLowerCase();
-    let texts: string[] = [];
-    for (const until = Date.now() + 15000; Date.now() < until;) {
-      texts = (await options.allInnerTexts().catch(() => [] as string[])).map((t) => t.trim());
-      if (texts.some((t) => t.toLowerCase() === tl || t.toLowerCase().includes(tl))) break;
-      await this.page.waitForTimeout(700);
-    }
-    const count = texts.length;
-    if (count < 1) {
-      Logger.warn('PRODUCT', `No options rendered in ${description} dropdown — leaving default selection.`);
-      await this.page.keyboard.press('Escape').catch(() => {});
-      return;
-    }
-
-    // 1. Exact match (case-insensitive).
-    let matchedIndex = texts.findIndex((t) => t.toLowerCase() === targetText.toLowerCase());
-    // 2. Substring match, either direction, as fallback (handles trailing
-    //    labels like "OTO1 Sales (Published)").
-    if (matchedIndex === -1) {
-      matchedIndex = texts.findIndex(
-        (t) => t.toLowerCase().includes(targetText.toLowerCase()) || targetText.toLowerCase().includes(t.toLowerCase())
-      );
-    }
-    if (matchedIndex === -1 && !this.retryingPagePick && this.lastProjectName) {
-      // the page list belongs to another project -> choose the project by name again and retry once
-      Logger.warn('PRODUCT', `"${targetText}" is not in the ${description} list (${texts.join(', ') || 'none'}) - choosing project "${this.lastProjectName}" again by name and retrying.`);
-      await this.page.keyboard.press('Escape').catch(() => {});
-      this.retryingPagePick = true;
-      try { await this.selectProject(this.lastProjectName); await this.page.waitForTimeout(1500); return await this.pickDropdownOptionByText(triggerPattern, targetText, description); }
-      finally { this.retryingPagePick = false; }
-    }
-    if (matchedIndex === -1) {
-      Logger.warn(
-        'PRODUCT',
-        `No option matching "${targetText}" found in ${description} dropdown (options: ${texts.join(', ') || 'none'}) — falling back to 2nd option.`
-      );
-      matchedIndex = count > 1 ? 1 : 0;
-    }
-
-    await options.nth(matchedIndex).click({ force: true });
-    Logger.info('PRODUCT', `Selected ${description} option "${texts[matchedIndex] || targetText}" (index ${matchedIndex} of ${count}).`);
   }
 
   private async clickIfVisible(name: string | RegExp, timeout: number = 6000): Promise<boolean> {
