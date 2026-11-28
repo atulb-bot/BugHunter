@@ -749,3 +749,10 @@ These are already imported. They show on the dashboard under **Imported** and su
 - The funnel checks reuse the funnel saved by **Funnel flows -> Build**, or `FE_URL=...`. `FUNNEL_TYPE=oneclick` switches type (default regular).
 - Decline card `4000 0000 0000 0002`, invalid number `4242 4242 4242 4241`. Good card as always: `4242 4242 4242 4242`, `02 / 36`, `225`.
 - Lead/order counts in Reports and autoresponders are not automated. The test adds a "manual check" note with the email to look up.
+
+## Sharing the code (GitHub)
+- Admin code: `origin` = https://github.com/atulb-bot/BugHunter (branch `main`). `git push` as the atulb-bot account.
+  The older local history (it had logins in it) is the local-only branch `history-private` - never push it.
+- Team edition: `npm run build:team` builds `dist/team-edition` (no BugHunter / QA Lab / admin logins; stops if a secret
+  is found). `npm run team:publish [-- --report-to http://<your-ip>:4179]` builds it and pushes it to
+  https://github.com/atulb-bot/TEST-DASHBOARD (clone kept in `dist/team-repo`; `--repo <url>` for another repo).

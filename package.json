@@ -137,7 +137,8 @@
     "agent:verify": "node agent/verify.mts",
     "agent:setup": "node agent/setup.mts",
     "agent:teardown": "node agent/setup.mts --teardown",
-    "build:team": "node scripts/build-team.mjs"
+    "build:team": "node scripts/build-team.mjs",
+    "team:publish": "node scripts/publish-team.mjs"
   },
   "keywords": [
     "playwright",

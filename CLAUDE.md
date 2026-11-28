@@ -47,7 +47,8 @@ Read `COMMANDS.md` for every script and what it does.
   knowledge re-discovered when older than N days (QA Lab -> Report & knowledge). No model is re-trained.
   **Editions** (`dashboard/edition.js`): admin = this repo; team = `npm run build:team` (scripts/build-team.mjs) -> dist/
   without agent/QA Lab/BugHunter/custom/white-label code, Main suite only, personal data + admin fallback logins removed,
-  build fails if any admin secret is found. **Team sync** (`dashboard/team-sync.js`): team laptops push runs / bugs to the
+  build fails if any admin secret is found; `npm run team:publish` pushes it to the team repo (atulb-bot/TEST-DASHBOARD).
+  Admin code repo: origin = atulb-bot/BugHunter; local branch `history-private` holds old history with logins - never push it. **Team sync** (`dashboard/team-sync.js`): team laptops push runs / bugs to the
   admin's receiver (own port, token, off by default; Settings -> Team sync) or a shared folder; admin sees Team -> Live team.
   Saved tests: `tests/saved/<name>.spec.ts` (from a generated spec) or a preset card (`preset: {base, options}` in
   flows.json) + npm script `saved:<name>`; `gen:<file>` runs a generated spec from `generated/`.
