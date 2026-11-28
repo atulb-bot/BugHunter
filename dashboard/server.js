@@ -770,7 +770,7 @@ function serveFile(res, file, req) {
 // The agent itself is agent/chat/agent.mts (loaded with import(); Node runs the TypeScript directly). Here: the "host" it
 // works through (flows, runs, queue - the same as the dashboard buttons), its endpoints, and what its cards do.
 let agentMod = null;
-const loadAgent = async () => (agentMod ??= await import(require('url').pathToFileURL(path.join(ROOT, 'agent', 'chat', 'agent.mts')).href));
+const loadAgent = async () => { if (!agentMod) { agentMod = await import(require('url').pathToFileURL(path.join(ROOT, 'agent', 'chat', 'agent.mts')).href); agentMod.setApplyHost?.(agentHost); } return agentMod; };
 const readBody = (req) => new Promise((resolve, reject) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 200000) req.destroy(); }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch (e) { reject(e); } }); });
 const FLOW_GROUPS = [[/^funnel:(only|oneclick-path\d|regular-path\d)$/, 'Continue after a failure'], [/^funnel:/, 'Funnel'], [/^membership-inr:/, 'Membership INR'], [/^membership:/, 'Membership USD'],
   [/^single:/, 'Single product'], [/^optin:/, 'Email opt-in'], [/^split:/, 'Split test'], [/^trial:/, 'Free trial'], [/^app:/, 'Apps'], [/^combo:/, 'Combined flows'], [/^affiliate:/, 'Affiliate'],
@@ -847,8 +847,10 @@ else {
   const flush = () => teamSync.flushOutbox(edition.teamConfig()).catch(() => {});
   setTimeout(flush, 5000); setInterval(flush, 5 * 60 * 1000);
 }
-async function performAgentAction(a, defaults) {
+async function performAgentAction(a, defaults, chatId) {
   const d = a.data || {};
+  // Claude Code (this PC) makes a proposed code change in the background; its result comes into the chat as a message
+  if (a.kind === 'code') { const agent = await loadAgent(); return agent.startCodeApply(chatId, a, (kind, t) => broadcast('agent', { chatId, kind, text: t || '' })); }
   if (a.kind === 'run') {
     // closeWhenDone: a BugHunter run must END by itself (no "close the browser to finish"), so its report can follow
     const options = runOptions({ ...(defaults || {}), ...(d.fields || {}), ...(d.account ? { account: d.account } : {}), label: a.title.replace(/^Run:\s*/, ''), closeWhenDone: true });
@@ -909,7 +911,7 @@ async function handleAgent(p, req, res, url) {
   if (p === '/api/agent/chat' && req.method === 'POST') {
     const b = await readBody(req);
     const text = String(b.text || '').trim(); if (!text) return send(res, 400, { error: 'Type a message' });
-    const provider = ['claude', 'gemini', 'ollama'].includes(b.provider) ? b.provider : await agent.defaultProvider();
+    const provider = ['claude', 'gemini', 'ollama', 'claudecode'].includes(b.provider) ? b.provider : await agent.defaultProvider();
     // saved + returned at once; the answer is worked out in the background and pushed to the page as it comes
     let chat; try { chat = agent.beginTurn(b.chatId || null, text, provider); } catch (e) { return send(res, 409, { error: e.message }); }
     send(res, 200, { chat });
@@ -919,7 +921,7 @@ async function handleAgent(p, req, res, url) {
   }
   if (p === '/api/agent/act' && req.method === 'POST') {
     const b = await readBody(req);
-    const c = await agent.act(String(b.chatId || ''), String(b.actionId || ''), !!b.do, (a) => performAgentAction(a, b.defaults));
+    const c = await agent.act(String(b.chatId || ''), String(b.actionId || ''), !!b.do, (a) => performAgentAction(a, b.defaults, String(b.chatId || '')));
     return c ? send(res, 200, c) : send(res, 404, { error: 'No such chat' });
   }
   return send(res, 404, { error: 'Unknown assistant call' });

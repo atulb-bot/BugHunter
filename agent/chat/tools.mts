@@ -20,7 +20,7 @@ export interface Host {
   run(id: string): (RunEntry & { summary?: { steps?: { n: number; title: string; state: string; flow?: string }[]; failures?: { at?: string; reason?: string }[] } }) | null;
   log(id: string): string;
 }
-export interface Action { id: string; kind: 'run' | 'save' | 'delete' | 'choice'; title: string; detail: string; status: 'proposed' | 'done' | 'cancelled' | 'failed'; data: Record<string, unknown>; result?: string; at: number }
+export interface Action { id: string; kind: 'run' | 'save' | 'delete' | 'choice' | 'code'; title: string; detail: string; status: 'proposed' | 'done' | 'cancelled' | 'failed'; data: Record<string, unknown>; result?: string; at: number }
 
 /** JSON-schema tool definitions (shared by Claude and Ollama). */
 export const TOOL_DEFS = [

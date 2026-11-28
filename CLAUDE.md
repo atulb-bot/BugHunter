@@ -21,7 +21,12 @@ Read `COMMANDS.md` for every script and what it does.
   MCP agent mode: `/mcp-verify <run id>`, `/mcp-setup <plan>` (`.claude/commands/`); writes only on `AGENT_WRITE_PROFILE`.
   The dashboard **Assistant**, named "Flexi BugHunter" in the UI (chat) = `agent/chat/agent.mts` + `tools.mts` (loaded by server.js with import(), the
   server passes a "host") and `dashboard/assistant.js`. Its runs / saves / deletes are cards the person must click.
-  Models: Claude (paid) / Gemini (free key, `GEMINI_API_KEY`) / Ollama (local), see `agent/lib/llm.mts`. A turn runs in
+  Models: Claude (paid) / Gemini (free key, `GEMINI_API_KEY`) / Ollama (local), see `agent/lib/llm.mts`.
+  **Claude Code (this PC)** = provider `claudecode` (`agent/chat/claudecode.mts`): the local `claude -p` CLI with the admin's own
+  sign-in (`--model opus`, fallback sonnet; `AGENT_CLAUDECODE_MODEL`). It answers READ-ONLY (Read/Grep/Glob, git status/diff,
+  tsc, test --list); a change ends with `PROPOSE_CHANGES:` -> card kind `code` "Apply changes" -> `startCodeApply` resumes the
+  same session with edit rights in the background (never tests/imported/, no commit, no live runs) and posts the changed files;
+  `PROPOSE_RUN:` -> a normal Run card. Session id per chat in `chat.cc.session`. A turn runs in
   the background: POST `/api/agent/chat` returns the chat at once, progress / tokens / done arrive as `agent` SSE events.
   `agent/explore.mts` (tool explore_app, `npm run agent:explore`) reads the live app read-only with the profile's saved
   session (logs in by itself and saves that session when there is none); Create/Add clicks only on `AGENT_WRITE_PROFILE`

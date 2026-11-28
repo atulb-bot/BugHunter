@@ -19,9 +19,10 @@ import { REPORTS_DIR } from '../lib/env.mts';
 import { ollamaModel, geminiGenerate, hasGeminiKey, GEMINI_MODEL, loadClaudeSdk } from '../lib/llm.mts';
 import { TOOL_DEFS, runTool, type Host, type Action } from './tools.mts';
 import { guideFor } from '../lib/guides.mts';
+import { claudeCodeVersion, CC_MODEL, runClaudeCode, readMarkers, APPLY_PROMPT, gitSnapshot, changedSince } from './claudecode.mts';
 import { learnedText } from '../qa/learn.mts';
 
-export type ChatProvider = 'claude' | 'gemini' | 'ollama';
+export type ChatProvider = 'claude' | 'gemini' | 'ollama' | 'claudecode';
 /** A finished run, as a report card in the chat (built by code from the run record + log, so every fact and link is real). */
 export interface RunReport {
   id: string; script: string; title: string; status: string; seconds: number; profile: string;
@@ -29,13 +30,13 @@ export interface RunReport {
   checks: string[]; links: { label: string; href: string; kind: 'log' | 'report' | 'shot' | 'video' | 'trace' }[]; urls: { label: string; url: string }[];
 }
 export interface ChatMessage { role: 'user' | 'assistant' | 'note'; text: string; at: number; actions?: string[]; tools?: string[]; model?: string; report?: RunReport; hidden?: boolean }
-export interface Chat { id: string; title: string; created: number; updated: number; provider: ChatProvider; messages: ChatMessage[]; actions: Action[]; busy?: { since: number } }
+export interface Chat { id: string; title: string; created: number; updated: number; provider: ChatProvider; messages: ChatMessage[]; actions: Action[]; busy?: { since: number }; cc?: { session?: string } }
 /** 'note' stays inside the turn: added under the answer by code (not sent to the page as an event) */
 export type Emit = (kind: 'progress' | 'token' | 'done' | 'note', text?: string) => void;
 
 const CHATS_DIR = path.join(REPORTS_DIR, 'chats');
 // a new test can take find -> details -> explore (x2) -> generate -> read -> propose: room for that, then a summary
-const MAX_ROUNDS: Record<ChatProvider, number> = { claude: 16, gemini: 16, ollama: 8 };
+const MAX_ROUNDS: Record<ChatProvider, number> = { claude: 16, gemini: 16, ollama: 8, claudecode: 1 };
 const TOOL_OUT_MAX = 3000;
 const STALE_BUSY_MS = 15 * 60e3;
 
@@ -113,7 +114,7 @@ export async function defaultProvider(): Promise<ChatProvider> {
 }
 export async function providerInfo() {
   return { defaultProvider: await defaultProvider(), claude: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN), claudeModel: process.env.AGENT_CLAUDE_MODEL || 'claude-opus-5-5',
-    gemini: hasGeminiKey(), geminiModel: GEMINI_MODEL(), ollama: await ollamaModel() };
+    gemini: hasGeminiKey(), geminiModel: GEMINI_MODEL(), ollama: await ollamaModel(), claudeCode: claudeCodeVersion(), claudeCodeModel: CC_MODEL() };
 }
 
 /** The conversation as plain turns (what was said, what happened to the cards) - provider independent. */
@@ -274,6 +275,81 @@ async function turnGemini(c: Chat, ctx: string, host: Host, propose: Propose, em
 }
 
 // ---------- Ollama (/api/chat tools, streamed) ----------
+/** Claude Code (this PC): the local CLI answers READ-ONLY; a code change becomes an "Apply changes" card, a run a Run card. */
+async function turnClaudeCode(c: Chat, ctx: string, host: Host, propose: Propose, emit: Emit) {
+  const v = claudeCodeVersion();
+  if (!v) return { text: 'Claude Code is not installed on this PC (winget install Anthropic.ClaudeCode, then sign in once with `claude` in a terminal). Switch this chat to Gemini meanwhile.', used: [], model: 'claude code' };
+  const msgs = c.messages.filter((m) => !m.hidden);
+  const lastUser = msgs.filter((m) => m.role === 'user').at(-1)?.text || '';
+  let prompt: string;
+  if (c.cc?.session) {
+    // same Claude Code session: only what is new since its last answer (the person's message + dashboard notes, e.g. a finished run)
+    const lastA = msgs.map((m) => m.role).lastIndexOf('assistant');
+    const fresh = msgs.slice(lastA + 1).map((m) => (m.role === 'note' ? `[dashboard: ${m.text}]` : m.text)).join('\n\n');
+    prompt = `${fresh || lastUser}\n\n${ctx}`;
+  } else {
+    const earlier = transcript(c, 10).slice(0, -1).map((m) => `${m.role === 'user' ? 'Person' : 'BugHunter'}: ${m.content}`).join('\n\n').slice(-6000);
+    prompt = `${earlier ? `Earlier in this chat (other models answered):\n${earlier}\n\n---\n` : ''}The person now says:\n${lastUser}\n\n${ctx}`;
+  }
+  emit('progress', `Claude Code (${CC_MODEL()}) is reading the project…`);
+  let r = await runClaudeCode({ prompt, mode: 'ask', resume: c.cc?.session, onProgress: (s) => emit('progress', s) });
+  // a session that can no longer be resumed: start a new one once
+  if (r.isError && c.cc?.session && /session|resume|not found/i.test(r.text)) { delete c.cc.session; r = await runClaudeCode({ prompt: `${lastUser}\n\n${ctx}`, mode: 'ask', onProgress: (s) => emit('progress', s) }); }
+  if (r.sessionId) c.cc = { ...(c.cc || {}), session: r.sessionId };
+  const m = readMarkers(r.text);
+  let text = m.text;
+  if (m.change && !r.isError) {
+    propose({ kind: 'code', title: `Apply changes: ${m.change}`, detail: 'Claude Code makes this change in the project (never tests/imported/, no commit, no live test runs), then checks it with npx tsc and the test list. Review the files afterwards in VS Code (Source Control).', data: { session: r.sessionId, summary: m.change } });
+  }
+  if (m.run && !r.isError) {
+    const res = await runTool(host, 'propose_run', { script: m.run, why: 'proposed by Claude Code' }, propose).catch((e) => String(e));
+    if (!/^Proposed/.test(res)) text += `\n\n(Run card not shown: ${res.split('\n')[0]})`;
+  }
+  if (r.denials.length) text += `\n\n_Claude Code wanted to do more than reading (${[...new Set(r.denials)].slice(0, 4).join('; ')}) - that needs an Apply card or a Run card._`;
+  return { text: text || '(no answer)', used: r.tools.length ? ['claude code'] : [], model: `Claude Code · ${r.model} · ${r.seconds}s` };
+}
+
+/**
+ * The person clicked "Apply changes": the same Claude Code session continues WITH edit rights, in the background
+ * (minutes). Progress goes to the page as agent events; the result (what changed + the checks) becomes a chat message.
+ */
+const applying = new Set<string>();
+export function startCodeApply(chatId: string, a: Action, emit: Emit): string {
+  const session = String((a.data || {}).session || '');
+  if (!session) throw new Error('no Claude Code session to continue (ask again in a Claude Code chat)');
+  if (applying.has(chatId)) throw new Error('Claude Code is already changing code for this chat');
+  const c0 = getChat(chatId); if (!c0) throw new Error('chat is gone');
+  applying.add(chatId);
+  const before = gitSnapshot();
+  (async () => {
+    // after the card's own save (act() writes the chat right after this returns), mark the chat busy
+    await new Promise((r) => setTimeout(r, 300));
+    { const cb = getChat(chatId); if (cb) { cb.busy = { since: Date.now() }; saveChat(cb); } }
+    emit('progress', 'Claude Code is making the changes…');
+    const r = await runClaudeCode({ prompt: APPLY_PROMPT, mode: 'apply', resume: session, onProgress: (s) => emit('progress', s) });
+    const changed = changedSince(before);
+    const c = getChat(chatId) || c0;
+    if (r.sessionId) c.cc = { ...(c.cc || {}), session: r.sessionId };
+    const m = readMarkers(r.text);
+    const files = changed.length ? `\n\n**Files changed** (review them in VS Code -> Source Control; nothing is committed):\n${changed.map((f) => `- \`${f}\``).join('\n')}` : '\n\n_No file was changed._';
+    const imported = changed.some((f) => /tests\/imported\//.test(f)) ? '\n\n⚠ A file in tests/imported/ changed - check it (those are your own scripts).' : '';
+    const denied = r.denials.length ? `\n\n_Not allowed: ${[...new Set(r.denials)].slice(0, 4).join('; ')}_` : '';
+    c.messages.push({ role: 'assistant', text: `${r.isError ? '⚠ ' : ''}${m.text}${files}${imported}${denied}`, at: Date.now(), tools: ['claude code'], model: `Claude Code · ${r.model} · ${r.seconds}s` });
+    const proposed: string[] = [];
+    if (m.run) {
+      const host = applyHost; const res = host ? await runTool(host, 'propose_run', { script: m.run, why: 'verify the change Claude Code made' }, (x) => { const act: Action = { ...x, id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, status: 'proposed', at: Date.now() }; c.actions.push(act); proposed.push(act.id); return act; }).catch(() => '') : '';
+      if (proposed.length) c.messages[c.messages.length - 1].actions = proposed;
+      else if (res) c.messages[c.messages.length - 1].text += `\n\n(Suggested run: ${m.run})`;
+    }
+    delete c.busy; saveChat(c);
+  })().catch((e) => { const c = getChat(chatId); if (c) { c.messages.push({ role: 'assistant', text: `Claude Code stopped: ${(e as Error).message}`, at: Date.now(), model: 'Claude Code' }); delete c.busy; saveChat(c); } })
+    .finally(() => { applying.delete(chatId); emit('done'); });
+  return 'Claude Code started making the changes - its result appears below when it is done (a few minutes).';
+}
+let applyHost: Host | null = null;
+/** The dashboard's host, for Run cards proposed after an apply. */
+export function setApplyHost(h: Host) { applyHost = h; }
+
 async function turnOllama(c: Chat, ctx: string, host: Host, propose: Propose, emit: Emit) {
   const model = await ollamaModel();
   if (!model) return { text: 'Ollama is not running (or has no model). Start Ollama, or switch this chat to Gemini.', used: [], model: 'ollama' };
@@ -360,7 +436,7 @@ export async function runTurn(host: Host, chatId: string, emitOut: Emit): Promis
     const T0 = Date.now(); const tlog = (m: string) => { if (process.env.AGENT_TIMING) console.log('[timing] ' + (Date.now() - T0) + ' ms ' + m); };
     tlog('turn start'); emit('progress', 'looking up flows and runs…');
     const ctx = await prefetch(host, c.messages.filter((m) => m.role === 'user').at(-1)?.text || '', propose, c); tlog('prefetch done (' + ctx.length + ' chars)');
-    result = c.provider === 'claude' ? await turnClaude(c, ctx, host, propose, emit) : c.provider === 'gemini' ? await turnGemini(c, ctx, host, propose, emit) : await turnOllama(c, ctx, host, propose, emit);
+    result = c.provider === 'claudecode' ? await turnClaudeCode(c, ctx, host, propose, emit) : c.provider === 'claude' ? await turnClaude(c, ctx, host, propose, emit) : c.provider === 'gemini' ? await turnGemini(c, ctx, host, propose, emit) : await turnOllama(c, ctx, host, propose, emit);
   } catch (e) {
     let why = (e as Error).message;
     const st = (e as { status?: number }).status, nm = (e as Error).name;
@@ -398,6 +474,7 @@ export async function runTurn(host: Host, chatId: string, emitOut: Emit): Promis
   if (notes.length) result.text += `\n\n${notes.join('\n\n')}`;
   const fresh = getChat(chatId) || c; // keep anything that changed meanwhile (e.g. a note from a finished run)
   fresh.actions = [...fresh.actions.filter((a) => !c.actions.some((x) => x.id === a.id)), ...c.actions];
+  if (c.cc) fresh.cc = c.cc; // the Claude Code session of this chat
   fresh.messages.push({ role: 'assistant', text: result.text, at: Date.now(), ...(proposed.length ? { actions: proposed } : {}), ...(result.used.length ? { tools: result.used } : {}), model: result.model });
   delete fresh.busy;
   saveChat(fresh);
