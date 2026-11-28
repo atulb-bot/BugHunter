@@ -65,23 +65,26 @@ document.addEventListener('click', (e) => { const r = e.target.closest('[data-tl
 /* ---------- Settings: Team sync (admin) / Team (team) ---------- */
 async function renderEditionSettings() {
   const host = document.getElementById('settingsView'); if (!host || API === null) return;
-  let panel = document.getElementById('edSettings'); if (!panel) { panel = document.createElement('section'); panel.id = 'edSettings'; panel.className = 'glass panel'; host.prepend(panel); }
+  // a small, collapsed panel at the END of Settings (it was a big block at the top)
+  let panel = document.getElementById('edSettings'); if (!panel) { panel = document.createElement('section'); panel.id = 'edSettings'; panel.className = 'glass panel ts-mini'; panel.dataset.stab = 'team'; }
+  if (panel.parentNode !== host || host.lastElementChild !== panel) host.appendChild(panel);
+  const open = panel.querySelector('details') ? panel.querySelector('details').open : true; // its own Settings tab: open by default
   if (EDITION === 'team') {
     let info = EDITION_INFO; try { info = await (await api('/api/edition')).json(); } catch { /* keep */ }
-    panel.innerHTML = `<h3>Team</h3><p class="muted"><small>This is the team edition. Every finished run and every bug you report is sent to the admin's dashboard${info.reportTo ? ` (${esc(info.reportTo)})` : ''}. ${info.outbox ? `<b>${info.outbox}</b> waiting to be sent (admin not reachable).` : ''}</small></p>
-      <div class="qa-erow qa-edit"><label>Your name (as the admin sees it)<input class="search" id="edMember" value="${esc(info.member || '')}" placeholder="e.g. Priya"></label></div>
-      <div class="qa-acts"><button class="btn sm go" type="button" data-ed-save>Save</button><button class="btn sm" type="button" data-ed-test>Test connection</button>${info.configured ? '' : ' <small class="qa-err">No admin address set - ask the admin for a new team edition.</small>'}</div>`;
+    panel.innerHTML = `<details ${open ? 'open' : ''}><summary><b>Team</b> <span class="qa-b ${info.configured ? 'ok' : 'bad'}">${info.configured ? 'sending to admin' : 'no admin address'}</span>${info.outbox ? ` <small class="muted">${info.outbox} waiting</small>` : ''}</summary>
+      <div class="ts-row" title="Every finished run and bug you report is sent to the admin's dashboard${info.reportTo ? ` (${esc(info.reportTo)})` : ''}"><input class="search" id="edMember" value="${esc(info.member || '')}" placeholder="Your name (shown to the admin)">
+        <button class="btn sm go" type="button" data-ed-save>Save</button><button class="btn sm" type="button" data-ed-test>Test</button></div></details>`;
     return;
   }
   let s = {}; try { s = await (await api('/api/team-sync')).json(); } catch { /* not available */ }
   const addr = (s.lan || []).map((ip) => `http://${ip}:${s.port}`);
-  panel.innerHTML = `<h3>Team sync <small class="muted">${s.running ? `receiving on port ${s.port}` : 'off'}</small></h3>
-    <p class="muted"><small>Team laptops run the <b>team edition</b> (no BugHunter, no QA Lab, Main suite only). Each of their finished runs and bugs is sent here and shows under Team -> Live team. The dashboard itself stays private; only the receiver below listens on the network and it accepts nothing without the token.</small></p>
-    <div class="qa-erow qa-edit"><label><span><input type="checkbox" id="tsOn" ${s.enabled ? 'checked' : ''}> Receive team results</span></label><label>Port<input class="search" id="tsPort" type="number" value="${esc(s.port || 4179)}"></label>
-      <label>Or a shared folder (Google Drive / OneDrive / network share)<input class="search" id="tsFolder" value="${esc(s.folder || '')}" placeholder="G:\\Shared drives\\QA\\team-inbox"></label></div>
-    ${s.enabled ? `<p><small>Team laptops send to: ${addr.map((a) => `<code>${esc(a)}</code>`).join(' or ') || '(no network address found)'} - on the same network (office Wi-Fi / VPN). From outside, use a tunnel (e.g. Cloudflare Tunnel) to port ${esc(s.port)} or the shared folder.<br>Token: <code class="pii" title="click to see">${esc(s.token || '')}</code></small></p>` : ''}
-    <div class="qa-acts"><button class="btn sm go" type="button" data-ts-save>Save</button>${s.enabled ? '<button class="btn sm" type="button" data-ts-token title="Old team editions stop sending until rebuilt">New token</button>' : ''}</div>
-    <p class="muted"><small>Build the team edition: <code>npm run build:team</code> (uses the address + token above) or <code>npm run build:team -- --report-to "G:\\Shared drives\\QA\\team-inbox" --zip</code>. Share the <code>dist/team-edition</code> folder / zip - it contains no admin features and no admin logins (the build checks).</small></p>`;
+  panel.innerHTML = `<details ${open ? 'open' : ''}><summary><b>Team sync</b> <span class="qa-b ${s.running ? 'ok' : ''}">${s.running ? `receiving · port ${esc(s.port)}` : 'off'}</span>
+      <span class="ts-help" title="Team laptops run the team edition (no BugHunter / QA Lab, Main suite only). Their finished runs and bugs arrive here (Team -> Live team). Only this receiver listens on the network, and it needs the token. Build + share it with: npm run team:publish (or npm run build:team -- --zip).">?</span></summary>
+    <div class="ts-row"><label class="ts-on"><input type="checkbox" id="tsOn" ${s.enabled ? 'checked' : ''}> Receive</label>
+      <input class="search ts-port" id="tsPort" type="number" value="${esc(s.port || 4179)}" title="Port">
+      <input class="search ts-folder" id="tsFolder" value="${esc(s.folder || '')}" placeholder="or a shared folder (G:\\Shared drives\\QA\\team-inbox)" title="Shared folder instead of the network (Google Drive / OneDrive / share)">
+      <button class="btn sm go" type="button" data-ts-save>Save</button>${s.enabled ? '<button class="btn sm" type="button" data-ts-token title="Old team editions stop sending until rebuilt">New token</button>' : ''}</div>
+    ${s.enabled ? `<div class="ts-info"><small>Send to ${addr.map((a) => `<code>${esc(a)}</code>`).join(' / ') || '(no network address)'} · token <code class="pii" title="click to see">${esc(s.token || '')}</code></small></div>` : ''}</details>`;
 }
 document.addEventListener('click', async (e) => {
   if (view !== 'settings') return; const q = (s) => e.target.closest(s);

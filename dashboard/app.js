@@ -1665,6 +1665,34 @@ function renderSettings() {
     const r = await api('/api/my-details', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     if (r && r.ok) { toast('Saved: the next runs use these details'); renderSettings(); } else toast((r && (await r.json()).error) || 'Could not save');
   };
+  settingsTabs(box);
+}
+
+/* ---------- Settings tabs: one group at a time instead of 12 stacked panels (the sections themselves are unchanged) ---------- */
+const SETTINGS_TABS = [
+  ['general', 'General', /^(Defaults for new runs|While a run is going|Notifications)/i],
+  ['appearance', 'Appearance', /^Appearance/i],
+  ['accounts', 'Accounts', /^(My details|Test account|White label)/i],
+  ['products', 'Products', /^Product setup/i],
+  ['team', 'Team', /^Team/i],
+  ['ai', 'AI', /^AI prompts/i],
+  ['data', 'Data & help', /^(Data|Guided tour|About)/i],
+];
+function settingsTabs(box) {
+  for (const sec of box.querySelectorAll('section.panel')) {
+    if (sec.dataset.stab) continue;
+    const h = ((sec.querySelector('h3') || {}).textContent || '').trim();
+    const t = SETTINGS_TABS.find(([, , re]) => re.test(h)); sec.dataset.stab = t ? t[0] : 'general';
+  }
+  const present = new Set([...box.querySelectorAll('section[data-stab]')].map((s) => s.dataset.stab)); present.add('team'); // Team sync panel arrives a moment later
+  const tabs = SETTINGS_TABS.filter(([k]) => present.has(k));
+  let cur = pref('ff-settings-tab', 'general'); if (!tabs.some(([k]) => k === cur)) cur = 'general';
+  box.dataset.stab = cur;
+  let bar = box.querySelector('.stabs');
+  if (!bar) { bar = document.createElement('nav'); bar.className = 'stabs'; bar.setAttribute('aria-label', 'Settings sections'); box.prepend(bar); }
+  bar.innerHTML = tabs.map(([k, n]) => `<button type="button" data-stab-go="${k}" aria-pressed="${k === cur}">${n}</button>`).join('');
+  bar.onclick = (e) => { const b = e.target.closest('[data-stab-go]'); if (!b) return; setPref('ff-settings-tab', b.dataset.stabGo); box.dataset.stab = b.dataset.stabGo;
+    bar.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); window.scrollTo({ top: 0 }); };
 }
 document.addEventListener('click', (e) => { if (e.target.closest('#sWall .wp-opt') && view === 'settings') setTimeout(renderSettings, 50); });
 
