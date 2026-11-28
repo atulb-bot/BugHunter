@@ -50,6 +50,12 @@ fs.writeFileSync(path.join(OUT, 'dashboard', 'runs', 'README.txt'), 'Run history
 
 // the admin's fallback login / details are blanked (each team member sets their own in Settings -> My details)
 edit('utils/affiliate-config.ts', (s) => s.replace(/const DEFAULT_VENDOR: AffAccount = \{[^}]*\};/, "const DEFAULT_VENDOR: AffAccount = { name: 'Vendor', email: '', password: '' };"));
+// a clone of the team repo has no edition.json (git-ignored: it holds the receiver token) - the copy is ALWAYS the team edition
+edit('dashboard/edition.js', (s) => {
+  const o = s.replace("const EDITION = cfg.edition === 'team' ? 'team' : 'admin';", "const EDITION = 'team'; // team build: always the team edition (edition.json only holds member / receiver settings)");
+  if (o === s) throw new Error('build-team: could not pin the team edition in dashboard/edition.js');
+  return o;
+});
 edit('utils/my-details.ts', (s) => s.replace(/testEmail:\s*'[^']*'/, "testEmail: ''").replace(/firstName:\s*'[^']*'/, "firstName: ''").replace(/phone:\s*'[^']*'/, "phone: ''"));
 // credentials file (git-ignored in the repo): from the member's own login, never the admin's
 fs.mkdirSync(path.join(OUT, 'config'), { recursive: true });
@@ -100,7 +106,7 @@ const secrets = [];
 const myd = readJson(path.join(ROOT, 'my-details.json'), {}); const aff = readJson(path.join(ROOT, 'affiliate-accounts.json'), {}); const mcp = readJson(path.join(ROOT, 'mcp-accounts.json'), {}); const wl = readJson(path.join(ROOT, 'whitelabel-account.json'), {});
 const envTxt = (() => { try { return fs.readFileSync(path.join(ROOT, '.env'), 'utf8'); } catch { return ''; } })();
 for (const v of [myd.loginEmail, myd.loginPassword, myd.testEmail, wl.email, wl.password, ...[aff.vendor, ...(aff.affiliates || [])].flatMap((x) => (x && typeof x === 'object' ? [x.email, x.password] : [])), ...((mcp.accounts || []).flatMap((a) => [a.email, a.password])),
-  ...[...envTxt.matchAll(/^[A-Z_]*(KEY|TOKEN|SECRET|PASSWORD)[A-Z_]*=(.+)$/gm)].map((m) => m[2].trim())]) if (v && String(v).length >= 6) secrets.push(String(v));
+  ...[...envTxt.matchAll(/^[A-Z_]*(KEY|TOKEN|SECRET|PASSWORD)[A-Z_]*=(.+)$/gm)].map((m) => m[2].trim())]) if (v && String(v).length >= 6 && !/^\d{1,7}$/.test(String(v))) secrets.push(String(v)); // short all-digit values (e.g. 123456) are everyday test data in the code (OTPs, phones) - the admin chose to allow them
 const found = [];
 (function scan(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
