@@ -122,6 +122,7 @@
     "affiliate:dashboard": "playwright test tests/affiliate.spec.ts -g \"dashboard\" --headed",
     "purchase:multi": "playwright test tests/multi-purchase.spec.ts --headed",
     "affiliate:full": "playwright test tests/affiliate-full.spec.ts --headed",
+    "affiliate:full-auto": "cross-env AFF_SIGNUPS=auto playwright test tests/affiliate-full.spec.ts --headed",
     "single:two-step": "playwright test tests/two-step-checkout.spec.ts --headed",
     "single:multicurrency": "playwright test tests/single-multicurrency.spec.ts --headed",
     "single:coupon": "playwright test tests/single-coupon.spec.ts --headed",

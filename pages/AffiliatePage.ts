@@ -5,10 +5,13 @@ import { waitForManualStep } from '../utils/manual-assist';
 import { payOnStripeCheckout, payWithGateway, checkoutFormBox } from '../utils/stripe-checkout';
 import { AffAccount, AffiliateConfig } from '../utils/affiliate-config';
 import { APP_URL } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 export type CookieType = 'absolute' | 'regular' | 'last';
 const COOKIE_OPTION: Record<CookieType, RegExp> = { absolute: /^Absolute Hard Coding/i, regular: /^Regular Hard Coding/i, last: /^Last Cookie/i };
 const APP = `${APP_URL}`;
+/** AFF_SIGNUPS=auto (npm run affiliate:full-auto): new sign-ups are approved automatically, the vendor clicks nothing. */
+export const AUTO_SIGNUPS = () => /^auto/i.test(process.env.AFF_SIGNUPS || '');
 /** A browser with NOTHING carried over (not even the project's saved login session). */
 const CLEAN = { viewport: { width: 1440, height: 900 }, storageState: { cookies: [], origins: [] } };
 
@@ -21,8 +24,8 @@ export async function loginFresh(browser: Browser, acc: AffAccount): Promise<{ c
   const emailBox = page.getByRole('textbox', { name: 'Email ID' });
   if (!(await emailBox.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false))) {
     Logger.warn('AFFILIATE', 'A different account was logged in - logging out first');
-    await page.getByRole('menu').first().click({ timeout: 10000 }).catch(() => {});
-    await page.getByRole('menuitem', { name: 'Log Out' }).click({ timeout: 10000 }).catch(() => {});
+    await page.getByRole('menu').first().click({ timeout: 10000 }).catch(softFail('AffiliatePage.ts:27 click { timeout: 10000 }'));
+    await page.getByRole('menuitem', { name: 'Log Out' }).click({ timeout: 10000 }).catch(softFail('AffiliatePage.ts:28 click { timeout: 10000 }'));
     await ctx.clearCookies().catch(() => {});
     await page.goto(`${APP}/login`, { waitUntil: 'domcontentloaded' });
     await emailBox.waitFor({ state: 'visible', timeout: 30000 });
@@ -113,7 +116,7 @@ export class AffiliateVendor {
   }
   private async setOptionsDialog(cookie: CookieType) {
     const p = this.page; const dlg = p.getByRole('dialog').last();
-    await this.pickInDialog('New sign-ups', /^I approve each affiliate$/i, 'New sign-ups');
+    await this.pickInDialog('New sign-ups', AUTO_SIGNUPS() ? /automatic/i : /^I approve each affiliate$/i, 'New sign-ups');
     const radio = { last: /^Last click/i, absolute: /^First referral, hard coded/i, regular: /^Last referral, hard coded/i }[cookie];
     await dlg.getByRole('radio', { name: radio }).check({ force: true });
     await p.waitForTimeout(600);
@@ -160,7 +163,7 @@ export class AffiliateVendor {
       const dlg = p.getByRole('dialog').getByRole('heading', { name: /^Affiliate commissions$/i }).first();
       if (await dlg.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) return this.setCommissionDialog();
     } else {
-      await p.locator('.flex.items-start > svg').first().click().catch(() => {}); // older screen
+      await p.locator('.flex.items-start > svg').first().click().catch(softFail('AffiliatePage.ts:166 click')); // older screen
     }
     await p.getByText(/Setup affiliate Commissions/i).first().waitFor({ state: 'visible', timeout: 15000 });
     const type = this.cfg.commissionType === 'fixed' ? /^Fixed Fee$/ : /^Percentage$/;
@@ -195,11 +198,11 @@ export class AffiliateVendor {
       const dlg = p.getByRole('dialog').getByRole('heading', { name: /^Affiliate options$/i }).first();
       if (await dlg.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) return this.setOptionsDialog(cookie);
     } else {
-      await p.locator('.flex.items-start > svg').first().click().catch(() => {}); // older screen
+      await p.locator('.flex.items-start > svg').first().click().catch(softFail('AffiliatePage.ts:201 click')); // older screen
     }
     await p.getByText(/Choose your affiliate options/i).first().waitFor({ state: 'visible', timeout: 15000 });
     const signups = p.getByRole('listbox', { name: /Allow New Sign-ups|^Manually$|^Automatically$/i }).first();
-    if (await signups.isVisible().catch(() => false)) await pickList(p, signups, /^Manually$/, 'Allow new sign-ups');
+    if (await signups.isVisible().catch(() => false)) await pickList(p, signups, AUTO_SIGNUPS() ? /^Automatically$/ : /^Manually$/, 'Allow new sign-ups');
     await pickList(p, p.getByRole('listbox', { name: /Cookie Type|Hard Coding \(|^Last Cookie$/i }).first(), COOKIE_OPTION[cookie], 'Cookie type');
     const dur = listUnder(p, 'Cookie Duration');
     if (await dur.isVisible().catch(() => false)) await pickList(p, dur, new RegExp(`^${this.cfg.cookieDuration}$`), 'Cookie duration');
@@ -224,10 +227,10 @@ export class AffiliateVendor {
     }
     // the older screen had a Save here; the current one saves the tick by itself
     const save = p.getByRole('main').getByRole('button', { name: /^\s*Save\s*$/ }).last();
-    if (await save.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false)) await save.click({ timeout: 10000 }).catch(() => {});
+    if (await save.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false)) await save.click({ timeout: 10000 }).catch(softFail('AffiliatePage.ts:230 click { timeout: 10000 }'));
     await p.waitForTimeout(1500);
   }
-  async next() { await this.page.getByRole('button', { name: /^\s*Next\s*$/ }).last().click().catch(() => {}); await this.page.waitForTimeout(2000); }
+  async next() { await this.page.getByRole('button', { name: /^\s*Next\s*$/ }).last().click().catch(softFail('AffiliatePage.ts:233 click')); await this.page.waitForTimeout(2000); }
 
   /** Affiliates -> Products -> "Get signup URL" for the test product. */
   async signupUrl(): Promise<string> {
@@ -239,7 +242,7 @@ export class AffiliateVendor {
     const box = p.getByRole('dialog').getByRole('textbox').or(p.locator('div').filter({ hasText: /^Affiliate Signup URL/ }).locator('input')).first();
     await box.waitFor({ state: 'visible', timeout: 15000 });
     const url = (await box.inputValue()).trim();
-    await p.getByRole('button', { name: 'Close', exact: true }).click().catch(() => {});
+    await p.getByRole('button', { name: 'Close', exact: true }).click().catch(softFail('AffiliatePage.ts:245 click'));
     Logger.info('AFFILIATE', `Signup URL: ${url}`);
     return url;
   }
@@ -251,32 +254,54 @@ export class AffiliateVendor {
     const q = p.getByRole('textbox', { name: /Search by name, email, or|Name, email, phone or id/i })
       .or(p.getByPlaceholder(/Name, email, phone or id/i)).first();
     await q.waitFor({ state: 'visible', timeout: 15000 });
+    // Enter applies the search (a hidden sr-only "Filter" button also exists - never click it)
     await q.fill(search); await q.press('Enter');
-    const apply = p.getByRole('button', { name: 'Filter', exact: true });
-    if (await apply.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false)) await apply.click();
     await p.waitForTimeout(2500);
   }
   // partial match: long emails are shown cut short in the list
   private row(email: string) { return this.page.locator('div, tr').filter({ hasText: email }).filter({ has: this.page.getByRole('button', { name: 'Manage' }) }).last(); }
 
-  /** My Affiliates -> the affiliate's row -> green tick (Approve) -> tick the product -> Approve. */
-  async approve(aff: AffAccount): Promise<boolean> {
-    const p = this.page;
+  /** The affiliate's row in My Affiliates (searched by email) and whether it still waits on the vendor. */
+  private async findRow(aff: AffAccount): Promise<{ row: Locator; waiting: boolean; text: string }> {
     await this.openMyAffiliates(aff.email);
     const row = this.row(aff.email);
     await expect(row, `${aff.email} is not in My Affiliates (did the signup request go through?)`).toBeVisible({ timeout: 20000 });
-    const tick = row.locator('[title="Approve"], .bg-emerald-500').first();
-    if (!(await tick.isVisible().catch(() => false))) { Logger.info('AFFILIATE', `${aff.name}: nothing to approve (already approved)`); return false; }
-    await tick.click();
-    const dlg = p.getByRole('dialog', { name: /Approve Affiliate and Products/i }).or(p.locator('div').filter({ hasText: /^Approve Affiliate and Products/ })).first();
-    await dlg.waitFor({ state: 'visible', timeout: 15000 });
+    const text = ((await row.innerText().catch(() => '')) || '').replace(/\s+/g, ' ');
+    return { row, waiting: /\bwaiting\b/i.test(text), text };
+  }
+
+  /** My Affiliates -> the affiliate's row: "waiting" -> green ✓ -> dialog "Approve or deny this affiliate" -> tick the
+   *  product -> Approve -> the row shows Approved. "Approved" already -> nothing to do. */
+  async approve(aff: AffAccount): Promise<boolean> {
+    const p = this.page;
+    const { row, waiting } = await this.findRow(aff);
+    if (!waiting) { Logger.info('AFFILIATE', `${aff.name}: nothing to approve (already approved)`); return false; }
+    const tick = row.getByRole('button', { name: /^\s*(✓|✔|Approve)\s*$/i })
+      .or(row.locator('[title="Approve" i], [aria-label="Approve" i], .bg-emerald-500')).first();
+    await tick.waitFor({ state: 'visible', timeout: 10000 });
+    await tick.click({ timeout: 10000 });
+    const dlg = p.getByRole('dialog').filter({ hasText: /Approve or deny this affiliate|Approve Affiliate and Products/i }).first()
+      .or(p.locator('div').filter({ hasText: /^(Approve or deny this affiliate|Approve Affiliate and Products)/ }).first());
+    await dlg.first().waitFor({ state: 'visible', timeout: 15000 });
     const cb = p.getByRole('checkbox', { name: new RegExp(this.cfg.productName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first();
-    if (await cb.isVisible().catch(() => false)) await cb.check();
-    await p.getByRole('button', { name: /^\s*Approve\s*$/ }).last().click();
-    await p.waitForTimeout(2000);
-    await p.getByRole('button', { name: 'Close', exact: true }).click().catch(() => {});
+    if (await cb.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false) && !(await cb.isChecked().catch(() => true))) await cb.check();
+    const approveBtn = p.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true })
+      .or(p.getByRole('button', { name: /^\s*Approve\s*$/ })).last();
+    await approveBtn.click({ timeout: 10000 });
+    await expect(p.getByText(/Approve or deny this affiliate|Approve Affiliate and Products/i), 'The approve dialog did not close').toHaveCount(0, { timeout: 20000 });
+    await p.waitForTimeout(1500);
+    const after = await this.findRow(aff);
+    expect(after.waiting, `${aff.name} still shows "waiting" after Approve (${after.text})`).toBe(false);
     Logger.info('AFFILIATE', `✅ ${aff.name} approved for "${this.cfg.productName}"`);
     return true;
+  }
+
+  /** Auto-approve products: the vendor clicks nothing - the row must already show Approved. */
+  async expectAutoApproved(aff: AffAccount) {
+    const { waiting, text } = await this.findRow(aff);
+    expect(waiting, `auto-approve did not approve ${aff.name} (row: ${text})`).toBe(false);
+    expect(/Approved/i.test(text), `auto-approve: ${aff.name}'s row does not show Approved (row: ${text})`).toBe(true);
+    Logger.info('AFFILIATE', `✅ ${aff.name} approved automatically for "${this.cfg.productName}"`);
   }
 
   /** My Affiliates -> Manage -> the product card -> Affiliate Link (the link this affiliate shares). */
@@ -287,11 +312,11 @@ export class AffiliateVendor {
     await p.getByText(/Manage Products/i).first().waitFor({ state: 'visible', timeout: 15000 });
     const card = p.locator('div').filter({ hasText: new RegExp(`ID - ${this.cfg.productId}\\b`) }).last();
     await card.click({ timeout: 15000 });
-    await p.getByRole('button', { name: /Affiliate Link/i }).first().click().catch(() => {});
+    await p.getByRole('button', { name: /Affiliate Link/i }).first().click().catch(softFail('AffiliatePage.ts:315 click'));
     const box = p.locator('input[value*="ai="], input[value*="http"]').first();
     await box.waitFor({ state: 'visible', timeout: 15000 });
     const link = (await box.inputValue()).trim();
-    await p.getByRole('button', { name: 'Close', exact: true }).click().catch(() => {});
+    await p.getByRole('button', { name: 'Close', exact: true }).click().catch(softFail('AffiliatePage.ts:319 click'));
     Logger.info('AFFILIATE', `${aff.name} link: ${link}`);
     return link;
   }
@@ -324,7 +349,7 @@ export class AffiliateUser {
     const p = this.page;
     await p.goto(`${APP}/affiliate?activeTab=affiSales`, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(2500);
     const q = p.getByRole('searchbox', { name: /Product name or id, order id/i }).or(p.getByPlaceholder(/Product name or id, order id/i)).first();
-    if (productId && await q.isVisible().catch(() => false)) { await q.fill(productId); await p.getByRole('button', { name: /^\s*Search\s*$/ }).click().catch(() => {}); await p.waitForTimeout(2500); }
+    if (productId && await q.isVisible().catch(() => false)) { await q.fill(productId); await p.getByRole('button', { name: /^\s*Search\s*$/ }).click().catch(softFail('AffiliatePage.ts:352 click')); await p.waitForTimeout(2500); }
     const rows = p.getByRole('row').filter({ has: p.getByRole('cell', { name: customerEmail, exact: true }) });
     const row = rows.first();
     if (!(await row.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false))) return null;

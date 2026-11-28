@@ -5,12 +5,13 @@ import { ProjectsPage } from '../pages/ProjectsPage';
 import { ProductsPage, ProductConfig } from '../pages/ProductsPage';
 import { FunnelPage } from '../pages/FunnelPage';
 import { FunnelBuilderPage } from '../pages/FunnelBuilderPage';
-import { AffiliateVendor, AffiliateUser, CookieType, buyThroughLinks, loginFresh } from '../pages/AffiliatePage';
+import { AffiliateVendor, AffiliateUser, CookieType, buyThroughLinks, loginFresh, AUTO_SIGNUPS } from '../pages/AffiliatePage';
 import { loadAffiliateConfig, saveAffiliateLinks } from '../utils/affiliate-config';
 import { AffiliateBoards } from '../utils/affiliate-check';
 import { openProductByName } from '../utils/open-by-name';
 import { FlowReporter } from '../utils/flow-reporter';
 import { ME } from '../utils/my-details';
+import { APP_URL } from '../utils/account-profile';
 
 /**
  * AFFILIATE - COMPLETE FLOW (production, in the VENDOR account from Settings -> Affiliate testing):
@@ -20,6 +21,8 @@ import { ME } from '../utils/my-details';
  *  -> for Absolute / Regular / Last Cookie: a NEW customer browser opens A1's link, then A2's link, and buys
  *  -> the commission must be with the right affiliate (Absolute: A1, Regular: A2, Last Cookie: A2) and nobody else.
  *   npm run affiliate:full        (AFF_TYPES=last  to test only some cookie types)
+ *   npm run affiliate:full-auto   (AFF_SIGNUPS=auto: sign-ups approved automatically, the vendor approves nothing)
+ *   AFF_PRODUCT_ID=143377         (card "Use existing product ID"): skip project / pages / product, test on that product
  */
 test('Affiliate - complete flow: product, affiliates, customer A1 -> A2, commission per cookie type', async ({ browser }) => {
   test.setTimeout(180 * 60 * 1000);
@@ -44,25 +47,42 @@ test('Affiliate - complete flow: product, affiliates, customer A1 -> A2, commiss
   const page = vendor.page;
   const projects = new ProjectsPage(page, ctx), products = new ProductsPage(page, ctx), pages = new FunnelPage(page, ctx), builder = new FunnelBuilderPage(page, ctx);
 
-  // ---- the same steps as the single product flow
-  await flow.step('Create the project', async () => { await projects.openProjects(); await projects.createProject(projectName); });
-  await flow.step('Create the pages (FE Sales, FE Checkout, Thank You)', () =>
-    pages.createPages(FunnelPage.FUNNEL_PAGES.filter((p) => p.name === 'FE Sales' || p.name === 'FE Checkout' || p.name === 'Thank You')));
-  const productId = await flow.step('Create the product and connect its pages', async () => {
-    await products.openProducts();
-    await products.createProduct(product.productName, product.price);
-    await products.connectProductPages(product.productName, projectName, product.salesPageName, product.checkoutPageName);
-    await openProductByName(page, product.productName);
-    const id = (page.url().match(/products\/edit\/(\d+)/) || [])[1] || '';
-    expect(id, `Could not read the ID of "${product.productName}"`).not.toBe('');
-    return id;
-  });
-  cfg.productId = productId; cfg.productName = product.productName; cfg.price = price;
-  await flow.step('Wire + publish FE Sales, publish checkout + Thank You', async () => {
-    await builder.wireAndPublishSalesPage(product, { withNoThanks: false, blank: process.env.PAGE_MODE !== 'template' });
-    await builder.publishAllCheckoutPages([product]);
-    await builder.publishThankYouPage();
-  });
+  // AFF_PRODUCT_ID (card field "Use existing product ID"): skip project / pages / product, test on that product
+  const reuseId = String(process.env.AFF_PRODUCT_ID || '').replace(/\D/g, '');
+  let productId: string;
+  if (reuseId) {
+    productId = reuseId;
+    product.productName = await flow.step(`Use existing product ${reuseId}`, async () => {
+      await page.goto(`${APP_URL}/products/edit/${reuseId}?section=generalsettings`, { waitUntil: 'domcontentloaded' });
+      const h = page.getByRole('navigation', { name: 'Sidebar' }).getByRole('heading', { level: 1 }).first();
+      await h.waitFor({ state: 'visible', timeout: 30000 });
+      const name = ((await h.innerText().catch(() => '')) || '').trim();
+      expect(name, `Product ${reuseId} not found in the vendor account`).not.toBe('');
+      console.log(`>>> CHECK ✅ Re-using product: ${name} (${reuseId}) - no new project / pages / product`);
+      return name;
+    });
+    cfg.productId = productId; cfg.productName = product.productName; cfg.price = price;
+  } else {
+    // ---- the same steps as the single product flow
+    await flow.step('Create the project', async () => { await projects.openProjects(); await projects.createProject(projectName); });
+    await flow.step('Create the pages (FE Sales, FE Checkout, Thank You)', () =>
+      pages.createPages(FunnelPage.FUNNEL_PAGES.filter((p) => p.name === 'FE Sales' || p.name === 'FE Checkout' || p.name === 'Thank You')));
+    productId = await flow.step('Create the product and connect its pages', async () => {
+      await products.openProducts();
+      await products.createProduct(product.productName, product.price);
+      await products.connectProductPages(product.productName, projectName, product.salesPageName, product.checkoutPageName);
+      await openProductByName(page, product.productName);
+      const id = (page.url().match(/products\/edit\/(\d+)/) || [])[1] || '';
+      expect(id, `Could not read the ID of "${product.productName}"`).not.toBe('');
+      return id;
+    });
+    cfg.productId = productId; cfg.productName = product.productName; cfg.price = price;
+    await flow.step('Wire + publish FE Sales, publish checkout + Thank You', async () => {
+      await builder.wireAndPublishSalesPage(product, { withNoThanks: false, blank: process.env.PAGE_MODE !== 'template' });
+      await builder.publishAllCheckoutPages([product]);
+      await builder.publishThankYouPage();
+    });
+  }
 
   // ---- affiliate on that product
   const v = new AffiliateVendor(page, cfg);
@@ -73,9 +93,11 @@ test('Affiliate - complete flow: product, affiliates, customer A1 -> A2, commiss
   await flow.step(`${A1.name} and ${A2.name} sign up with that URL (separate browsers)`, async () => {
     for (const a of [A1, A2]) { const s = await loginFresh(browser, a); await new AffiliateUser(s.page, a).requestToPromote(signup); await s.ctx.close(); }
   });
-  const links = await flow.step('Vendor approves both, then copies each link (Manage -> product)', async () => {
+  // AFF_SIGNUPS=auto (npm run affiliate:full-auto): no approve click - both must already be Approved
+  const auto = AUTO_SIGNUPS();
+  const links = await flow.step(auto ? 'Both affiliates are approved automatically, then copy each link (Manage -> product)' : 'Vendor approves both, then copies each link (Manage -> product)', async () => {
     const out: Record<string, string> = {};
-    for (const a of [A1, A2]) { await v.approve(a); out[a.email] = await v.affiliateLink(a); }
+    for (const a of [A1, A2]) { if (auto) await v.expectAutoApproved(a); else await v.approve(a); out[a.email] = await v.affiliateLink(a); }
     return out;
   });
   saveAffiliateLinks(links, { productId, productName: product.productName, signupUrl: signup });

@@ -2111,6 +2111,12 @@
    ],
    "fields": [
     {
+     "key": "affProductId",
+     "label": "Use existing product ID",
+     "hint": "e.g. 143377 (the number in products/edit/...). Skips project, pages and product. Empty = build a new one.",
+     "ph": "143377"
+    },
+    {
      "key": "productGateway",
      "label": "Payment gateway",
      "hint": "Only this gateway is turned on for the product; all others off. Razorpay / Cashfree: you pay in its window.",
@@ -2132,6 +2138,30 @@
        "Paddle (you pay)"
       ]
      ]
+    }
+   ]
+  },
+  "affiliate:full-auto": {
+   "t": "Affiliate: COMPLETE flow, sign-ups approved automatically",
+   "d": "The complete affiliate flow with New sign-ups = automatic: both affiliates send the request and must show Approved at once (the vendor clicks nothing; still \"waiting\" = bug) -> links -> for Absolute, Regular and Last Cookie a new customer opens A1 then A2 and buys -> the right affiliate must get the commission.",
+   "s": [
+    "Vendor: project, pages, product, publish",
+    "Enable affiliate on that product (sign-ups: automatic)",
+    "Signup URL -> both affiliates request (own browsers)",
+    "Both show Approved without a vendor click, copy each link",
+    "Per cookie type: new customer A1 -> A2 -> buy",
+    "Check each affiliate's sales + commission"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ],
+   "fields": [
+    {
+     "key": "affProductId",
+     "label": "Use existing product ID",
+     "hint": "e.g. 143377. Skips project, pages and product. For a real auto-approve check use a product the affiliates have not requested yet. Empty = build a new one.",
+     "ph": "143377"
     }
    ]
   },

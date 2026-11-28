@@ -184,10 +184,13 @@ function startRun(script, options) {
   if (options.purchaseCount) env.PURCHASE_COUNT = String(Math.max(1, Math.min(50, parseInt(options.purchaseCount, 10) || 3)));
   if (['absolute', 'regular', 'last'].includes(options.affCookie)) env.AFF_COOKIE = options.affCookie;
   // affiliate runs: how long a click / a hard-coded customer counts ("1 day", "7 days", "1 year", "No expiry"), and a new product
-  const durOk = (v) => /^(no expiry|d{1,3} days?|1 year)$/i.test(String(v || '').trim());
+  const durOk = (v) => /^(no expiry|\d{1,3} days?|1 year)$/i.test(String(v || '').trim());
   if (durOk(options.affCookieDuration)) env.AFF_COOKIE_DURATION = String(options.affCookieDuration).trim();
   if (durOk(options.affHardcodeExpiry)) env.AFF_HARDCODE_EXPIRY = String(options.affHardcodeExpiry).trim();
   if (options.affNew === 'yes') env.AFF_NEW = '1';
+  // affiliate:full / full-auto: test on this existing product (no new project / pages / product)
+  const affPid = String(options.affProductId || '').replace(/\D/g, '').slice(0, 12);
+  if (affPid) env.AFF_PRODUCT_ID = affPid;
   if (['stripe', 'razorpay', 'cashfree', 'paddle'].includes(options.productGateway)) env.PRODUCT_GATEWAY = options.productGateway;
   if (/^[A-Z]{3}$/.test(String(options.checkoutCurrency || ''))) env.CHECKOUT_CURRENCY = options.checkoutCurrency;
   // account profile: User account (own login, old UI), Test account (new features) or White label (the client's
@@ -470,7 +473,7 @@ function reportRows() {
 
 const runOptions = (b) => ({ closeWhenDone: !!b.closeWhenDone, label: String(b.label || '').slice(0, 120), productId: b.productId, projectName: b.projectName,
   feUrl: b.feUrl, workers: b.workers, browsers: b.browsers, headless: !!b.headless, manualWait: b.manualWait, manualAssist: b.manualAssist, gateway: b.gateway,
-  accountEmail: b.accountEmail, accountPassword: b.accountPassword, checkUrl: b.checkUrl, checkVisits: b.checkVisits, checkFollow: b.checkFollow, fpPages: b.fpPages, cleanupConfirm: b.cleanupConfirm, visualUpdate: b.visualUpdate, aiPrompts: b.aiPrompts, inspectProduct: b.inspectProduct, checkoutPage: b.checkoutPage, resume: !!b.resume, purchaseUrl: b.purchaseUrl, purchaseCount: b.purchaseCount, affCookie: b.affCookie, affCookieDuration: b.affCookieDuration, affHardcodeExpiry: b.affHardcodeExpiry, affNew: b.affNew, productGateway: b.productGateway, account: b.account, checkoutCurrency: b.checkoutCurrency, membershipCourse: b.membershipCourse, mockTest: b.mockTest });
+  accountEmail: b.accountEmail, accountPassword: b.accountPassword, checkUrl: b.checkUrl, checkVisits: b.checkVisits, checkFollow: b.checkFollow, fpPages: b.fpPages, cleanupConfirm: b.cleanupConfirm, visualUpdate: b.visualUpdate, aiPrompts: b.aiPrompts, inspectProduct: b.inspectProduct, checkoutPage: b.checkoutPage, resume: !!b.resume, purchaseUrl: b.purchaseUrl, purchaseCount: b.purchaseCount, affCookie: b.affCookie, affCookieDuration: b.affCookieDuration, affHardcodeExpiry: b.affHardcodeExpiry, affNew: b.affNew, affProductId: b.affProductId, productGateway: b.productGateway, account: b.account, checkoutCurrency: b.checkoutCurrency, membershipCourse: b.membershipCourse, mockTest: b.mockTest });
 
 // ---------------------------------------------------------------- failure triage
 /** The first failure of a run: { at, reason } (from the flow reporter, else the first error line of its tests). */
