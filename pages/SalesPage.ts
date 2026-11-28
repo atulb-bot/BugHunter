@@ -3,6 +3,7 @@ import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
 import { APP_URL } from '../utils/account-profile';
+import { seen } from '../utils/wait';
 
 export class SalesPage {
   constructor(private page: Page, private context: TestContext) {}
@@ -42,7 +43,7 @@ export class SalesPage {
     // "FE" reliably surfaces it.
     const searchBox = this.page.getByRole('textbox', { name: 'Search pages…' });
     const searchToken = salesPageName.split(/\s+/)[0] || salesPageName;
-    if (await searchBox.isVisible({ timeout: 5000 }).catch(() => false)) {
+    if (await seen(searchBox, 5000)) {
       await searchBox.click().catch(() => {});
       await searchBox.fill(searchToken).catch(() => {});
       await this.page.waitForTimeout(800);
@@ -71,7 +72,7 @@ export class SalesPage {
         // accidentally hit an unrelated icon-only link elsewhere on the
         // page.
         const iconLink = feRow.getByRole('link').filter({ hasText: /^$/ }).nth(2);
-        if (await iconLink.isVisible({ timeout: 3000 }).catch(() => false)) {
+        if (await seen(iconLink, 3000)) {
           await iconLink.click().catch(() => {});
         } else {
           await feRow.click().catch(() => {});

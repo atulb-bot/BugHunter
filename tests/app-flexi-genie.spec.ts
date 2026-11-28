@@ -4,6 +4,7 @@ import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { TestContext } from '../utils/test-context';
 import { keepBrowserOpenIfSingleRun } from '../utils/free-trial-runner';
 import { promptOr } from '../utils/ai-prompts';
+import { seen } from '../utils/wait';
 
 test('Flexi Genie - Open AI Agent', async ({ page }) => {
   test.setTimeout(15 * 60 * 1000);
@@ -30,7 +31,7 @@ test('Flexi Genie - Open AI Agent', async ({ page }) => {
   // Accept cookies if visible
   const acceptAll = page.getByRole('button', { name: 'Accept All' });
 
-  if (await acceptAll.isVisible({ timeout: 5000 }).catch(() => false)) {
+  if (await seen(acceptAll, 5000)) {
     await acceptAll.click();
   }
 
@@ -53,7 +54,7 @@ test('Flexi Genie - Open AI Agent', async ({ page }) => {
   });
 
   if (
-    await closeNotification.isVisible({ timeout: 5000 }).catch(() => false)
+    await seen(closeNotification, 5000)
   ) {
     await closeNotification.click();
   }

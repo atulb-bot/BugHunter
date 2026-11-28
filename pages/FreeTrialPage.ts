@@ -2,6 +2,7 @@ import { Page, Locator, FrameLocator } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 import { FREE_TRIAL_SELECTORS } from '../config/selectors';
+import { seen } from '../utils/wait';
 
 export type PlanKey = 'launchpad' | 'pro' | 'flexifunnels';
 export type BillingCycle = 'monthly' | 'yearly';
@@ -54,7 +55,7 @@ export class FreeTrialPage {
     await this.waitStep();
 
     const acceptCookies = this.page.getByRole('button', { name: FREE_TRIAL_SELECTORS.acceptAllCookiesBtn });
-    if (await acceptCookies.isVisible({ timeout: 4000 }).catch(() => false)) {
+    if (await seen(acceptCookies, 4000)) {
       await acceptCookies.click();
       await this.waitStep(800);
     }
@@ -95,19 +96,19 @@ export class FreeTrialPage {
 
   async fillPhoneAndProceed(phoneNumber: string = '1234567890') {
     const cookieBtn = this.page.getByRole('button', { name: FREE_TRIAL_SELECTORS.acceptAllCookiesBtn });
-    if (await cookieBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+    if (await seen(cookieBtn, 3000)) {
       await cookieBtn.click();
       await this.waitStep(500);
     }
 
     const phoneInput = this.page.getByRole('textbox', { name: FREE_TRIAL_SELECTORS.phoneNumberInput });
-    if (await phoneInput.isVisible({ timeout: 3000 }).catch(() => false)) {
+    if (await seen(phoneInput, 3000)) {
       await phoneInput.fill(phoneNumber);
       await this.waitStep(500);
     }
 
     const continueBtn = this.page.getByRole('button', { name: FREE_TRIAL_SELECTORS.continueToPlansBtn });
-    if (await continueBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+    if (await seen(continueBtn, 5000)) {
       await continueBtn.click();
       await this.waitStep(2500);
     }

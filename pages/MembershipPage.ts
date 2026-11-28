@@ -238,7 +238,7 @@ export class MembershipPage {
     await membershipTab.waitForTimeout(2000);
 
     const closeBtn = membershipTab.getByRole('button', { name: MEMBERSHIP_SELECTORS.closeModalBtn });
-    if (await closeBtn.isVisible({ timeout: 4000 }).catch(() => false)) {
+    if (await seen(closeBtn, 4000)) {
       await closeBtn.click();
       await membershipTab.waitForTimeout(1000);
     }
@@ -950,7 +950,7 @@ export class MembershipPage {
     // support both since either can be the one that actually triggers the
     // filter on a given render.
     const searchBtn = membershipTab.getByRole('button', { name: 'Search', exact: true });
-    if (await searchBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+    if (await seen(searchBtn, 2000)) {
       await searchBtn.click();
     } else {
       await searchInput.press('Enter');
@@ -969,7 +969,7 @@ export class MembershipPage {
     await membershipTab.waitForTimeout(2500);
 
     const startDesigning = membershipTab.getByRole('button', { name: MEMBERSHIP_SELECTORS.startDesigningBtn });
-    if (await startDesigning.isVisible({ timeout: 5000 }).catch(() => false)) {
+    if (await seen(startDesigning, 5000)) {
       await startDesigning.click();
       await membershipTab.waitForTimeout(2000);
     }
@@ -1013,7 +1013,7 @@ export class MembershipPage {
     // link) that isn't the real checkout CTA. Using .first() here risked
     // clicking the wrong one.
     const enrollBtn = salesPageTab.getByRole('link', { name: MEMBERSHIP_SELECTORS.enrollNowBtn }).nth(1);
-    const enrollBtnReady = await enrollBtn.isVisible({ timeout: 8000 }).catch(() => false);
+    const enrollBtnReady = await seen(enrollBtn, 8000);
     if (enrollBtnReady) {
       await enrollBtn.click();
     } else {
@@ -1043,7 +1043,7 @@ export class MembershipPage {
     // silently block "Complete Order". Best-effort: select the first visible
     // plan radio if one renders.
     const planRadio = salesPageTab.getByRole('radio').first();
-    if (await planRadio.isVisible({ timeout: 4000 }).catch(() => false)) {
+    if (await seen(planRadio, 4000)) {
       await planRadio.check().catch(() => {});
       await salesPageTab.waitForTimeout(500);
     }
@@ -1062,7 +1062,7 @@ export class MembershipPage {
 
     // Terms & Submit
     const terms = salesPageTab.getByRole('checkbox', { name: MEMBERSHIP_SELECTORS.termsCheckbox });
-    if (await terms.isVisible({ timeout: 3000 }).catch(() => false)) {
+    if (await seen(terms, 3000)) {
       await terms.check();
       await salesPageTab.waitForTimeout(500);
     }

@@ -3,6 +3,7 @@ import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
 import { saveEditorPage, waitForPublishDone } from '../utils/editor-save';
+import { seen } from '../utils/wait';
 
 export class CheckoutPage {
   constructor(private page: Page, private context: TestContext) {}
@@ -32,23 +33,23 @@ export class CheckoutPage {
 
     // Select order form component in editor canvas
     const orderForm = frame.locator('#ilqxg, #flexiOrderForm_tpl, [id*="flexiOrderForm"]').first();
-    if (await orderForm.isVisible({ timeout: 10000 }).catch(() => false)) {
+    if (await seen(orderForm, 10000)) {
       await orderForm.click();
     }
 
     // Add phone field via Components -> Others -> Settings
     const compBtn = this.page.getByRole('button', { name: 'Components' });
-    if (await compBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+    if (await seen(compBtn, 3000)) {
       await compBtn.click();
       await this.page.getByRole('button', { name: 'Others' }).click();
       await frame.locator('#flexiOrderForm_tpl').click().catch(() => {});
     }
 
     const settingsIcon = this.page.locator('div:nth-child(5) > svg > path').first();
-    if (await settingsIcon.isVisible({ timeout: 3000 }).catch(() => false)) {
+    if (await seen(settingsIcon, 3000)) {
       await settingsIcon.click();
       const combobox = this.page.getByRole('combobox');
-      if (await combobox.isVisible({ timeout: 3000 }).catch(() => false)) {
+      if (await seen(combobox, 3000)) {
         await combobox.selectOption('phone').catch(() => {});
         await this.page.getByRole('button', { name: 'Add', exact: true }).click().catch(() => {});
       }

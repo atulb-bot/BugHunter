@@ -11,6 +11,7 @@ import { TestContext } from '../utils/test-context';
 import { Helpers } from '../utils/helpers';
 import { SELECTORS } from '../config/selectors';
 import { APP_URL } from '../utils/account-profile';
+import { seen } from '../utils/wait';
 
 export interface ProductConfig {
   key: 'FE' | 'OTO1' | 'DS1' | 'OTO2' | 'DS2';
@@ -106,7 +107,7 @@ export class ProductsPage {
     // dialog opens without an explicit selection, close it rather than
     // leaving it blocking the wizard.
     const galleryDialog = this.page.getByRole('dialog', { name: SELECTORS.products.galleryDialog });
-    if (await galleryDialog.isVisible({ timeout: 1500 }).catch(() => false)) {
+    if (await seen(galleryDialog, 1500)) {
       await this.page.keyboard.press('Escape').catch(() => {});
     }
 
@@ -124,7 +125,6 @@ export class ProductsPage {
 
     // 8. Add Pricing -> Add Price -> pricing type "One-Time" -> Save & Continue
     //    (real waits: right after the gateway step the page is still busy, and isVisible() would not wait)
-    const seen = (l: Locator, ms: number) => l.waitFor({ state: 'visible', timeout: ms }).then(() => true).catch(() => false);
     const addPricingBtn = this.page.getByRole('button', { name: SELECTORS.products.addPricingBtn });
     const addPriceBtn = this.page.getByRole('button', { name: SELECTORS.products.addPriceBtn });
     // the base price: "Price in INR" (or USD... for a USD product)
@@ -182,7 +182,7 @@ export class ProductsPage {
     await Helpers.stepDelay(this.page);
 
     const finishSetupBtn = this.page.getByRole('button', { name: SELECTORS.products.finishSetupBtn });
-    if (await finishSetupBtn.isVisible({ timeout: 8000 }).catch(() => false)) {
+    if (await seen(finishSetupBtn, 8000)) {
       await finishSetupBtn.click();
       await Helpers.stepDelay(this.page);
     }
@@ -545,7 +545,7 @@ export class ProductsPage {
       const toggle = this.page.locator(toggleSelector).nth(i);
       await toggle.scrollIntoViewIfNeeded().catch(() => {});
 
-      if (!(await toggle.isVisible({ timeout: 4000 }).catch(() => false))) {
+      if (!(await seen(toggle, 4000))) {
         Logger.warn('PRODUCT', `Toggle ${i + 1}/${toggleCount} not visible — skipping.`);
         continue;
       }
@@ -621,14 +621,14 @@ export class ProductsPage {
 
     // --- Purchase / delivery details ---
     const emailInput = this.page.getByRole('textbox', { name: /Support Email/i });
-    if (await emailInput.isVisible({ timeout: 5000 }).catch(() => false)) {
+    if (await seen(emailInput, 5000)) {
       await emailInput.click();
       await emailInput.fill(supportEmail || this.context.customerEmail || 'support@qa-automation.test');
       await Helpers.stepDelay(this.page);
     }
 
     const assetTrigger = this.page.locator('div').filter({ hasText: /Select \/ search your Digital Asset/i }).last();
-    if (await assetTrigger.isVisible({ timeout: 5000 }).catch(() => false)) {
+    if (await seen(assetTrigger, 5000)) {
       const assetMenu = await Helpers.openDropdownAndGetOptions(
         this.page,
         assetTrigger,
@@ -1107,7 +1107,7 @@ export class ProductsPage {
   private async selectProject(projectName: string): Promise<void> {
     if (projectName) this.lastProjectName = projectName;
     const trigger = this.page.locator('div').filter({ hasText: /^Select \/ search your project$/ }).last();
-    if (!(await trigger.isVisible({ timeout: 5000 }).catch(() => false))) {
+    if (!(await seen(trigger, 5000))) {
       return; // Project already selected / not on this step.
     }
     // pick the project BY NAME - "the 2nd option" (newest project) is wrong as soon as anyone creates another project.
@@ -1221,7 +1221,7 @@ export class ProductsPage {
 
   private async clickIfVisible(name: string | RegExp, timeout: number = 6000): Promise<boolean> {
     const btn = this.page.getByRole('button', { name, exact: false }).first();
-    if (await btn.isVisible({ timeout }).catch(() => false)) {
+    if (await seen(btn, timeout)) {
       await btn.click();
       await this.page.waitForTimeout(400);
       return true;

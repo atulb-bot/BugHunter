@@ -1,5 +1,6 @@
 import { Page, Locator } from '@playwright/test';
 import { Logger } from './logger';
+import { seen, gone } from './wait';
 
 export class PopupHandler {
   /**
@@ -14,7 +15,7 @@ export class PopupHandler {
     try {
       const fcFrame = page.frameLocator('iframe[name="fc_widget"]');
       const closeBtn = fcFrame.getByRole('button', { name: 'Close Notifications' });
-      if (await closeBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      if (await closeBtn.isVisible().catch(() => false) /* instant on purpose: a sweep on almost every page */) {
         await closeBtn.click({ timeout: 2000 }).catch(() => {});
         Logger.info('POPUP', 'Closed FreshChat notifications popup.');
         await page.waitForTimeout(300);
@@ -74,14 +75,14 @@ export class PopupHandler {
     try {
       // Accept Cookie Banner if present
       const acceptBtn = page.getByRole('button', { name: /Accept All|Accept/i }).first();
-      if (await acceptBtn.isVisible({ timeout: 600 }).catch(() => false)) {
+      if (await acceptBtn.isVisible().catch(() => false) /* instant on purpose */) {
         await acceptBtn.click({ timeout: 1000 }).catch(() => {});
         Logger.info('POPUP', 'Dismissed cookie banner');
       }
 
       // Close toast notifications
       const toastClose = page.locator('.notification button.close, .toast-close, button[aria-label="Close"]').first();
-      if (await toastClose.isVisible({ timeout: 400 }).catch(() => false)) {
+      if (await toastClose.isVisible().catch(() => false) /* instant on purpose */) {
         await toastClose.click({ timeout: 800 }).catch(() => {});
       }
     } catch {}
@@ -129,19 +130,19 @@ export class PopupHandler {
         const explicitClose = panel
           .locator('button:has-text("Close"), button:has-text("Done"), button:has-text("Save"), button[aria-label="Close"], [class*="close"]')
           .first();
-        if (await explicitClose.isVisible({ timeout: 1000 }).catch(() => false)) {
+        if (await seen(explicitClose, 1000)) {
           await explicitClose.click({ force: true }).catch(() => {});
-          if (panel && !(await panel.isVisible({ timeout: 1000 }).catch(() => true))) return;
+          if (panel && (await gone(panel, 1000))) return;
         }
       }
 
-      if (trigger && await trigger.isVisible({ timeout: 800 }).catch(() => false)) {
+      if (trigger && await seen(trigger, 800)) {
         await trigger.click({ force: true }).catch(() => {});
-        if (panel && !(await panel.isVisible({ timeout: 1000 }).catch(() => true))) return;
+        if (panel && (await gone(panel, 1000))) return;
       }
 
       await page.keyboard.press('Escape').catch(() => {});
-      if (panel && !(await panel.isVisible({ timeout: 1000 }).catch(() => true))) return;
+      if (panel && (await gone(panel, 1000))) return;
 
       await page.mouse.click(5, 5).catch(() => {});
     } catch {

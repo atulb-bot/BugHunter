@@ -5,6 +5,7 @@ import { Logger } from './logger';
 import { PopupHandler } from './popup-handler';
 import { TestContext } from './test-context';
 import { ME } from './my-details';
+import { seen } from './wait';
 
 export class Helpers {
   /**
@@ -167,9 +168,9 @@ export class Helpers {
       .first();
 
     let option = roleOption;
-    const roleVisible = await roleOption.isVisible({ timeout }).catch(() => false);
+    const roleVisible = await seen(roleOption, timeout);
     if (!roleVisible) {
-      const genericVisible = await genericOption.isVisible({ timeout: 4000 }).catch(() => false);
+      const genericVisible = await seen(genericOption, 4000);
       if (!genericVisible) {
         await this.captureDiagnosticScreenshot(page, `product-not-found-${productName.replace(/\s+/g, '_')}`);
         throw new Error(
@@ -290,7 +291,7 @@ export class Helpers {
       try {
         await PopupHandler.dismissKnownPopups(page);
         const body = editorFrameLocator.locator('body');
-        if (await body.isVisible({ timeout: 2000 })) {
+        if (await seen(body, 2000)) {
           Logger.info('EDITOR', 'Editor inner iframe located and ready');
           return editorFrameLocator;
         }

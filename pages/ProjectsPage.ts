@@ -5,6 +5,7 @@ import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
 import { Helpers } from '../utils/helpers';
 import { APP_URL } from '../utils/account-profile';
+import { seen } from '../utils/wait';
 
 export class ProjectsPage {
   constructor(private page: Page, private context: TestContext) {}
@@ -15,7 +16,7 @@ export class ProjectsPage {
     await PopupHandler.dismissKnownPopups(this.page);
 
     const projectsLink = this.page.getByRole('link', { name: 'Projects' });
-    if (await projectsLink.isVisible({ timeout: 4000 }).catch(() => false)) {
+    if (await seen(projectsLink, 4000)) {
       await projectsLink.click();
     } else {
       await gotoSafely(this.page, `${APP_URL}/projects`);

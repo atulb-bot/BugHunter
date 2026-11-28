@@ -4,6 +4,7 @@ import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { TestContext } from '../utils/test-context';
 import { keepBrowserOpenIfSingleRun } from '../utils/free-trial-runner';
 import { promptOr } from '../utils/ai-prompts';
+import { seen } from '../utils/wait';
 
 test('Flexi Genie - Create 3 Page Types', async ({ page }) => {
   test.setTimeout(20 * 60 * 1000);
@@ -50,9 +51,7 @@ test('Flexi Genie - Create 3 Page Types', async ({ page }) => {
   });
 
   if (
-    await acceptAll
-      .isVisible({ timeout: 5000 })
-      .catch(() => false)
+    await seen(acceptAll, 5000)
   ) {
     await acceptAll.click();
   }
