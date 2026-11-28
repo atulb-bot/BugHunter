@@ -153,8 +153,15 @@ export class AffiliateVendor {
     const p = this.page;
     await p.getByRole('button', { name: 'Affiliate Commissions', exact: true }).click(); await p.waitForTimeout(1200);
     if (await this.openEdit(/^Affiliate commissions$/i)) return this.setCommissionDialog();
-    const edit = p.locator('.flex.items-start > svg').first();
-    if (await edit.isVisible().catch(() => false)) await edit.click(); else await p.getByRole('button', { name: /Set Affiliate Commission|Setup/i }).first().click().catch(() => {});
+    // New product (no commission yet): "Set Affiliate Commission" inside main - never a broad /Setup/ match ("Quick Setup" opens onboarding)
+    const setBtn = p.getByRole('main').getByRole('button', { name: 'Set Affiliate Commission', exact: true });
+    if (await setBtn.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false)) {
+      await setBtn.click();
+      const dlg = p.getByRole('dialog').getByRole('heading', { name: /^Affiliate commissions$/i }).first();
+      if (await dlg.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) return this.setCommissionDialog();
+    } else {
+      await p.locator('.flex.items-start > svg').first().click().catch(() => {}); // older screen
+    }
     await p.getByText(/Setup affiliate Commissions/i).first().waitFor({ state: 'visible', timeout: 15000 });
     const type = this.cfg.commissionType === 'fixed' ? /^Fixed Fee$/ : /^Percentage$/;
     await pickList(p, p.getByRole('listbox', { name: /^(Fixed Fee|Percentage)$/ }).first(), type, 'Commission type');
@@ -182,9 +189,14 @@ export class AffiliateVendor {
     const p = this.page;
     await p.getByRole('button', { name: 'Affiliate Options', exact: true }).click(); await p.waitForTimeout(1200);
     if (await this.openEdit(/^Affiliate options$/i)) return this.setOptionsDialog(cookie);
-    const set = p.getByRole('button', { name: /Set Affiliate Options/i }).first();
-    if (await set.isVisible().catch(() => false)) await set.click();
-    else await p.locator('.flex.items-start > svg').first().click().catch(() => {});
+    const set = p.getByRole('main').getByRole('button', { name: 'Set Affiliate Options', exact: true });
+    if (await set.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false)) {
+      await set.click();
+      const dlg = p.getByRole('dialog').getByRole('heading', { name: /^Affiliate options$/i }).first();
+      if (await dlg.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) return this.setOptionsDialog(cookie);
+    } else {
+      await p.locator('.flex.items-start > svg').first().click().catch(() => {}); // older screen
+    }
     await p.getByText(/Choose your affiliate options/i).first().waitFor({ state: 'visible', timeout: 15000 });
     const signups = p.getByRole('listbox', { name: /Allow New Sign-ups|^Manually$|^Automatically$/i }).first();
     if (await signups.isVisible().catch(() => false)) await pickList(p, signups, /^Manually$/, 'Allow new sign-ups');

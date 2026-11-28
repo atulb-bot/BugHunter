@@ -886,8 +886,12 @@ export class ProductsPage {
       else Logger.warn('PRODUCT', `Clicked bump "${name}" but it did not show as selected`);
     }
     if (!attached && ProductsPage.runBumps.length) {
-      // without a bump the wizard will not go on ("Select at least one bump offer, or turn bump offers off")
-      await waitForManualStep(p, 'Select a bump offer', `Under "Select bump offers", tick ${ProductsPage.runBumps.map((n) => `"${n}"`).join(' and ')}, then press Continue.`, async () => (await selectedCount()) > 0);
+      // without a bump the wizard will not go on ("Select at least one bump offer, or turn bump offers off"):
+      // turn bump offers OFF for this product and carry on (the run's bumps belong on the FE checkout) - ask only if that fails
+      let off = false;
+      if (await enable.isVisible().catch(() => false)) { await enable.uncheck({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(800); off = !(await enable.isChecked().catch(() => true)); }
+      if (off) Logger.warn('PRODUCT', `None of this run's bumps (${ProductsPage.runBumps.join(', ')}) could be attached here - bump offers turned OFF for this product.`);
+      else await waitForManualStep(p, 'Select a bump offer', `Under "Select bump offers", tick ${ProductsPage.runBumps.map((n) => `"${n}"`).join(' and ')} (or turn bump offers off), then press Continue.`, async () => (await selectedCount()) > 0 || !(await enable.isChecked().catch(() => true)));
     }
     const save = p.getByRole('button', { name: /^\s*Save\s*$/ }).last();
     if (await save.isVisible().catch(() => false)) { await save.click({ timeout: 8000 }); await p.waitForTimeout(2000); }
@@ -1106,21 +1110,42 @@ export class ProductsPage {
     if (!(await trigger.isVisible({ timeout: 5000 }).catch(() => false))) {
       return; // Project already selected / not on this step.
     }
-    const menu = await Helpers.openDropdownAndGetOptions(this.page, trigger, '[role="listbox"], .absolute.z-10', 1);
-    const options = menu.locator('li, [role="option"], div[class*="cursor-pointer"], p');
-    const count = await options.count();
-    const texts: string[] = [];
-    for (let i = 0; i < count; i++) texts.push(((await options.nth(i).innerText().catch(() => '')) || '').trim());
-    // pick the project BY NAME - "the 2nd option" (newest project) is wrong as soon as anyone creates another project
+    // pick the project BY NAME - "the 2nd option" (newest project) is wrong as soon as anyone creates another project.
+    // The list loads AFTER the dropdown opens (600+ projects): a list with only the placeholder is not ready yet - wait,
+    // and open it again, before deciding the project is not there.
     const want = (projectName || '').trim().toLowerCase();
-    let idx = want ? texts.findIndex((t) => t.toLowerCase() === want) : -1;
-    if (idx < 0 && want) idx = texts.findIndex((t) => t.toLowerCase().includes(want));
+    let options = this.page.locator('[role="listbox"], .absolute.z-10').locator('li, [role="option"], div[class*="cursor-pointer"], p');
+    let texts: string[] = [];
+    let idx = -1;
+    for (let attempt = 1; attempt <= 3 && idx < 0; attempt++) {
+      if (!(await trigger.isVisible().catch(() => false))) return; // picked meanwhile (or the step moved on)
+      const menu = await Helpers.openDropdownAndGetOptions(this.page, trigger, '[role="listbox"], .absolute.z-10', 1);
+      options = menu.locator('li, [role="option"], div[class*="cursor-pointer"], p');
+      const until = Date.now() + 20000;
+      while (Date.now() < until) {
+        texts = (await options.allInnerTexts().catch(() => [] as string[])).map((t) => t.trim());
+        idx = want ? texts.findIndex((t) => t.toLowerCase() === want) : (texts.length > 1 ? 1 : -1);
+        if (idx < 0 && want) idx = texts.findIndex((t) => t.toLowerCase().includes(want));
+        if (idx >= 0) break;
+        await this.page.waitForTimeout(800);
+      }
+      if (idx < 0) {
+        Logger.warn('PRODUCT', `Project "${projectName}" not in the dropdown yet (${texts.length} option(s) after 20 s, try ${attempt}/3) - opening it again.`);
+        await this.page.keyboard.press('Escape').catch(() => {});
+        await this.page.waitForTimeout(1500);
+      }
+    }
     if (idx < 0) {
-      idx = count > 1 ? 1 : 0;
-      Logger.warn('PRODUCT', `Project "${projectName}" not found by name in the dropdown (${count} options) - using option ${idx} ("${texts[idx] || '?'}").`);
+      // never pick "some other project": that wires the product to the wrong pages and every later step fails
+      const ok = await waitForManualStep(this.page, `Select the project "${projectName}"`,
+        `In "Select / search your project", pick "${projectName}" (the list did not load it), then press Continue.`,
+        async () => !(await trigger.isVisible().catch(() => false)));
+      if (!ok) throw new Error(`Project "${projectName}" could not be selected in the product's page picker`);
+      Logger.info('PRODUCT', `Project "${projectName}" selected by hand.`);
+      return;
     }
     await options.nth(idx).click({ force: true }).catch(() => {});
-    Logger.info('PRODUCT', `Selected project "${texts[idx] || projectName}" (option ${idx} of ${count}).`);
+    Logger.info('PRODUCT', `Selected project "${texts[idx] || projectName}" (option ${idx + 1} of ${texts.length}).`);
   }
 
   /**
@@ -1150,16 +1175,19 @@ export class ProductsPage {
     });
 
     const options = menu.locator('li, [role="option"], div[class*="cursor-pointer"], p');
-    const count = await options.count();
+    // the page list loads after the project is chosen: wait (up to 15 s) for THIS product's page to show before deciding
+    const tl = targetText.toLowerCase();
+    let texts: string[] = [];
+    for (const until = Date.now() + 15000; Date.now() < until;) {
+      texts = (await options.allInnerTexts().catch(() => [] as string[])).map((t) => t.trim());
+      if (texts.some((t) => t.toLowerCase() === tl || t.toLowerCase().includes(tl))) break;
+      await this.page.waitForTimeout(700);
+    }
+    const count = texts.length;
     if (count < 1) {
       Logger.warn('PRODUCT', `No options rendered in ${description} dropdown — leaving default selection.`);
       await this.page.keyboard.press('Escape').catch(() => {});
       return;
-    }
-
-    const texts: string[] = [];
-    for (let i = 0; i < count; i++) {
-      texts.push((await options.nth(i).innerText().catch(() => '')).trim());
     }
 
     // 1. Exact match (case-insensitive).

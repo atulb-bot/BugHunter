@@ -241,6 +241,20 @@ module.exports = function createQa(ctx) {
       const accounts = Array.isArray(body.accounts) ? body.accounts.map(String) : prev?.accounts;
       cfg.connectors = [...cfg.connectors.filter((c) => c.id !== id), { id, label: String(body.label || id).slice(0, 60), url: u.href, ...(accounts?.length ? { accounts } : {}) }]; o.saveMcpConfig(cfg); return send(res, 200, { ok: true, id });
     }
+    // ---- MCP tool test suite (feature list -> real tool calls -> report sheet)
+    if (p === '/api/qa/toolsuite' && req.method === 'GET') {
+      const ts = await load('toolsuite');
+      return send(res, 200, ts.listSuites().slice(0, 30).map((x) => ({ id: x.id, at: x.at, account: x.account, state: x.state, finishedAt: x.finishedAt, calls: x.calls.length, rows: x.rows.length,
+        counts: Object.fromEntries(ts.STATUSES.map((st) => [st, x.rows.filter((r) => r.status === st).length]).filter(([, n]) => n)) })));
+    }
+    if (p === '/api/qa/toolsuite' && req.method === 'POST') {
+      try { return send(res, 200, await startToolSuite(body)); } catch (e) { return send(res, 409, { error: e.message }); }
+    }
+    if (p === '/api/qa/toolsuite/xlsx' && req.method === 'GET') {
+      const ts = await load('toolsuite'); const id = String(url.searchParams.get('id') || '');
+      try { const x = await ts.suiteXlsx(id); res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="mcp-tool-test-${id}.xlsx"` }); return res.end(x.buffer); }
+      catch (e) { return send(res, 404, { error: e.message }); }
+    }
     if (p === '/api/qa/mcp/check' && req.method === 'POST') {
       const ch = await loadMcp('check');
       try { return send(res, 200, startJob('mcp', 1, async (progress) => { const r = await ch.checkAll({ connector: body.connector, account: body.account, calls: 2, log: (s) => progress(0, 1, s.slice(0, 120)) }); return { ok: r.results.filter((x) => x.ok).length, total: r.results.length }; })); }
@@ -272,5 +286,23 @@ module.exports = function createQa(ctx) {
   }
   /** load the QA Lab code in the background at start, so the first click does not wait for it */
   async function warm() { for (const n of ['store', 'knowledge', 'report', 'cases', 'analyze', 'support', 'learn']) await load(n).catch(() => {}); }
-  return { handle, onRunFinished, warm };
+  /** MCP tool test suite: feature list -> tools -> real calls -> report sheet (agent/qa/toolsuite.mts) */
+  async function startToolSuite(body) {
+    const ts = await load('toolsuite');
+    const features = (Array.isArray(body.features) ? body.features : String(body.features || '').split(String.fromCharCode(10))).map((x) => String(x).trim()).filter(Boolean);
+    if (!features.length) throw new Error('Give the features to test, one per line');
+    return startJob('toolsuite', features.length, async (progress) => {
+      progress(0, features.length, 'mapping the features to connector tools…');
+      const s = await ts.planSuite(features, { account: body.account || 'tier7', connectors: body.connectors, prefix: body.prefix || 'FF' }, (m) => progress(0, features.length, m.slice(0, 140)));
+      let done = 0;
+      const fin = await ts.runSuite(s.id, (m) => { if (/ (Working|Not working|Partially working|Needs data|Manual check|No tool):/.test(m)) done++; progress(Math.min(done, features.length), features.length, m.trim().slice(0, 140)); });
+      await ts.suiteXlsx(fin.id);
+      const count = (st) => fin.rows.filter((r) => r.status === st).length;
+      const result = { id: fin.id, working: count('Working'), notWorking: count('Not working'), partial: count('Partially working'), noTool: count('No tool'), needsData: count('Needs data'), manual: count('Manual check'), notTested: count('Not tested'), report: `/api/qa/toolsuite/xlsx?id=${fin.id}`,
+        problems: fin.rows.filter((r) => r.status === 'Not working' || r.status === 'Partially working').slice(0, 12).map((r) => `${r.id} ${r.feature}: ${r.status} - ${r.note}`) };
+      if (typeof body.onDone === 'function') { try { await body.onDone(result); } catch { /* chat gone */ } }
+      return result;
+    });
+  }
+  return { handle, onRunFinished, warm, startToolSuite };
 };

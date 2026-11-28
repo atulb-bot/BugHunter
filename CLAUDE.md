@@ -47,6 +47,11 @@ Read `COMMANDS.md` for every script and what it does.
   customer questions. Committed, so no personal data in them. Affiliate MCP = connector `affiliate`
   (https://app.flexifunnels.com/mcp/affiliate), used only with account `test`: an mcp-accounts.json account with
   `profile: "test"` takes the Test profile's login at run time (not copied); a connector's `accounts` limits it.
+  **MCP tool test suite** (`agent/qa/toolsuite.mts`, QA Lab -> Support & MCP, BugHunter tool `propose_tool_suite` -> card `suite`,
+  `npm run qa:toolsuite -- --file features.txt --account tier7`): feature list -> tools -> real calls -> .xlsx in the team format
+  (# / Tool name / Area / Read or write / Description / Status / Note / Dev Explanation). Tester = Claude Code (this PC) via the
+  ONLY allowed command `agent/qa/toolsuite-call.mts`, else Gemini; guards in code (QA BH names, @example.com, change/delete only
+  ids this run created, MCP_WRITE_ACCOUNTS). Data qa-data/toolsuite/.
   **Learning** (`agent/qa/learn.mts`): a profile learned from approved / edited / rejected cases, BugHunter choices, runs,
   bug sheets and product knowledge, added to every AI prompt; rebuilt automatically (server.js `scheduleLearn`), product
   knowledge re-discovered when older than N days (QA Lab -> Report & knowledge). No model is re-trained.

@@ -29,7 +29,7 @@ function qaRender() {
 function qaJobsHtml() {
   const jobs = (QA.state.jobs || []).filter((j) => j.status === 'running' || Date.now() - j.started < 120000);
   if (!jobs.length) return '';
-  return `<div class="qa-jobs">${jobs.map((j) => `<div class="qa-job ${esc(j.status)}"><b>${esc({ analyze: 'AI analysis', generate: 'Test cases', automate: 'Automating', discover: 'Discovering the app', mcp: 'MCP connection check', support: 'Customer question' }[j.kind] || j.kind)}</b>
+  return `<div class="qa-jobs">${jobs.map((j) => `<div class="qa-job ${esc(j.status)}"><b>${esc({ analyze: 'AI analysis', generate: 'Test cases', automate: 'Automating', discover: 'Discovering the app', mcp: 'MCP connection check', support: 'Customer question', toolsuite: 'MCP tool test suite' }[j.kind] || j.kind)}</b>
     <span class="qa-bar"><i style="width:${j.total ? Math.min(100, Math.round((j.done / j.total) * 100)) : 0}%"></i></span><small>${esc(j.status === 'running' ? `${j.done}/${j.total} · ${j.note || ''}` : j.status === 'done' ? `done${j.result && j.result.errors && j.result.errors.length ? ` · ${j.result.errors.length} problem(s): ${j.result.errors[0]}` : ''}` : `failed: ${j.error || ''}`)}</small></div>`).join('')}</div>`;
 }
 window.onQaEvent = (d) => {

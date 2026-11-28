@@ -61,7 +61,7 @@ document.addEventListener('click', (e) => {
 });
 function asActionCard(a) {
   if (a.kind === 'choice') return asChoiceCard(a);
-  const verb = a.kind === 'run' ? 'Run' : a.kind === 'save' ? 'Save' : a.kind === 'code' ? 'Apply changes' : 'Delete';
+  const verb = a.kind === 'run' ? 'Run' : a.kind === 'save' ? 'Save' : a.kind === 'code' ? 'Apply changes' : a.kind === 'suite' ? 'Start tests' : 'Delete';
   const state = a.status === 'proposed' ? '<span class="as-st">waiting for your click</span>' : a.status === 'done' ? `<span class="as-st ok">✓ ${esc(a.result || 'done')}</span>` : a.status === 'cancelled' ? '<span class="as-st">Cancelled</span>' : `<span class="as-st bad">Failed: ${esc(a.result || '')}</span>`;
   const runId = a.data && a.data.runId;
   const follow = a.kind === 'run' && a.status === 'done' ? `<button class="btn sm" type="button" data-as-watch="${esc(runId || '')}">${runId ? 'Open run' : 'Watch'}</button>` : '';
@@ -108,7 +108,7 @@ function asLiveBubble(id) {
 function asMessagesHtml() {
   const c = AS.chat;
   if (!c || !c.messages.length) {
-    return `<div class="as-empty"><h3>Flexi BugHunter - what do you want to test?</h3><p>Describe it in plain words. BugHunter finds the right flow, or explores the app and writes a new test; anything that runs, saves or deletes waits for your click.</p>
+    return `<div class="as-empty"><img class="as-hero" src="assets/bughunter.png" alt="Flexi BugHunter"><h3>Flexi BugHunter - what do you want to test?</h3><p>Describe it in plain words. BugHunter finds the right flow, or explores the app and writes a new test; anything that runs, saves or deletes waits for your click.</p>
       <div class="as-ex">${AS_EXAMPLES.map((x) => `<button class="rchip" type="button" data-as-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
   }
   const out = c.messages.map((m) => {

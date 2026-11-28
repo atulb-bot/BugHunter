@@ -55,14 +55,14 @@ and what the person should run to verify it (an npm script name).`;
 export interface CcResult { text: string; sessionId: string; isError: boolean; denials: string[]; model: string; turns: number; seconds: number; tools: string[] }
 
 /** Runs Claude Code once. onProgress gets short lines ("reading pages/X.ts", "editing ...") while it works. */
-export function runClaudeCode(opts: { prompt: string; mode: 'ask' | 'apply'; resume?: string; timeoutMs?: number; onProgress?: (s: string) => void; maxTurns?: number }): Promise<CcResult> {
+export function runClaudeCode(opts: { prompt: string; mode: 'ask' | 'apply'; resume?: string; timeoutMs?: number; onProgress?: (s: string) => void; maxTurns?: number; model?: string; tools?: string[]; system?: string }): Promise<CcResult> {
   const t0 = Date.now();
-  const args = ['-p', opts.prompt, '--output-format', 'stream-json', '--verbose', '--model', CC_MODEL(), '--fallback-model', CC_FALLBACK(),
-    '--max-turns', String(opts.maxTurns ?? (opts.mode === 'apply' ? 60 : 30)), '--append-system-prompt', BRIDGE_RULES];
+  const args = ['-p', opts.prompt, '--output-format', 'stream-json', '--verbose', '--model', opts.model || CC_MODEL(), '--fallback-model', CC_FALLBACK(),
+    '--max-turns', String(opts.maxTurns ?? (opts.mode === 'apply' ? 60 : 30)), '--append-system-prompt', opts.system || BRIDGE_RULES];
   if (opts.resume) args.push('--resume', opts.resume);
   if (opts.mode === 'apply') args.push('--permission-mode', 'acceptEdits', '--allowedTools', ...EDIT_TOOLS);
-  else args.push('--permission-mode', 'dontAsk', '--allowedTools', ...READ_TOOLS);
-  args.push('--disallowedTools', ...NEVER, ...(opts.mode === 'ask' ? ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'] : []));
+  else args.push('--permission-mode', 'dontAsk', '--allowedTools', ...(opts.tools || READ_TOOLS));
+  args.push('--disallowedTools', ...NEVER, ...(opts.mode === 'ask' ? ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'] : []), ...(opts.tools ? ['Read', 'Grep', 'Glob'] : []));
 
   return new Promise((resolve) => {
     const p = spawn(CC_BIN(), args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'bughunter' }, windowsHide: true });

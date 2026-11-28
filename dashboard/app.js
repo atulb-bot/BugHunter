@@ -132,6 +132,7 @@ function horizonSvg(day) {
 const ownImg = () => { try { return localStorage.getItem('ff-wall-img') || ''; } catch { return ''; } };
 const WALLPAPERS = {
   plain:   { name: 'Plain (default)', make: () => '' },
+  bughunter: { name: 'BugHunter', make: () => '<div class="layer bh-wall"></div><div class="bh-wall-shade"></div>' },
   aurora:  { name: 'Aurora', make: (day) => `<div class="stars" ${day ? 'hidden' : ''}></div>
       <div class="blob" style="width:60vw;height:60vw;left:-10vw;top:-20vw;background:${day ? '#9CC4FF' : '#1F6FFF'}"></div>
       <div class="blob" style="width:50vw;height:50vw;right:-12vw;top:10vh;background:${day ? '#A6F0CF' : '#16C28A'};animation-duration:32s"></div>
@@ -153,6 +154,7 @@ const videoWall = (file) => ({ name: '▶ ' + file.replace(/\.(mp4|webm)$/i, '')
   make: () => `<video class="livebg" autoplay muted loop playsinline preload="auto" src="${(location.protocol.startsWith('http') ? '' : 'http://localhost:4178') + '/dashboard/wallpapers/' + encodeURIComponent(file)}"></video><div class="shade"></div>` });
 // the clean look (v2) starts on a plain background; a wallpaper can still be picked in Settings -> Appearance
 (() => { try { if (localStorage.getItem('ff-look-v2') !== '1') { localStorage.setItem('ff-wall', 'plain'); localStorage.setItem('ff-glass', 'solid'); localStorage.setItem('ff-look-v2', '1'); } } catch {} })();
+(() => { try { if (localStorage.getItem('ff-bh-wall-v1') !== '1') { localStorage.setItem('ff-wall', 'bughunter'); localStorage.setItem('ff-bh-wall-v1', '1'); if (localStorage.getItem('ff-glass') === 'solid') localStorage.setItem('ff-glass', 'normal'); } } catch {} })();
 let wallChoice = (() => { try { return localStorage.getItem('ff-wall') || 'plain'; } catch { return 'plain'; } })();
 if (wallChoice.startsWith('video:')) WALLPAPERS[wallChoice] = videoWall(wallChoice.slice(6)); // works before the list has loaded
 if (!WALLPAPERS[wallChoice]) wallChoice = 'plain';
@@ -175,7 +177,7 @@ function wallpaperInner() {
 }
 function renderWallPicker() {
   const day = document.documentElement.dataset.theme === 'day';
-  const thumb = (k) => k === 'rings' ? ringsSvg(day) : k === 'vortex' ? vortexSvg(day) : k === 'horizon' ? horizonSvg(day)
+  const thumb = (k) => k === 'bughunter' ? "url('assets/bughunter.png') center/contain no-repeat, #0B1027" : k === 'rings' ? ringsSvg(day) : k === 'vortex' ? vortexSvg(day) : k === 'horizon' ? horizonSvg(day)
     : k === 'aurora' ? (day ? 'linear-gradient(135deg,#9CC4FF,#A6F0CF,#FFD6A6)' : 'linear-gradient(135deg,#1F6FFF,#16C28A,#8B3DFF)')
     : k === 'live-stars' ? 'radial-gradient(circle at 50% 50%, #7CC4FF 0 1px, transparent 2px) 0 0/14px 14px, radial-gradient(circle at 30% 70%, #3DDC97 0 1px, transparent 2px) 0 0/22px 22px, #0B1027'
     : k === 'live-waves' ? 'linear-gradient(170deg, transparent 50%, rgba(124,196,255,.5) 51% 62%, rgba(61,220,151,.45) 63% 74%, rgba(255,194,71,.35) 75%), #0B1027'
@@ -1485,6 +1487,9 @@ function renderSettings() {
       <div class="setrow"><div><b>Accent colour</b><small>Buttons, highlights and the selected page / category.</small></div><span class="swatches" id="sAccent">${ACCENTS.map(([n, c]) => `<button type="button" class="sw" data-ac="${c}" title="${n}" style="background:${c}" aria-pressed="${pref('ff-accent', '') === c}"></button>`).join('')}<input type="color" id="sAccentPick" value="${pref('ff-accent', '#7CC4FF') || '#7CC4FF'}" title="Any colour"><button type="button" class="iconbtn" id="sAccentReset">Default</button></span></div>
       <div class="setrow"><div><b>Glass</b><small>How see-through the panels are over the wallpaper.</small></div>${seg('sGlass', [['clear', 'Clear'], ['normal', 'Normal'], ['frosted', 'Frosted'], ['solid', 'Solid']], pref('ff-glass', 'normal'))}</div>
       <div class="setrow"><div><b>Text size</b><small>Makes everything a little smaller or bigger.</small></div>${seg('sZoom', [['0.9', 'Small'], ['1', 'Normal'], ['1.1', 'Large']], pref('ff-zoom', '1'))}</div>
+      <div class="setrow"><div><b>Font</b><small>The dashboard's text. Easy-to-read fonts are marked.</small></div><select id="sFont">${UI_FONTS.map(([k, n]) => `<option value="${k}" ${k === pref('ff-font', 'inter') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="setrow"><div><b>Code font</b><small>Logs, file names, ids and code.</small></div><select id="sFontCode">${CODE_FONTS.map(([k, n]) => `<option value="${k}" ${k === pref('ff-font-code', 'jetbrains') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="setrow font-preview"><div><b>Preview</b></div><div><div class="fp-ui">Run passed in 2m 14s · Single product (Stripe) · 12 of 12 steps</div><div class="fp-code">[PRODUCT] ✅ Product "QA x6GcQm FE" created · 0O 1lI</div></div></div>
       <div class="setrow"><div><b>Corners</b></div>${seg('sCorner', [['sharp', 'Sharp'], ['rounded', 'Rounded'], ['round', 'Round']], pref('ff-corners', 'rounded'))}</div>
       <div class="setrow"><div><b>Density</b><small>Compact fits more on the screen.</small></div>${seg('sDensity', [['comfortable', 'Comfortable'], ['compact', 'Compact']], pref('ff-density', 'comfortable'))}</div>
       <div class="setrow"><div><b>Motion</b><small>Speed of live wallpapers and animations.</small></div>${seg('sMotion', [['0', 'Still'], ['0.5', 'Slow'], ['1', 'Normal'], ['2', 'Fast']], pref('ff-motion', '1'))}</div>
@@ -1585,6 +1590,8 @@ function renderSettings() {
   const segBind = (id, key, after) => { const el = $(id); if (!el) return; el.onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return;
     el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); setPref(key, b.dataset.v); applyLook(); if (after) after(); }; };
   segBind('sGlass', 'ff-glass'); segBind('sZoom', 'ff-zoom'); segBind('sCorner', 'ff-corners'); segBind('sDensity', 'ff-density'); segBind('sMotion', 'ff-motion', () => wallpaper());
+  $('sFont').onchange = () => { setPref('ff-font', $('sFont').value); applyLook(); };
+  $('sFontCode').onchange = () => { setPref('ff-font-code', $('sFontCode').value); applyLook(); };
   $('sAccent').onclick = (e) => { const b = e.target.closest('.sw'); if (!b) return; setPref('ff-accent', b.dataset.ac); applyLook(); renderSettings(); };
   $('sAccentPick').oninput = () => { setPref('ff-accent', $('sAccentPick').value); applyLook(); };
   $('sAccentReset').onclick = () => { setPref('ff-accent', ''); applyLook(); renderSettings(); };
@@ -2030,7 +2037,49 @@ function bugsPdf(list) {
 /* ============================================================ look: accent, glass, size, corners, density */
 const ACCENTS = [['Sky', '#7CC4FF'], ['Mint', '#3DDC97'], ['Amber', '#FFC247'], ['Coral', '#FF8F70'], ['Pink', '#FF8FB1'], ['Violet', '#B28CFF'], ['Teal', '#2DD4BF'], ['Indigo', '#6C8CFF']];
 const seg = (id, opts, cur) => `<div class="seg wk" id="${id}">${opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`;
+/* ---------- fonts (Settings -> Appearance): Google Fonts are loaded only when chosen ---------- */
+const UI_FONTS = [
+  ['inter', 'Inter (default)', '"Inter"', ''],
+  ['system', 'System (Segoe UI)', '"Segoe UI"', null],
+  ['poppins', 'Poppins', '"Poppins"', 'Poppins:wght@400;500;600;700'],
+  ['roboto', 'Roboto', '"Roboto"', 'Roboto:wght@400;500;700'],
+  ['opensans', 'Open Sans', '"Open Sans"', 'Open+Sans:wght@400;500;600;700'],
+  ['lato', 'Lato', '"Lato"', 'Lato:wght@400;700'],
+  ['nunito', 'Nunito', '"Nunito"', 'Nunito:wght@400;500;600;700'],
+  ['montserrat', 'Montserrat', '"Montserrat"', 'Montserrat:wght@400;500;600;700'],
+  ['manrope', 'Manrope', '"Manrope"', 'Manrope:wght@400;500;600;700'],
+  ['dmsans', 'DM Sans', '"DM Sans"', 'DM+Sans:wght@400;500;600;700'],
+  ['jakarta', 'Plus Jakarta Sans', '"Plus Jakarta Sans"', 'Plus+Jakarta+Sans:wght@400;500;600;700'],
+  ['outfit', 'Outfit', '"Outfit"', 'Outfit:wght@400;500;600;700'],
+  ['sora', 'Sora', '"Sora"', 'Sora:wght@400;500;600;700'],
+  ['ibmplex', 'IBM Plex Sans', '"IBM Plex Sans"', 'IBM+Plex+Sans:wght@400;500;600;700'],
+  ['sourcesans', 'Source Sans 3', '"Source Sans 3"', 'Source+Sans+3:wght@400;500;600;700'],
+  ['lexend', 'Lexend (easy to read)', '"Lexend"', 'Lexend:wght@400;500;600;700'],
+  ['atkinson', 'Atkinson Hyperlegible (easy to read)', '"Atkinson Hyperlegible"', 'Atkinson+Hyperlegible:wght@400;700'],
+];
+const CODE_FONTS = [
+  ['jetbrains', 'JetBrains Mono (default)', '"JetBrains Mono"', ''],
+  ['consolas', 'Consolas (system)', 'Consolas', null],
+  ['firacode', 'Fira Code', '"Fira Code"', 'Fira+Code:wght@400;500'],
+  ['sourcecode', 'Source Code Pro', '"Source Code Pro"', 'Source+Code+Pro:wght@400;500'],
+  ['ibmplexmono', 'IBM Plex Mono', '"IBM Plex Mono"', 'IBM+Plex+Mono:wght@400;500'],
+  ['robotomono', 'Roboto Mono', '"Roboto Mono"', 'Roboto+Mono:wght@400;500'],
+];
+function loadGoogleFont(q) {
+  if (!q) return; const id = 'gf-' + q.replace(/[^a-z0-9]/gi, '');
+  if (document.getElementById(id)) return;
+  const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + q + '&display=swap'; document.head.appendChild(l);
+}
+function applyFonts() {
+  const r = document.documentElement;
+  const ui = UI_FONTS.find((x) => x[0] === pref('ff-font', 'inter')) || UI_FONTS[0];
+  const code = CODE_FONTS.find((x) => x[0] === pref('ff-font-code', 'jetbrains')) || CODE_FONTS[0];
+  loadGoogleFont(ui[3]); loadGoogleFont(code[3]);
+  if (ui[0] === 'inter') r.style.removeProperty('--sans'); else r.style.setProperty('--sans', ui[2] + ', "Segoe UI", system-ui, -apple-system, sans-serif');
+  if (code[0] === 'jetbrains') r.style.removeProperty('--mono'); else r.style.setProperty('--mono', code[2] + ', Consolas, ui-monospace, monospace');
+}
 function applyLook() {
+  applyFonts();
   const r = document.documentElement, acc = pref('ff-accent', '');
   if (acc) { r.style.setProperty('--sky', acc); r.style.setProperty('--tab-sel', acc);
     const n = parseInt(acc.slice(1), 16), lum = (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000;

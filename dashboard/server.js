@@ -851,6 +851,17 @@ async function performAgentAction(a, defaults, chatId) {
   const d = a.data || {};
   // Claude Code (this PC) makes a proposed code change in the background; its result comes into the chat as a message
   if (a.kind === 'code') { const agent = await loadAgent(); return agent.startCodeApply(chatId, a, (kind, t) => broadcast('agent', { chatId, kind, text: t || '' })); }
+  // MCP tool test suite (QA Lab job); its result + report link come back into the chat
+  if (a.kind === 'suite') {
+    if (!qa.startToolSuite) throw new Error('QA Lab is not part of this edition');
+    const job = await qa.startToolSuite({ ...d, onDone: async (r) => {
+      const agent = await loadAgent();
+      const parts = [['Working', r.working], ['Not working', r.notWorking], ['Partially working', r.partial], ['No tool', r.noTool], ['Needs data', r.needsData], ['Manual check', r.manual], ['Not tested', r.notTested]].filter(([, n]) => n).map(([k, n]) => `${k}: **${n}**`).join(' · ');
+      agent.postAssistant(chatId, `**MCP tool test finished** (${r.id})\n\n${parts}\n\n[⬇ Download the report (.xlsx)](${r.report}) - also in QA Lab -> Support & MCP.${r.problems.length ? `\n\n**Needs a look:**\n${r.problems.map((x) => `- ${x}`).join('\n')}` : ''}`, 'MCP tool suite');
+      broadcast('agent', { chatId, kind: 'done', text: '' });
+    } });
+    return `started (${job.id}) - testing ${(d.features || []).length} features; progress in QA Lab, the report link comes here when it is done`;
+  }
   if (a.kind === 'run') {
     // closeWhenDone: a BugHunter run must END by itself (no "close the browser to finish"), so its report can follow
     const options = runOptions({ ...(defaults || {}), ...(d.fields || {}), ...(d.account ? { account: d.account } : {}), label: a.title.replace(/^Run:\s*/, ''), closeWhenDone: true });

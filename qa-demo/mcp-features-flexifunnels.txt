@@ -1,0 +1,117 @@
+Page Creation
+customize page
+republish page
+check status of page
+Get HTML overview of page
+assign new page to project
+Project Creation
+create page with templates
+search Project by name
+search project by url
+List of projects
+show lists of versions of page
+Get pages of project
+Product Creation
+set currency
+Payment gateway connection to product
+connect pages in product
+Product connection to checkout page
+list of products
+particular product stats
+Setting up split test campaign
+Pause the split test
+resume the split test
+change the traffic
+Show the current report
+Declare winner
+Setting up webhook in form
+Create email templates
+get all domains
+Account settings
+update regional setting
+coupon creation
+sub-user
+get all products list
+get particular product
+check product stats
+update coupon setting
+enable coupon
+disable coupon
+assign product to coupon
+clone coupon
+clone page
+clone product
+clone project
+get customer list for particular product
+get customer list for all product
+list of course modules
+course creation
+add new course
+update course name
+Course description
+module creation
+lesson creation
+add description of lesson
+set intro video for module
+assign video url to lesson
+edit lesson title
+edit lesson description
+clone lesson
+show description
+Add resource in lesson
+change preferred resource
+add generic video in lesson
+create bundle
+assign course to bundle
+assign bundle to product
+get all integration list
+list of sub-user
+add drip feed to lesson
+add upgrade module
+clone email template
+update email template
+add Capi
+enable CAPI in project
+disable capi from project
+enable capi in product
+update page type of page
+update name of page
+update page slug
+import bulk videos in lesson
+regional currency
+enable payment integration
+disable payment integration
+rename payment integration
+set homepage for default domain
+funnel creation
+get funnel structure
+get funnel sequence
+reorder funnel/ project pages
+add steps in funnel
+rename autoresponder
+rename page
+Sheets Webhook connect to the optin Form
+add domain
+Verify custom domain
+set rules webhook
+set rules autoresponder
+UI working
+create subscription product
+get subscription list
+get one subscription
+pause subscription
+Resume Subscription
+cancel subscription
+refund
+extend billing date
+Create digital asset
+get digital assets
+get one digital asset
+add digital asset to form
+Bump creation
+Bump access
+Bump asset
+Bump Course
+Customize form element in a page
+pre checked bump
+Incorrect positioning

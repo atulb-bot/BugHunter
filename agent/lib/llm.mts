@@ -26,7 +26,7 @@ export const hasGeminiKey = () => !!(process.env.GEMINI_API_KEY || process.env.G
 const geminiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
 
 /** Free-tier Flash models tried in turn when one is busy ("high demand" / rate limit). */
-const GEMINI_FALLBACKS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+const GEMINI_FALLBACKS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
 /** The fast model chat starts with (answers in ~1 s); GEMINI_CHAT_MODEL overrides. */
 const GEMINI_FAST = () => process.env.GEMINI_CHAT_MODEL || 'gemini-flash-lite-latest';
 type GeminiResult = { content?: { role: string; parts: Record<string, unknown>[] }; finishReason?: string; error?: string; model: string; busy?: boolean };

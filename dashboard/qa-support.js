@@ -2,10 +2,10 @@
    Customer message -> test plan (MCP calls, live page, browser privacy probe) -> run (read-only, or with writes after a
    confirm) -> reply in the team format (with the person's notes). Plus the MCP connector check and accounts.
    Server: /api/qa/mcp*, /api/qa/support* (dashboard/qa-server.js). Uses app.js / qa.js helpers. */
-const QS = { mcp: null, list: [], open: '', item: null, notes: {} };
+const QS = { mcp: null, list: [], open: '', item: null, notes: {}, suites: [] };
 async function qsLoad() {
   if (API === null) return;
-  try { [QS.mcp, QS.list] = await Promise.all([api('/api/qa/mcp').then((r) => r.json()), api('/api/qa/support').then((r) => r.json())]); } catch (e) { toast(`QA Lab: ${e.message}`); }
+  try { [QS.mcp, QS.list, QS.suites] = await Promise.all([api('/api/qa/mcp').then((r) => r.json()), api('/api/qa/support').then((r) => r.json()), api('/api/qa/toolsuite').then((r) => r.json()).catch(() => [])]); } catch (e) { toast(`QA Lab: ${e.message}`); }
   if (QS.open) { try { QS.item = await (await api(`/api/qa/support/item?id=${encodeURIComponent(QS.open)}`)).json(); } catch { QS.item = null; } }
   if (view === 'qasupport') qaRender();
 }
@@ -23,6 +23,14 @@ function qaSupportPage() {
       <div class="qa-erow qa-edit"><label>Label<input class="search" id="qsAccLabel" placeholder="AppSumo Tier 8"></label><label>Tier<input class="search" id="qsAccTier" type="number" min="1" max="20" placeholder="8"></label>
         <label>Login email<input class="search" id="qsAccEmail" autocomplete="off"></label><label>Password<input class="search" id="qsAccPw" type="password" autocomplete="new-password"></label></div>
       <button class="btn sm go" type="button" data-qs-addacc>Save account</button> <small class="muted">Saved in mcp-accounts.json (git-ignored); the password is never shown again or sent to a model.</small></details></section>
+    <section class="glass panel"><h3>MCP tool test suite <small class="muted">feature list → real tool calls → report sheet</small></h3>
+      <p class="muted"><small>One feature per line (e.g. "coupon creation", "pause subscription"). BugHunter maps each to the connector tool(s), tests it for real on the account and makes the sheet: # · Tool name · Area · Read or write · Description · Status · Note · Dev Explanation. Anything it creates is named "QA BH …"; it only changes, deletes, refunds or cancels what it created itself.</small></p>
+      <div class="qa-edit"><label>Features<textarea id="qtFeatures" rows="6" placeholder="Page Creation&#10;coupon creation&#10;clone product"></textarea></label>
+        <div class="qa-erow"><label>Account<select id="qtAcc">${m.accounts.map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></label><label>Id prefix<input class="search" id="qtPrefix" value="FF" maxlength="4"></label></div>
+        <div><button class="btn sm go" type="button" data-qt-start>🧪 Test the features</button></div></div>
+      ${QS.suites.length ? `<table class="cases qa-t"><thead><tr><th>Run</th><th>Account</th><th>Result</th><th></th></tr></thead><tbody>${QS.suites.map((x) => `<tr><td>${esc(new Date(x.at).toLocaleString('en-GB'))}<br><small>${esc(x.id)} · ${x.rows} features · ${x.calls} calls</small></td><td>${esc(x.account)}</td>
+        <td>${Object.entries(x.counts).map(([k, n]) => `<span class="qa-b ${k === 'Working' ? 'ok' : k === 'Not working' ? 'bad' : ''}">${esc(k)} ${n}</span>`).join(' ')}${x.state === 'running' ? ' <small class="muted">running…</small>' : ''}</td>
+        <td><a class="btn sm go" href="${API}/api/qa/toolsuite/xlsx?id=${encodeURIComponent(x.id)}" download>⬇ Report (.xlsx)</a></td></tr>`).join('')}</tbody></table>` : ''}</section>
     <section class="glass panel"><h3>Customer question → tests → reply</h3>
       <p class="muted"><small>Paste a customer's message. BugHunter splits it into questions, plans tests (MCP calls, the live page, a browser privacy probe), runs them, and writes the reply in the team format when you press "Generate reply".</small></p>
       <div class="qa-edit"><label>Customer message<textarea id="qsText" rows="6" placeholder="Paste the customer's message here"></textarea></label>
@@ -67,6 +75,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'qsNotes' && QS.
 document.addEventListener('click', async (e) => {
   if (view !== 'qasupport') return; const q = (s) => e.target.closest(s); let x;
   try {
+    if (q('[data-qt-start]')) { const f = $('qtFeatures').value.trim(); if (!f) return toast('Add the features, one per line'); if (!confirm('Test these features for real on the chosen account? It creates QA BH test data there (projects, pages, products, coupons, courses...).')) return; await qaJson('/api/qa/toolsuite', 'POST', { features: f, account: $('qtAcc').value, prefix: $('qtPrefix').value }); toast('Testing the features - progress above; the report appears here when done'); return qaLoad(); }
     if (q('[data-qs-check]')) { await qaJson('/api/qa/mcp/check', 'POST', {}); toast('Checking every connector with every account (signs in if needed)…'); return qaLoad(); }
     if (q('[data-qs-addacc]')) { await qaJson('/api/qa/mcp/account', 'POST', { label: $('qsAccLabel').value, tier: $('qsAccTier').value, email: $('qsAccEmail').value, password: $('qsAccPw').value }); toast('Account saved'); return qsLoad(); }
     if ((x = q('[data-qs-delacc]'))) { if (!confirm('Remove this account (and its saved MCP tokens)?')) return; await qaJson(`/api/qa/mcp/account?id=${encodeURIComponent(x.dataset.qsDelacc)}`, 'DELETE'); return qsLoad(); }

@@ -20,7 +20,7 @@ export interface Host {
   run(id: string): (RunEntry & { summary?: { steps?: { n: number; title: string; state: string; flow?: string }[]; failures?: { at?: string; reason?: string }[] } }) | null;
   log(id: string): string;
 }
-export interface Action { id: string; kind: 'run' | 'save' | 'delete' | 'choice' | 'code'; title: string; detail: string; status: 'proposed' | 'done' | 'cancelled' | 'failed'; data: Record<string, unknown>; result?: string; at: number }
+export interface Action { id: string; kind: 'run' | 'save' | 'delete' | 'choice' | 'code' | 'suite'; title: string; detail: string; status: 'proposed' | 'done' | 'cancelled' | 'failed'; data: Record<string, unknown>; result?: string; at: number }
 
 /** JSON-schema tool definitions (shared by Claude and Ollama). */
 export const TOOL_DEFS = [
@@ -39,6 +39,8 @@ export const TOOL_DEFS = [
     input_schema: { type: 'object', properties: { run_id: { type: 'string' } }, required: ['run_id'] } },
   { name: 'triage_run', description: 'Analyse why a run failed (app bug / flaky selector / test data / environment), with evidence and a suggested fix; writes a draft bug for suspected app bugs. Takes up to a few minutes.',
     input_schema: { type: 'object', properties: { run_id: { type: 'string' } }, required: ['run_id'] } },
+  { name: 'propose_tool_suite', description: 'When the person gives a LIST of features to test through the FlexiFunnels MCP connectors (tools) and wants a report sheet (# / Tool name / Area / Read or write / Description / Status / Note): propose the MCP tool test suite. Shows a card; when clicked BugHunter maps each feature to the connector tools, tests them for real on the account (creates "QA BH" test data, never changes other data) and makes the .xlsx report.',
+    input_schema: { type: 'object', properties: { features: { type: 'string', description: 'the features, one per line, exactly as the person wrote them' }, account: { type: 'string', description: 'MCP account id (default tier7)' }, prefix: { type: 'string', description: 'id prefix for the sheet, default FF' } }, required: ['features'] } },
   { name: 'feature_guide', description: 'What BugHunter knows about one FlexiFunnels feature (verified on the live app): how it works, business rules, real screens + locators, MCP tools, bugs found before and the team TEST-CASE CATALOGUE with how they write cases. Call it FIRST whenever the person asks for test cases, scenarios or a script on that feature (e.g. affiliate), and base the answer on it. Empty feature = list the guides.',
     input_schema: { type: 'object', properties: { feature: { type: 'string', description: 'e.g. "affiliate", "affiliate custom commission", "customer mapping"' } }, required: [] } },
   { name: 'explore_app', description: 'Look at the LIVE FlexiFunnels app (read-only, with the saved login of an account) and report what is really on a page: fields with their labels / placeholders / dropdown options, buttons, tabs, links - each with a ready Playwright locator. Can click through to a form first. Never saves, publishes, deletes or pays; "Create / Add" buttons are only clicked on the test account (they can save an empty draft). Use it before generate_test for any screen no page object covers, or when a test failed on a locator. Takes ~30 s. Pass the returned notes name to generate_test.',
@@ -194,6 +196,13 @@ export async function runTool(host: Host, name: string, input: Record<string, un
         a ? `Analysis (${a.model}): module ${a.module}; risk ${a.risk}; root-cause hypothesis (${a.confidence} confidence): ${a.rootCause}; missing: ${a.missing.join(', ') || 'nothing'}; strategy: ${a.strategy}; related flows: ${a.relatedFlows.join(', ') || 'none'}` : 'Not analysed yet.',
         b.duplicates?.length ? `Possible duplicates: ${b.duplicates.map((d) => bugs.find((x) => x.id === d)?.sourceId || d).join(', ')}` : '',
         `Test cases (${mine.length}): ${mine.map((c) => `${c.id} ${c.title} [${c.status}, ${c.readiness}, last result ${rep.lastResult(c).status}]`).join('; ') || 'none'}`].filter(Boolean).join('\n'), 5000);
+    }
+    case 'propose_tool_suite': {
+      const list = String(input.features || '').split(/\r?\n|;/).map((x) => x.replace(/^\s*[-*\d.)]+\s*/, '').trim()).filter((x) => x && !/^feature$/i.test(x));
+      if (!list.length) return 'No features given: ask for the list (one per line).';
+      const account = String(input.account || 'tier7').replace(/[^\w-]/g, '');
+      const a = propose({ kind: 'suite', title: `Test ${list.length} features through the MCP tools (${account})`, detail: `${list.slice(0, 6).join(' · ')}${list.length > 6 ? ` … +${list.length - 6} more` : ''}. Creates "QA BH" test data on the account; changes, deletes, refunds or cancels only what it created. Report: .xlsx in the team format (QA Lab -> Support & MCP).`, data: { features: list, account, prefix: String(input.prefix || 'FF') } });
+      return `Proposed (card ${a.id}). The person must click Start tests; the report link comes into this chat when it is done (it can take 20-60 min for a long list).`;
     }
     case 'feature_guide': {
       const q = String(input.feature || '').trim();

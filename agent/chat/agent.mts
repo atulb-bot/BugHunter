@@ -349,6 +349,11 @@ export function startCodeApply(chatId: string, a: Action, emit: Emit): string {
 let applyHost: Host | null = null;
 /** The dashboard's host, for Run cards proposed after an apply. */
 export function setApplyHost(h: Host) { applyHost = h; }
+/** A message from the dashboard itself into a chat (e.g. the MCP tool suite finished). */
+export function postAssistant(chatId: string, text: string, model = 'dashboard') {
+  const c = getChat(chatId); if (!c) return false;
+  c.messages.push({ role: 'assistant', text, at: Date.now(), model }); saveChat(c); return true;
+}
 
 async function turnOllama(c: Chat, ctx: string, host: Host, propose: Propose, emit: Emit) {
   const model = await ollamaModel();
