@@ -3,6 +3,7 @@ import { Logger } from './logger';
 import { PopupHandler } from './popup-handler';
 import { TestContext } from './test-context';
 import { APP_URL } from './account-profile';
+import { softFail } from './soft';
 
 /** Opens a project by its name (Projects -> its card -> Open Project) or by its URL. Sets ctx.projectUrl. */
 export async function openProjectByName(page: Page, ctx: TestContext, nameOrUrl: string): Promise<string> {
@@ -11,7 +12,7 @@ export async function openProjectByName(page: Page, ctx: TestContext, nameOrUrl:
     await page.goto(`${APP_URL}/projects`, { waitUntil: 'domcontentloaded' });
     await PopupHandler.dismissKnownPopups(page);
     const search = page.getByRole('textbox', { name: /search/i }).or(page.getByPlaceholder(/search/i)).first();
-    if (await search.isVisible().catch(() => false)) { await search.fill(nameOrUrl).catch(() => {}); await page.waitForTimeout(1500); }
+    if (await search.isVisible().catch(() => false)) { await search.fill(nameOrUrl).catch(softFail('open-by-name.ts:15 fill nameOrUrl')); await page.waitForTimeout(1500); }
     const open = page.getByRole('button', { name: 'Open Project' });
     const card = page.locator('div').filter({ has: page.getByText(nameOrUrl, { exact: true }) }).filter({ has: open }).last();
     await expect(card, `Project "${nameOrUrl}" was not found in Projects`).toBeVisible({ timeout: 30000 });
@@ -29,7 +30,7 @@ export async function openProductByName(page: Page, name: string) {
   await page.goto(`${APP_URL}/products`, { waitUntil: 'domcontentloaded' });
   await PopupHandler.dismissKnownPopups(page);
   const search = page.getByRole('textbox', { name: /search/i }).or(page.getByPlaceholder(/search/i)).first();
-  if (await search.isVisible().catch(() => false)) { await search.fill(name).catch(() => {}); await page.waitForTimeout(1500); }
+  if (await search.isVisible().catch(() => false)) { await search.fill(name).catch(softFail('open-by-name.ts:33 fill name')); await page.waitForTimeout(1500); }
   const edit = page.getByRole('button', { name: 'Edit' });
   const row = page.locator('tr, li, div').filter({ has: page.getByText(name, { exact: true }) }).filter({ has: edit }).last();
   await expect(row, `Product "${name}" was not found in Products`).toBeVisible({ timeout: 30000 });

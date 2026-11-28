@@ -9,6 +9,7 @@ import { FunnelPage } from './FunnelPage';
 import { saveEditorPage, waitForPublishDone } from '../utils/editor-save';
 import { ME } from '../utils/my-details';
 import { APP_URL } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 /**
  * Email opt-in flow (from the recording):
@@ -130,7 +131,7 @@ export class OptinPage {
     if (await this.visible(asBtn, 8000)) await asBtn.click();
     await this.page.waitForTimeout(4000);
     const close = this.page.getByRole('button', { name: 'Close', exact: true });
-    if (await this.visible(close, 4000)) await close.click().catch(() => {});
+    if (await this.visible(close, 4000)) await close.click().catch(softFail('OptinPage.ts:134 click'));
     await waitForPublishDone(this.page, 'the page');
   }
 
@@ -178,7 +179,7 @@ export class OptinPage {
     await this.page.waitForTimeout(400);
     await heading.press('ControlOrMeta+a');
     await heading.pressSequentially(headline, { delay: 40 });
-    await f.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await f.locator('body').click({ position: { x: 5, y: 5 } }).catch(softFail('OptinPage.ts:182 click { position: { x: 5, y: 5 } }'));
     await this.page.waitForTimeout(800);
     Logger.info('OPTIN', `"${pageName}": section + 2 columns + headline "${headline}" added`);
 
@@ -263,7 +264,7 @@ export class OptinPage {
         const idx = opts.findIndex((o) => o.v === opt.v);
         if (attempt < 3) {
           // real key presses, like choosing by hand: focus, Home, Arrow Down to the field, Enter, leave the box
-          await sel.click().catch(() => {});
+          await sel.click().catch(softFail('OptinPage.ts:267 click'));
           await this.page.keyboard.press('Escape').catch(() => {}); // close the native list if it opened
           await sel.focus().catch(() => {});
           await this.page.keyboard.press('Home');
@@ -272,7 +273,7 @@ export class OptinPage {
           await sel.blur().catch(() => {});
           if ((await sel.inputValue().catch(() => '')) !== opt.v) {
             // last resort: set it directly and announce the change the way the browser does
-            await sel.selectOption(opt.v).catch(() => {});
+            await sel.selectOption(opt.v).catch(softFail('OptinPage.ts:276 selectOption opt.v'));
             await sel.dispatchEvent('input').catch(() => {});
             await sel.dispatchEvent('change').catch(() => {});
           }
@@ -289,11 +290,11 @@ export class OptinPage {
         // the app's own dropdown: "Select input type" -> click the name
         const trigger = this.page.getByRole('button', { name: /select input type/i }).or(this.page.getByText(/^\s*select input type\s*$/i)).first();
         if (!(await trigger.isVisible().catch(() => false))) return false;
-        await trigger.click().catch(() => {});
+        await trigger.click().catch(softFail('OptinPage.ts:293 click'));
         await this.page.waitForTimeout(500);
-        await this.page.getByRole('option', { name: want }).or(this.page.getByText(want)).last().click({ timeout: 5000 }).catch(() => {});
+        await this.page.getByRole('option', { name: want }).or(this.page.getByText(want)).last().click({ timeout: 5000 }).catch(softFail('OptinPage.ts:295 click { timeout: 5000 }'));
       }
-      await this.addButton().click({ timeout: 8000 }).catch(() => {});
+      await this.addButton().click({ timeout: 8000 }).catch(softFail('OptinPage.ts:297 click { timeout: 8000 }'));
       await this.page.waitForTimeout(1500);
       if (await this.fieldListed(field)) {
         Logger.info('OPTIN', `Form field added: ${label}`);
@@ -306,7 +307,7 @@ export class OptinPage {
 
   private async openFormSettings(): Promise<boolean> {
     const form = this.formOnCanvas();
-    await form.click({ position: { x: 10, y: 10 } }).catch(() => {});
+    await form.click({ position: { x: 10, y: 10 } }).catch(softFail('OptinPage.ts:310 click { position: { x: 10, y: 10 } }'));
     await this.page.waitForTimeout(1200);
     if (await this.formSettingsOpen()) return true;
     const tries: Locator[] = [
@@ -316,7 +317,7 @@ export class OptinPage {
     ];
     for (const t of tries) {
       if (!(await t.isVisible().catch(() => false))) continue;
-      await t.click().catch(() => {});
+      await t.click().catch(softFail('OptinPage.ts:320 click'));
       await this.page.waitForTimeout(1200);
       await this.page.waitForTimeout(1500);
       if (await this.formSettingsOpen()) return true;
@@ -367,7 +368,7 @@ export class OptinPage {
         .or(this.page.getByRole('radio', { name: /submit/i }))
         .or(this.page.getByText(/^\s*submit\s*$/i)).first();
       if (await this.visible(submitOpt, 5000)) {
-        await submitOpt.click().catch(() => {});
+        await submitOpt.click().catch(softFail('OptinPage.ts:371 click'));
         Logger.info('OPTIN', 'Form Submit Action: chose "Submit"');
       } else {
         // or an action-type dropdown that offers Submit / Redirect / URL
@@ -375,7 +376,7 @@ export class OptinPage {
         if (await typeSel.isVisible().catch(() => false)) {
           const opts = await typeSel.locator('option').evaluateAll((os) => os.map((o) => ({ v: (o as HTMLOptionElement).value, t: (o.textContent || '').trim() })));
           const o = opts.find((x) => /^submit$/i.test(x.t)) || opts.find((x) => /submit|redirect|url/i.test(x.t));
-          if (o) await typeSel.selectOption(o.v).catch(() => {});
+          if (o) await typeSel.selectOption(o.v).catch(softFail('OptinPage.ts:379 selectOption o.v'));
         }
       }
       await this.page.waitForTimeout(1000);

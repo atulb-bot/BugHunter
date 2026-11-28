@@ -3,6 +3,7 @@ import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { waitForManualStep } from '../utils/manual-assist';
 import { AppsPage } from './AppsPage';
+import { softFail } from '../utils/soft';
 
 /** Entry methods as in the recording: [category button (if the method is inside one), method button]. */
 export const FLEXIVIRAL_ENTRIES: [string | null, string][] = [
@@ -24,7 +25,7 @@ export class FlexiViralPage {
   static async open(main: Page): Promise<FlexiViralPage> {
     const app = await new AppsPage(main).launchApp('FlexiViral');
     await app.waitForLoadState('domcontentloaded').catch(() => {});
-    if (!/flexiviral/i.test(app.url())) await app.goto('https://flexiviral.flexifunnels.com/dashboard', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    if (!/flexiviral/i.test(app.url())) await app.goto('https://flexiviral.flexifunnels.com/dashboard', { waitUntil: 'domcontentloaded' }).catch(softFail('FlexiViralPage.ts:28 goto "https://flexiviral.flexifunnels.com/das'));
     await PopupHandler.closeFreshChatNotifications(app);
     return new FlexiViralPage(app);
   }
@@ -50,7 +51,7 @@ export class FlexiViralPage {
     await this.app.waitForTimeout(600);
     if (nextMonth) {
       const nxt = this.app.getByRole('button', { name: /next|›|»|>/i }).or(this.app.locator('[class*="next" i]')).first();
-      if (await nxt.isVisible().catch(() => false)) { await nxt.click().catch(() => {}); await this.app.waitForTimeout(500); }
+      if (await nxt.isVisible().catch(() => false)) { await nxt.click().catch(softFail('FlexiViralPage.ts:54 click')); await this.app.waitForTimeout(500); }
     }
     const cells = this.app.getByRole('cell', { name: String(day), exact: true });
     const n = await cells.count();
@@ -73,8 +74,8 @@ export class FlexiViralPage {
     const okEnd = await this.pickDay(end, 28, true);
     await p.keyboard.press('Escape').catch(() => {});
     const tz = p.getByLabel(/Choose the appropriate time/i);
-    if (!(await tz.isVisible().catch(() => false))) await p.locator('.grid.grid-cols-4 > div:nth-child(4)').click().catch(() => {});
-    await tz.selectOption('Asia/Kolkata').catch(() => {});
+    if (!(await tz.isVisible().catch(() => false))) await p.locator('.grid.grid-cols-4 > div:nth-child(4)').click().catch(softFail('FlexiViralPage.ts:77 click'));
+    await tz.selectOption('Asia/Kolkata').catch(softFail('FlexiViralPage.ts:78 selectOption "Asia/Kolkata"'));
     const filled = async () => !!(await start.inputValue().catch(() => '')) && !!(await end.inputValue().catch(() => ''));
     if (!okStart || !okEnd || !(await filled())) {
       const ok = await waitForManualStep(p, 'Set the contest dates', 'Pick a start date (today) and an end date (later), time zone Asia/Kolkata.', filled);
@@ -117,7 +118,7 @@ export class FlexiViralPage {
       if (['checkbox', 'radio', 'file', 'hidden', 'submit', 'button', 'search'].includes(type)) continue;
       if ((await f.inputValue().catch(() => '')).trim()) continue;
       const label = (await f.evaluate((el) => (el.getAttribute('aria-label') || el.getAttribute('placeholder') || (el.id && document.querySelector(`label[for="${el.id}"]`)?.textContent) || el.getAttribute('name') || ''))).trim();
-      await f.fill(type === 'number' ? '1' : this.valueFor(label, method)).catch(() => {});
+      await f.fill(type === 'number' ? '1' : this.valueFor(label, method)).catch(softFail('FlexiViralPage.ts:121 fill type === "number" ? "1" : this.valueFor('));
     }
   }
 
@@ -130,7 +131,7 @@ export class FlexiViralPage {
     const p = this.app;
     const btn = p.getByRole('button', { name: method, exact: true }).first();
     if (!(await btn.isVisible().catch(() => false)) && category) {
-      await p.getByRole('button', { name: category, exact: true }).first().click({ timeout: 8000 }).catch(() => {});
+      await p.getByRole('button', { name: category, exact: true }).first().click({ timeout: 8000 }).catch(softFail('FlexiViralPage.ts:134 click { timeout: 8000 }'));
       await p.waitForTimeout(800);
     }
     if (!(await this.visible(btn, 6000))) { Logger.warn('FLEXIVIRAL', `Entry method "${method}" not found - skipped`); return false; }
@@ -141,7 +142,7 @@ export class FlexiViralPage {
     for (let attempt = 1; attempt <= 2; attempt++) {
       await this.fillNewFields(method);
       if (!(await this.visible(save, 5000))) break;
-      await save.click().catch(() => {});
+      await save.click().catch(softFail('FlexiViralPage.ts:145 click'));
       await p.waitForTimeout(1500);
       // saved when the form closed (its fields gone) or a success message appeared
       const stillOpen = (await p.locator('input:visible:not([data-ff-seen]), textarea:visible:not([data-ff-seen])').count()) > 0;
@@ -159,7 +160,7 @@ export class FlexiViralPage {
     const sel = p.getByLabel(/Prize That Is Issued/i);
     if (await this.visible(sel, 15000)) {
       const opts = await sel.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter((v) => v));
-      if (opts.length) await sel.selectOption(opts[0]).catch(() => {});
+      if (opts.length) await sel.selectOption(opts[0]).catch(softFail('FlexiViralPage.ts:163 selectOption opts[0]'));
       else {
         const ok = await waitForManualStep(p, 'Choose a prize', 'There is no prize in the list yet: create one in FlexiViral, choose it, then Continue.');
         if (!ok) throw new Error('No prize to choose.');
@@ -167,7 +168,7 @@ export class FlexiViralPage {
     }
     const value = p.getByRole('textbox', { name: /Prize Value Text/i });
     if (await this.visible(value, 5000)) await value.fill('Gift card worth ₹1');
-    await p.getByRole('button', { name: 'Save', exact: true }).last().click().catch(() => {});
+    await p.getByRole('button', { name: 'Save', exact: true }).last().click().catch(softFail('FlexiViralPage.ts:171 click'));
     await p.waitForTimeout(1500);
     Logger.info('FLEXIVIRAL', 'Prize set');
   }
@@ -175,11 +176,11 @@ export class FlexiViralPage {
   /** The last steps: settings (left as they are) -> Save -> Next -> Save. */
   async finish() {
     const p = this.app;
-    await p.getByRole('button', { name: 'Save', exact: true }).last().click().catch(() => {});
+    await p.getByRole('button', { name: 'Save', exact: true }).last().click().catch(softFail('FlexiViralPage.ts:179 click'));
     await p.waitForTimeout(1500);
     const n = p.getByRole('button', { name: 'Next', exact: true }).first();
     if (await this.visible(n, 5000)) { await n.click(); await p.waitForTimeout(2000); }
-    await p.getByRole('button', { name: 'Save', exact: true }).last().click().catch(() => {});
+    await p.getByRole('button', { name: 'Save', exact: true }).last().click().catch(softFail('FlexiViralPage.ts:183 click'));
     await p.waitForTimeout(2500);
     Logger.info('FLEXIVIRAL', 'Contest saved');
   }
@@ -188,7 +189,7 @@ export class FlexiViralPage {
   async visitAndRegister(name: string, email: string): Promise<Page> {
     const p = this.app;
     const visit = p.getByRole('link', { name: 'Visit' }).first();
-    if (!(await this.visible(visit, 10000))) await p.locator('.cursor-pointer > .text-gray-500 > svg').first().click().catch(() => {});
+    if (!(await this.visible(visit, 10000))) await p.locator('.cursor-pointer > .text-gray-500 > svg').first().click().catch(softFail('FlexiViralPage.ts:192 click'));
     await expect(visit).toBeVisible({ timeout: 20000 });
     const popup = p.waitForEvent('popup', { timeout: 30000 });
     await visit.click();

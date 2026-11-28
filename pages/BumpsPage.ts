@@ -3,6 +3,7 @@ import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { setManualCurrencyPrices, chooseCurrencyMode, chooseAutoCurrencies, CurrencyMode } from '../utils/currency-ui';
 import { APP_URL } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 export interface BumpSpec {
   name: string;
@@ -50,7 +51,7 @@ export class BumpsPage {
     const name = p.getByRole('textbox', { name: 'Bump name' });
     await expect(name).toBeVisible({ timeout: 30000 });
     await name.fill(b.name, { timeout: 8000 });
-    await p.getByRole('button', { name: /^Yes, ticked/ }).click({ timeout: 8000 }).catch(() => {});
+    await p.getByRole('button', { name: /^Yes, ticked/ }).click({ timeout: 8000 }).catch(softFail('BumpsPage.ts:54 click { timeout: 8000 }'));
     if (b.delivery === 'digital') {
       await p.getByRole('button', { name: /^Digital asset/ }).click({ timeout: 10000 });
       await p.waitForTimeout(1500);

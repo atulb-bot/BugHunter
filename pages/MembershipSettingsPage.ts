@@ -5,6 +5,7 @@ import { seen } from '../utils/wait';
 import { QuizQuestion } from '../utils/ai-prompts';
 import * as fs from 'fs';
 import * as path from 'path';
+import { softFail } from '../utils/soft';
 
 const LAST_TEMPLATE = path.resolve(process.cwd(), 'state', 'last-membership-template.txt');
 const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -47,7 +48,7 @@ export class MembershipSettingsPage {
       const box = await g.boundingBox().catch(() => null);
       if (box) { await t.mouse.move(box.x + 10, box.y + box.height / 2); await t.mouse.move(box.x + box.width - 12, box.y + box.height / 2, { steps: 5 }); }
       else await g.hover().catch(() => {});
-      if (!(await seen(target, 2500))) { await g.click({ timeout: 8000 }).catch(() => {}); }
+      if (!(await seen(target, 2500))) { await g.click({ timeout: 8000 }).catch(softFail('MembershipSettingsPage.ts:51 click { timeout: 8000 }')); }
       if (!(await seen(target, 2500))) { await g.focus().catch(() => {}); await t.keyboard.press('ArrowRight').catch(() => {}); }
       if (!(await seen(target, 6000))) throw new Error(`Settings -> ${group}: "${what}" did not show (its sub-menu did not open).`);
     }
@@ -77,14 +78,14 @@ export class MembershipSettingsPage {
       // 1. a named close button
       for (const name of [/^\s*Close settings\s*$/i, /^\s*Close mock test manager\s*$/i, /^\s*Close\s*$/i]) {
         const b = t.getByRole('button', { name }).filter({ visible: true }).first();
-        if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 5000 }).catch(() => {}); await t.waitForTimeout(800); }
+        if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 5000 }).catch(softFail('MembershipSettingsPage.ts:81 click { timeout: 5000 }')); await t.waitForTimeout(800); }
       }
       if (!(await this.panelOpen())) return;
       const box = await this.openModal();
       if (box) {
         // 2. a close-labelled button, else the icon-only button nearest the pop-up's top-right corner (the template pop-up's "x")
         const xByLabel = box.locator('button[aria-label*="close" i], button[title*="close" i]').filter({ visible: true }).first();
-        if (await xByLabel.isVisible().catch(() => false)) await xByLabel.click({ timeout: 5000 }).catch(() => {});
+        if (await xByLabel.isVisible().catch(() => false)) await xByLabel.click({ timeout: 5000 }).catch(softFail('MembershipSettingsPage.ts:88 click { timeout: 5000 }'));
         else {
           const r = await box.boundingBox().catch(() => null);
           const icons = box.locator('button').filter({ visible: true }).filter({ hasNotText: /\S/ });
@@ -96,12 +97,12 @@ export class MembershipSettingsPage {
             const d = Math.hypot(r.x + r.width - (b.x + b.width), b.y - r.y);
             if (!best || d < best.d) best = { i, d };
           }
-          if (best && best.d < 160) await icons.nth(best.i).click({ timeout: 5000 }).catch(() => {});
+          if (best && best.d < 160) await icons.nth(best.i).click({ timeout: 5000 }).catch(softFail('MembershipSettingsPage.ts:100 click { timeout: 5000 }'));
         }
         await t.waitForTimeout(800);
         if (!(await this.panelOpen())) return;
         // 3. click the dark backdrop outside the pop-up (top-left corner of the screen)
-        await t.mouse.click(8, 8).catch(() => {});
+        await t.mouse.click(8, 8).catch(softFail('MembershipSettingsPage.ts:105 click 8, 8'));
         await t.waitForTimeout(800);
         if (!(await this.panelOpen())) return;
       }
@@ -170,9 +171,9 @@ export class MembershipSettingsPage {
       // not in the list: close it (click the dropdown again) and open it once more - no Escape, it can close the window
       Logger.warn('SETTINGS', `${what} is not in the open list - opening the list again`);
       const openerBtn = this.tab.getByRole('button', { name: opener }).first();
-      await openerBtn.click({ timeout: 5000 }).catch(() => {});
+      await openerBtn.click({ timeout: 5000 }).catch(softFail('MembershipSettingsPage.ts:174 click { timeout: 5000 }'));
       await this.tab.waitForTimeout(800);
-      await openerBtn.click({ timeout: 5000 }).catch(() => {});
+      await openerBtn.click({ timeout: 5000 }).catch(softFail('MembershipSettingsPage.ts:176 click { timeout: 5000 }'));
       if (!(await this.pickOption(name, what, { timeout: 15000 }))) throw new Error(`Could not select ${what} - it is not in the "${opener.source}" list.`);
     }
     if (!verify) return;
@@ -373,7 +374,7 @@ export class MembershipSettingsPage {
     let switched = 0;
     for (let i = 0; i < 20 && (await hidden.count()) > 0; i++) {
       const before = await hidden.count();
-      await hidden.first().click({ timeout: 5000 }).catch(() => {});
+      await hidden.first().click({ timeout: 5000 }).catch(softFail('MembershipSettingsPage.ts:377 click { timeout: 5000 }'));
       await t.waitForTimeout(400);
       if ((await hidden.count()) < before) switched++;
       else break; // the switch did not change - stop instead of clicking it forever
@@ -409,7 +410,7 @@ export class MembershipSettingsPage {
       await dates.nth(1).fill(local(new Date(Date.now() + 7 * 86400000)));
     }
     if (o.courseName) {
-      await this.panel().getByRole('button', { name: /^\s*Courses\s*$/i }).click({ timeout: 8000 }).catch(() => {});
+      await this.panel().getByRole('button', { name: /^\s*Courses\s*$/i }).click({ timeout: 8000 }).catch(softFail('MembershipSettingsPage.ts:413 click { timeout: 8000 }'));
       await this.click(new RegExp(o.courseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), `course "${o.courseName}"`).catch(() => Logger.warn('SETTINGS', `Course "${o.courseName}" not offered for the mock test`));
     }
     await this.click(/^\s*Create test\s*$/i, 'Create test');

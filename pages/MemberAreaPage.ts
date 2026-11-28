@@ -1,6 +1,7 @@
 import { Page, Locator } from '@playwright/test';
 import { Logger } from '../utils/logger';
 import { seen } from '../utils/wait';
+import { softFail } from '../utils/soft';
 
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -21,7 +22,7 @@ export async function copiedValue(page: Page, copyBtn: Locator): Promise<string>
   }).catch(() => '');
   if (!v || /\*{3,}|•{3,}/.test(v)) {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin }).catch(() => {});
-    await copyBtn.click({ timeout: 5000 }).catch(() => {});
+    await copyBtn.click({ timeout: 5000 }).catch(softFail('MemberAreaPage.ts:25 click { timeout: 5000 }'));
     v = (await page.evaluate(() => navigator.clipboard.readText()).catch(() => '')).trim();
   }
   return v;

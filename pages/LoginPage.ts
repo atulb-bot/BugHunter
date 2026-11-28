@@ -13,6 +13,7 @@ import { TestContext } from '../utils/test-context';
 // each account profile (user / test) has its own saved session
 export { STORAGE_STATE_FILE as STORAGE_STATE_PATH } from '../utils/account-profile';
 import { STORAGE_STATE_FILE as STORAGE_STATE_PATH, ONE_OFF_LOGIN, loginAccount, isWhiteLabel, whiteLabelAccount, APP_URL } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 export class LoginPage {
   private skippedLogin = false;
@@ -33,7 +34,7 @@ export class LoginPage {
     // authenticated BEFORE loading the login form at all -- if the saved
     // cookies are still valid, this lets the whole login step become a
     // fast no-op instead of re-submitting credentials every single run.
-    await this.page.goto('/projects', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await this.page.goto('/projects', { waitUntil: 'domcontentloaded' }).catch(softFail('LoginPage.ts:37 goto "/projects", { waitUntil: "domcontentloa'));
     // wait for EITHER the app (logged in) or the login form (no / expired session), then make sure the app did not
     // bounce to /login a moment later (an expired session shows "Projects" for an instant first)
     const projects = this.page.getByRole('link', { name: 'Projects' });
@@ -74,7 +75,7 @@ export class LoginPage {
       // the saved session expired after all: log in for real (and save a fresh session below)
       Logger.info('LOGIN', 'The saved session has expired — logging in.');
       this.skippedLogin = false;
-      if (!this.onLoginPage()) await this.page.goto('/login', { waitUntil: 'domcontentloaded' }).catch(() => {});
+      if (!this.onLoginPage()) await this.page.goto('/login', { waitUntil: 'domcontentloaded' }).catch(softFail('LoginPage.ts:78 goto "/login", { waitUntil: "domcontentloaded'));
     }
 
     this.context.recordStep('Submit Login Credentials');
@@ -91,7 +92,7 @@ export class LoginPage {
       }
       if (i === 6) break;
       Logger.warn('LOGIN', `The login page did not load (try ${i}/5, internet or site slow?) - loading it again`);
-      await this.page.goto('/login', { waitUntil: 'domcontentloaded' }).catch(() => {});
+      await this.page.goto('/login', { waitUntil: 'domcontentloaded' }).catch(softFail('LoginPage.ts:95 goto "/login", { waitUntil: "domcontentloaded'));
       await this.page.waitForTimeout(5000);
     }
     await expect(emailInput, 'The login page did not load - check the internet connection').toBeVisible({ timeout: 10000 });

@@ -3,6 +3,7 @@ import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { waitForManualStep } from '../utils/manual-assist';
 import { APP_URL } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 export interface CouponSpec {
   name: string;
@@ -42,16 +43,16 @@ export class CouponsPage {
     const sel = p.locator('select').filter({ has: p.locator('option', { hasText: want }) }).first();
     if (await sel.isVisible().catch(() => false)) {
       const label = await sel.locator('option', { hasText: want }).first().textContent();
-      await sel.selectOption({ label: (label || '').trim() }).catch(() => {});
+      await sel.selectOption({ label: (label || '').trim() }).catch(softFail('CouponsPage.ts:46 selectOption { label: (label || "").trim() }'));
       Logger.info('COUPON', `${what}: ${(label || '').trim()}`); return true;
     }
     const box = p.getByRole('listbox', { name: current }).or(p.getByRole('combobox', { name: current })).or(p.getByRole('button', { name: current })).first();
     if (!(await this.visible(box, 4000))) return false;
-    await box.click().catch(() => {});
+    await box.click().catch(softFail('CouponsPage.ts:51 click'));
     const opt = p.getByRole('option', { name: want }).or(p.getByRole('menuitem', { name: want })).or(p.getByText(want)).last();
     if (!(await this.visible(opt, 5000))) { await p.keyboard.press('Escape').catch(() => {}); return false; }
     const label = ((await opt.innerText().catch(() => '')) || '').trim();
-    await opt.click().catch(() => {});
+    await opt.click().catch(softFail('CouponsPage.ts:55 click'));
     await p.waitForTimeout(600);
     Logger.info('COUPON', `${what}: ${label}`); return true;
   }
@@ -126,7 +127,7 @@ export class CouponsPage {
     const p = this.page;
     const { name, code } = typeof c === 'string' ? { name: '', code: c } : c;
     const back = p.getByRole('button', { name: 'Coupons', exact: true }).or(p.getByRole('link', { name: /Back to Coupons|^Coupons$/i })).first();
-    if (await this.visible(back, 8000)) { await back.click().catch(() => {}); await p.waitForTimeout(2500); }
+    if (await this.visible(back, 8000)) { await back.click().catch(softFail('CouponsPage.ts:130 click')); await p.waitForTimeout(2500); }
     const shows = async (ms: number) => {
       const targets = [name, name.slice(0, 24), code].filter((t) => t && t.length >= 4);
       const end = Date.now() + ms;
@@ -140,14 +141,14 @@ export class CouponsPage {
     const hasSearch = await this.visible(search, 4000);
     for (const term of [name, code].filter(Boolean)) {
       if (hasSearch) {
-        await search.fill('').catch(() => {}); await search.fill(term).catch(() => {}); await search.press('Enter').catch(() => {});
+        await search.fill('').catch(softFail('CouponsPage.ts:144 fill ""')); await search.fill(term).catch(softFail('CouponsPage.ts:144 fill term')); await search.press('Enter').catch(() => {});
         const go = p.getByRole('button', { name: /^\s*Search\s*$/ }).first(); // the list has its own Search button
-        if (await go.isVisible().catch(() => false)) await go.click().catch(() => {});
+        if (await go.isVisible().catch(() => false)) await go.click().catch(softFail('CouponsPage.ts:146 click'));
         await p.waitForTimeout(1800);
       }
       if (await shows(8000)) return true;
     }
-    if (hasSearch) { await search.fill('').catch(() => {}); await search.press('Enter').catch(() => {}); await p.waitForTimeout(1800); }
+    if (hasSearch) { await search.fill('').catch(softFail('CouponsPage.ts:151 fill ""')); await search.press('Enter').catch(() => {}); await p.waitForTimeout(1800); }
     return shows(8000);
   }
 }

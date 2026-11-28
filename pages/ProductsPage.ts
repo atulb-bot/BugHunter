@@ -13,6 +13,7 @@ import { SELECTORS } from '../config/selectors';
 import { APP_URL } from '../utils/account-profile';
 import { seen } from '../utils/wait';
 import { pickOption, DropdownError } from '../utils/dropdown';
+import { softFail } from '../utils/soft';
 
 export interface ProductConfig {
   key: 'FE' | 'OTO1' | 'DS1' | 'OTO2' | 'DS2';
@@ -136,7 +137,7 @@ export class ProductsPage {
       const pricingTab = this.page.getByRole('button', { name: /Product Pricings?/i }).or(this.page.getByRole('tab', { name: /Product Pricings?/i })).first();
       if (await seen(pricingTab, 5000)) {
         Logger.info('PRODUCT', 'Add Pricing not shown - opening the "Product Pricings" tab');
-        await pricingTab.click({ timeout: 10000 }).catch(() => {});
+        await pricingTab.click({ timeout: 10000 }).catch(softFail('ProductsPage.ts:140 click { timeout: 10000 }'));
         await seen(addPricingBtn.or(addPriceBtn).or(priceInput).first(), 15000);
       }
     }
@@ -261,8 +262,8 @@ export class ProductsPage {
     const byName = () => this.providerRow(p.getByText(exactName(chosenName)).first().locator('xpath=ancestor::*[.//*[@role="switch"]][1]').getByRole('switch').first()).getByRole('switch').first();
     let okOn = (await (chosen as import('@playwright/test').Locator).getAttribute('aria-checked').catch(() => null)) === 'true';
     for (let attempt = 0; attempt < 3 && !okOn; attempt++) {
-      if (attempt === 0) await (chosen as import('@playwright/test').Locator).click({ force: true, timeout: 8000 }).catch(() => {});
-      else await byName().click({ force: true, timeout: 8000 }).catch(() => {});
+      if (attempt === 0) await (chosen as import('@playwright/test').Locator).click({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:265 click { force: true, timeout: 8000 }'));
+      else await byName().click({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:266 click { force: true, timeout: 8000 }'));
       await p.waitForTimeout(1200);
       okOn = (await byName().getAttribute('aria-checked').catch(() => null)) === 'true';
     }
@@ -289,7 +290,7 @@ export class ProductsPage {
       const sw = on.nth(target);
       const nm = await this.rowName(this.providerRow(sw));
       await sw.scrollIntoViewIfNeeded().catch(() => {});
-      await sw.click({ force: true, timeout: 8000 }).catch(() => {});
+      await sw.click({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:293 click { force: true, timeout: 8000 }'));
       await p.waitForTimeout(900);
       Logger.info('PRODUCT', `Gateway OFF: "${nm}"`);
     }
@@ -327,7 +328,7 @@ export class ProductsPage {
       }
       if (!found) { missing.push(name); Logger.warn('PRODUCT', `Gateway "${name}" not found`); continue; }
       let on = (await rowSwitch(name).getAttribute('aria-checked').catch(() => null)) === 'true';
-      for (let a = 0; a < 3 && !on; a++) { await rowSwitch(name).click({ force: true, timeout: 8000 }).catch(() => {}); await p.waitForTimeout(1200); on = (await rowSwitch(name).getAttribute('aria-checked').catch(() => null)) === 'true'; }
+      for (let a = 0; a < 3 && !on; a++) { await rowSwitch(name).click({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:331 click { force: true, timeout: 8000 }')); await p.waitForTimeout(1200); on = (await rowSwitch(name).getAttribute('aria-checked').catch(() => null)) === 'true'; }
       Logger.info('PRODUCT', `Gateway ON: "${name}"${on ? '' : ' - COULD NOT CONFIRM'}`);
     }
     // every other active provider OFF (re-reading the list after each change)
@@ -343,7 +344,7 @@ export class ProductsPage {
       }
       if (target < 0) break;
       const nm = await this.rowName(this.providerRow(actives.nth(target)));
-      await actives.nth(target).click({ force: true, timeout: 8000 }).catch(() => {}); await p.waitForTimeout(900);
+      await actives.nth(target).click({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:347 click { force: true, timeout: 8000 }')); await p.waitForTimeout(900);
       Logger.info('PRODUCT', `Gateway OFF: "${nm}"`);
     }
     if (missing.length && missing.length === names.length) await waitForManualStep(p, 'Turn on a payment gateway', `None of the chosen gateways were found (${missing.join(', ')}). Switch one on in Payment Integrations, then press Continue.`);
@@ -507,7 +508,7 @@ export class ProductsPage {
     await toggle.scrollIntoViewIfNeeded().catch(() => {});
     for (let attempt = 1; attempt <= 3; attempt++) {
       if ((await this.isToggleOn(toggle)) === on) return true;
-      await toggle.click({ force: true }).catch(() => {});
+      await toggle.click({ force: true }).catch(softFail('ProductsPage.ts:511 click { force: true }'));
       await this.page.waitForTimeout(600);
     }
     return (await this.isToggleOn(toggle)) === on;
@@ -560,7 +561,7 @@ export class ProductsPage {
             : `Toggle ${i + 1}/${toggleCount} confirmed ON (attempt ${attempt}).`);
           break;
         }
-        await toggle.click({ force: true }).catch(() => {});
+        await toggle.click({ force: true }).catch(softFail('ProductsPage.ts:564 click { force: true }'));
         await this.page.waitForTimeout(500); // let the switch's own state update commit before re-reading it
         if (await this.isToggleOn(toggle)) {
           confirmed = true;
@@ -642,7 +643,7 @@ export class ProductsPage {
         // Per spec: always take the 2nd rendered option (index 1), falling
         // back to the only option if just one renders.
         const targetIndex = assetCount > 1 ? 1 : 0;
-        await assetOptions.nth(targetIndex).click({ force: true }).catch(() => {});
+        await assetOptions.nth(targetIndex).click({ force: true }).catch(softFail('ProductsPage.ts:646 click { force: true }'));
         Logger.info('PRODUCT', `Selected Digital Asset option index ${targetIndex} of ${assetCount}.`);
       } else {
         Logger.warn('PRODUCT', 'No Digital Asset options found — leaving unset. Product may need a pre-existing asset created first.');
@@ -702,15 +703,15 @@ export class ProductsPage {
     const sel = root.locator('select').filter({ has: p.locator('option', { hasText: want }) }).first();
     if (await sel.isVisible().catch(() => false)) {
       const label = ((await sel.locator('option', { hasText: want }).first().textContent()) || '').trim();
-      await sel.selectOption({ label }, { timeout: 8000 }).catch(() => {}); Logger.info('PRODUCT', `${what}: ${label}`); return true;
+      await sel.selectOption({ label }, { timeout: 8000 }).catch(softFail('ProductsPage.ts:706 selectOption { label }, { timeout: 8000 }')); Logger.info('PRODUCT', `${what}: ${label}`); return true;
     }
     const direct = root.getByRole('radio', { name: want }).or(root.getByRole('option', { name: want })).or(root.getByRole('button', { name: want })).or(root.getByText(want)).first();
-    if (await direct.isVisible().catch(() => false)) { await direct.click({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500); Logger.info('PRODUCT', `${what}: ${want.source}`); return true; }
+    if (await direct.isVisible().catch(() => false)) { await direct.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:709 click { timeout: 8000 }')); await p.waitForTimeout(500); Logger.info('PRODUCT', `${what}: ${want.source}`); return true; }
     const opener = root.getByRole('combobox').or(root.getByRole('listbox')).or(root.locator('[class*="select" i][class*="control" i], div:has(> svg)').filter({ hasText: /select|choose/i })).first();
     if (await opener.isVisible().catch(() => false)) {
-      await opener.click({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(600);
+      await opener.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:712 click { timeout: 8000 }')); await p.waitForTimeout(600);
       const opt = p.getByRole('option', { name: want }).or(p.getByText(want)).last();
-      if (await this.seen(opt, 3000)) { await opt.click({ timeout: 8000 }).catch(() => {}); Logger.info('PRODUCT', `${what}: ${want.source}`); return true; }
+      if (await this.seen(opt, 3000)) { await opt.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:714 click { timeout: 8000 }')); Logger.info('PRODUCT', `${what}: ${want.source}`); return true; }
       await p.keyboard.press('Escape').catch(() => {});
     }
     return false;
@@ -718,11 +719,11 @@ export class ProductsPage {
   private async fillFirst(root: import('@playwright/test').Page | import('@playwright/test').Locator, name: RegExp, value: string): Promise<boolean> {
     const f = root.getByRole('textbox', { name }).or(root.getByRole('spinbutton', { name })).or(root.getByPlaceholder(name)).first();
     if (!(await f.isVisible().catch(() => false))) return false;
-    await f.fill(value, { timeout: 8000 }).catch(() => {}); return true;
+    await f.fill(value, { timeout: 8000 }).catch(softFail('ProductsPage.ts:722 fill value, { timeout: 8000 }')); return true;
   }
   private async saveHere(root: import('@playwright/test').Page | import('@playwright/test').Locator) {
     const b = root.getByRole('button', { name: /^\s*(save|add|create|save bump|add bump|save rule|add rule|done|submit)\s*$/i }).last();
-    if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 8000 }).catch(() => {}); await this.page.waitForTimeout(1800); return true; }
+    if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:726 click { timeout: 8000 }')); await this.page.waitForTimeout(1800); return true; }
     return false;
   }
 
@@ -734,7 +735,7 @@ export class ProductsPage {
     if (timer) clearTimeout(timer);
     if (res === 'late') {
       Logger.warn('PRODUCT', `${name} took over ${Math.round(ms / 60000)} min - closing any open pop-up and moving on`);
-      for (const n of ['Cancel', 'Close']) await this.page.getByRole('button', { name: new RegExp(`^\\s*${n}\\s*$`) }).last().click({ timeout: 3000 }).catch(() => {});
+      for (const n of ['Cancel', 'Close']) await this.page.getByRole('button', { name: new RegExp(`^\\s*${n}\\s*$`) }).last().click({ timeout: 3000 }).catch(softFail('ProductsPage.ts:738 click { timeout: 3000 }'));
       await this.page.keyboard.press('Escape').catch(() => {});
       await this.page.waitForTimeout(1500);
     }
@@ -752,24 +753,24 @@ export class ProductsPage {
     const p = this.page;
     const item = p.getByText(new RegExp(`^\\s*${name}\\s*$`)).first();
     if (!(await this.seen(item, 6000))) { Logger.warn('PRODUCT', `Menu item "${name}" not found`); return false; }
-    await item.click({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(2500);
+    await item.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:756 click { timeout: 8000 }')); await p.waitForTimeout(2500);
     return true;
   }
   /** Ticks every "Enable ..." checkbox / switch in the panel (turns the section on). */
   private async enableIn(pane: import('@playwright/test').Locator, label: RegExp) {
     const boxes = pane.getByRole('checkbox', { name: label }).or(pane.getByRole('switch', { name: label }));
     const n = await boxes.count().catch(() => 0);
-    for (let i = 0; i < n; i++) { const b = boxes.nth(i); if (!(await b.isChecked().catch(() => false))) await b.check({ force: true, timeout: 8000 }).catch(async () => b.click({ force: true, timeout: 8000 }).catch(() => {})); }
+    for (let i = 0; i < n; i++) { const b = boxes.nth(i); if (!(await b.isChecked().catch(() => false))) await b.check({ force: true, timeout: 8000 }).catch(async () => b.click({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:763 click { force: true, timeout: 8000 }'))); }
     if (!n) { // a checkbox next to the text (as in Email -> "Enable Cart Abandonment")
       const row = pane.locator('div, label').filter({ hasText: label }).filter({ has: this.page.locator('input[type="checkbox"], [role="checkbox"], [role="switch"]') }).last();
       const cb = row.locator('input[type="checkbox"], [role="checkbox"], [role="switch"]').first();
-      if (await cb.count().catch(() => 0)) { if (!(await cb.isChecked().catch(() => false))) await cb.click({ force: true, timeout: 8000 }).catch(() => {}); return 1; }
+      if (await cb.count().catch(() => 0)) { if (!(await cb.isChecked().catch(() => false))) await cb.click({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:767 click { force: true, timeout: 8000 }')); return 1; }
     }
     return n;
   }
   private async nextInPane() {
     const btn = this.pane().getByRole('button', { name: /^\s*Next\s*$/ }).first();
-    if (await btn.isVisible().catch(() => false)) { await btn.click({ timeout: 8000 }).catch(() => {}); await this.page.waitForTimeout(2500); }
+    if (await btn.isVisible().catch(() => false)) { await btn.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:773 click { timeout: 8000 }')); await this.page.waitForTimeout(2500); }
   }
 
   /**
@@ -804,22 +805,22 @@ export class ProductsPage {
       const opts = await sel.locator('option').allTextContents().catch(() => [] as string[]);
       const hit = opts.map((o) => o.trim()).find((o) => want.test(o));
       if (!hit) { Logger.warn('PRODUCT', `${what}: no option like ${want} (options: ${opts.join(', ')})`); return false; }
-      await sel.selectOption({ label: hit }, { timeout: 8000 }).catch(() => {}); Logger.info('PRODUCT', `${what}: ${hit}`); await p.waitForTimeout(600); return true;
+      await sel.selectOption({ label: hit }, { timeout: 8000 }).catch(softFail('ProductsPage.ts:808 selectOption { label: hit }, { timeout: 8000 }')); Logger.info('PRODUCT', `${what}: ${hit}`); await p.waitForTimeout(600); return true;
     }
     // the app's own dropdown: click it (by its current text, or the index-th dropdown), then the option
     const trig = current ? root.getByText(current).first() : root.locator('[role="combobox"], [aria-haspopup="listbox"], [class*="select" i]').nth(index);
     if (!(await trig.isVisible().catch(() => false))) { Logger.warn('PRODUCT', `${what}: dropdown not found`); return false; }
-    await trig.click({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(700);
+    await trig.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:813 click { timeout: 8000 }')); await p.waitForTimeout(700);
     const opt = p.getByRole('option', { name: want }).or(p.locator('li, [class*="option" i]').filter({ hasText: want })).first();
     if (!(await this.seen(opt, 4000))) { await p.keyboard.press('Escape').catch(() => {}); Logger.warn('PRODUCT', `${what}: no option like ${want}`); return false; }
-    const t = ((await opt.innerText().catch(() => '')) || '').trim(); await opt.click({ timeout: 8000 }).catch(() => {}); Logger.info('PRODUCT', `${what}: ${t}`); await p.waitForTimeout(600); return true;
+    const t = ((await opt.innerText().catch(() => '')) || '').trim(); await opt.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:816 click { timeout: 8000 }')); Logger.info('PRODUCT', `${what}: ${t}`); await p.waitForTimeout(600); return true;
   }
   /** Presses the pop-up's Save / Next until it closes (some pop-ups have more than one step). */
   private async finishModal(modal: import('@playwright/test').Locator, marker: import('@playwright/test').Locator) {
     for (let i = 0; i < 4; i++) {
       const btn = modal.getByRole('button', { name: /^\s*(Save|Next|Submit|Done|Finish|Add)\s*$/i }).last();
       if (!(await btn.isVisible().catch(() => false))) break;
-      await btn.click({ timeout: 8000 }).catch(() => {}); await this.page.waitForTimeout(2000);
+      await btn.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:823 click { timeout: 8000 }')); await this.page.waitForTimeout(2000);
       if (!(await marker.isVisible().catch(() => false))) return true;
     }
     return !(await marker.isVisible().catch(() => false));
@@ -860,7 +861,7 @@ export class ProductsPage {
         const card = p.getByRole('button', { name: new RegExp(`^${esc(name)}`, 'i') }).first();
         if (await card.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) { await card.click(); attached++; Logger.info('PRODUCT', `Bump attached: ${name}`); }
         else Logger.warn('PRODUCT', `Bump "${name}" not found in "Search your bumps"`);
-        await search.fill('', { timeout: 5000 }).catch(() => {});
+        await search.fill('', { timeout: 5000 }).catch(softFail('ProductsPage.ts:864 fill "", { timeout: 5000 }'));
         continue;
       }
       // current screen: "Select bump offers" shows every bump as a card with a tick circle - click the card by its exact name
@@ -877,7 +878,7 @@ export class ProductsPage {
       for (let a = 0; a < 3 && !ok; a++) {
         const target = a === 0 ? label : a === 1 && (await card.count().catch(() => 0)) ? card : (await tick.count().catch(() => 0)) ? tick : label;
         await target.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
-        await target.click({ timeout: 8000, force: a > 0 }).catch(() => {});
+        await target.click({ timeout: 8000, force: a > 0 }).catch(softFail('ProductsPage.ts:881 click { timeout: 8000, force: a > 0 }'));
         await p.waitForTimeout(1000);
         const now = await selectedCount();
         // the count went up, or (no counter) the name now also shows in "Selected bumps / display order"
@@ -890,7 +891,7 @@ export class ProductsPage {
       // without a bump the wizard will not go on ("Select at least one bump offer, or turn bump offers off"):
       // turn bump offers OFF for this product and carry on (the run's bumps belong on the FE checkout) - ask only if that fails
       let off = false;
-      if (await enable.isVisible().catch(() => false)) { await enable.uncheck({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(800); off = !(await enable.isChecked().catch(() => true)); }
+      if (await enable.isVisible().catch(() => false)) { await enable.uncheck({ timeout: 8000 }).catch(softFail('ProductsPage.ts:894 uncheck { timeout: 8000 }')); await p.waitForTimeout(800); off = !(await enable.isChecked().catch(() => true)); }
       if (off) Logger.warn('PRODUCT', `None of this run's bumps (${ProductsPage.runBumps.join(', ')}) could be attached here - bump offers turned OFF for this product.`);
       else await waitForManualStep(p, 'Select a bump offer', `Under "Select bump offers", tick ${ProductsPage.runBumps.map((n) => `"${n}"`).join(' and ')} (or turn bump offers off), then press Continue.`, async () => (await selectedCount()) > 0 || !(await enable.isChecked().catch(() => true)));
     }
@@ -912,11 +913,11 @@ export class ProductsPage {
       if (!url) { Logger.warn('PRODUCT', `Rules: no webhook URL for "${label}" - skipped`); continue; }
       const add = this.pane().getByRole('button', { name: /Set Product Rules|Add (a )?rule|New rule/i }).first();
       if (!(await this.seen(add, 6000))) { Logger.warn('PRODUCT', 'Rules: no "Set Product Rules" button'); return; }
-      await add.click({ timeout: 8000 }).catch(() => {});
+      await add.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:916 click { timeout: 8000 }'));
       const title = p.getByText(/Create automation rule|Set rules to your product/i).last();
       if (!(await this.seen(title, 10000))) { Logger.warn('PRODUCT', 'Rules: the rule pop-up did not open'); return; }
       const modal = title.locator('xpath=ancestor::*[.//button[normalize-space(.)="Close" or normalize-space(.)="Save rule" or normalize-space(.)="Save"]][1]');
-      const closeIt = async () => { await modal.getByRole('button', { name: /^\s*Close\s*$/i }).click({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(800); };
+      const closeIt = async () => { await modal.getByRole('button', { name: /^\s*Close\s*$/i }).click({ timeout: 5000 }).catch(softFail('ProductsPage.ts:920 click { timeout: 5000 }')); await p.waitForTimeout(800); };
       // WHEN: the event (the first dropdown; "for all pricing options" stays as it is)
       if (!(await this.pickIn(modal, 0, when, `Rule "When" (${label})`, /^\s*product is purchased\s*$/i))) {
         Logger.warn('PRODUCT', `Rules: "${label}" is not an option in "When" - skipped`); await closeIt(); continue;
@@ -928,10 +929,10 @@ export class ProductsPage {
       const wUrl = modal.getByPlaceholder(/webhook url|endpoint|https?:/i).or(modal.getByRole('textbox', { name: /webhook url|endpoint|^url$/i })).first();
       const wName = modal.getByPlaceholder(/webhook name|name/i).or(modal.getByRole('textbox', { name: /webhook name|^name$/i })).first();
       if (!(await this.seen(wUrl, 8000))) { Logger.warn('PRODUCT', `Rules: no webhook URL field for "${label}"`); await closeIt(); continue; }
-      if (await wName.isVisible().catch(() => false)) await wName.fill(`QA ${label} webhook`, { timeout: 8000 }).catch(() => {});
+      if (await wName.isVisible().catch(() => false)) await wName.fill(`QA ${label} webhook`, { timeout: 8000 }).catch(softFail('ProductsPage.ts:932 fill "QA ${label} webhook", { timeout: 8000 }'));
       await wUrl.fill(url, { timeout: 8000 });
       const save = modal.getByRole('button', { name: /^\s*(Save rule|Save)\s*$/i }).last();
-      await save.click({ timeout: 8000 }).catch(() => {});
+      await save.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:935 click { timeout: 8000 }'));
       const closed = await title.waitFor({ state: 'hidden', timeout: 10000 }).then(() => true).catch(() => false);
       Logger.info('PRODUCT', closed ? `Rule saved: ${label} -> ${url}` : `Rule "${label}": the pop-up did not close (check the fields)`);
       if (!closed) await closeIt();
@@ -949,9 +950,9 @@ export class ProductsPage {
       Logger.warn('PRODUCT', 'Cart abandonment: "Enable Cart Abandonment" not found'); return;
     }
     for (let a = 0; a < 3 && !(await isOn()); a++) {
-      if (a === 0) await box.check({ force: true, timeout: 8000 }).catch(() => {});
-      else if (a === 1) await box.click({ force: true, timeout: 8000 }).catch(() => {});
-      else await p.getByText(label).first().click({ timeout: 8000 }).catch(() => {}); // the label also ticks it
+      if (a === 0) await box.check({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:953 check { force: true, timeout: 8000 }'));
+      else if (a === 1) await box.click({ force: true, timeout: 8000 }).catch(softFail('ProductsPage.ts:954 click { force: true, timeout: 8000 }'));
+      else await p.getByText(label).first().click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:955 click { timeout: 8000 }')); // the label also ticks it
       await p.waitForTimeout(800);
     }
     Logger.info('PRODUCT', (await isOn()) ? 'Cart abandonment: enabled' : 'Cart abandonment: could not confirm it is ticked');
@@ -980,15 +981,15 @@ export class ProductsPage {
     for (let attempt = 1; attempt <= 2 && !(await shows()); attempt++) {
       if ((await field.evaluate((e) => e.tagName).catch(() => '')) === 'SELECT') {
         const opt = (await field.locator('option').allTextContents()).map((t) => t.trim()).find((t) => new RegExp(`^${C}\\b|\\(${C}\\)`).test(t));
-        if (opt) await field.selectOption({ label: opt }, { timeout: 8000 }).catch(() => {});
+        if (opt) await field.selectOption({ label: opt }, { timeout: 8000 }).catch(softFail('ProductsPage.ts:984 selectOption { label: opt }, { timeout: 8000 }'));
       } else {
-        await field.click({ timeout: 8000 }).catch(() => {});
+        await field.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:986 click { timeout: 8000 }'));
         await p.waitForTimeout(700);
         // the dropdown's own search box (the newest one shown), never a search box elsewhere on the page
         const search = p.getByRole('textbox', { name: 'Search', exact: true }).or(p.locator('input[placeholder="Search" i]')).last();
-        if (await search.isVisible().catch(() => false)) await search.fill(C.toLowerCase(), { timeout: 8000 }).catch(() => {});
+        if (await search.isVisible().catch(() => false)) await search.fill(C.toLowerCase(), { timeout: 8000 }).catch(softFail('ProductsPage.ts:990 fill C.toLowerCase(), { timeout: 8000 }'));
         const opt = p.getByRole('option', { name: new RegExp(`^${C} \\(|\\(${C}\\)`) }).first();
-        if (await opt.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) await opt.click({ timeout: 8000 }).catch(() => {});
+        if (await opt.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) await opt.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:992 click { timeout: 8000 }'));
       }
       await p.waitForTimeout(800);
     }
@@ -1081,12 +1082,12 @@ export class ProductsPage {
       const s0 = await state();
       if (s0 !== true) {
         const before = await counter();
-        await chip.click({ timeout: 8000 }).catch(() => {});
+        await chip.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:1085 click { timeout: 8000 }'));
         await p.waitForTimeout(900);
         const after = await counter();
         if (before >= 0 && after >= 0 && after < before) {
           // it was already ticked and the click un-ticked it: click again to turn it back on
-          await chip.click({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(900);
+          await chip.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:1090 click { timeout: 8000 }')); await p.waitForTimeout(900);
         } else if (!(before >= 0 && after > before) && (await state()) !== true && s0 === false) {
           Logger.warn('PRODUCT', `${kind} (${acct}) for ${c}: could not confirm it is ticked`); continue;
         }

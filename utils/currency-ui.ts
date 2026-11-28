@@ -2,6 +2,7 @@ import { Locator, Page } from '@playwright/test';
 import { Logger } from './logger';
 import { waitForManualStep } from './manual-assist';
 import { seen } from './wait';
+import { softFail } from './soft';
 
 /**
  * Other-currency prices (product price AND bump pricing). Each currency is a ROW holding a currency dropdown
@@ -113,10 +114,10 @@ export async function chooseCurrencyMode(p: Page, mode: CurrencyMode) {
   if (!(await seen(r.or(text).first(), 10000))) { await waitForManualStep(p, 'Choose the pricing option', `Under "Sell in other currencies", choose "${mode}", then press Continue.`); return; }
   // the options are cards: tick the radio, CHECK it got selected; if not, click the card's text; then check again
   const isOn = () => r.isChecked().catch(() => false);
-  if (!(await isOn())) await r.check({ force: true, timeout: T }).catch(() => {});
+  if (!(await isOn())) await r.check({ force: true, timeout: T }).catch(softFail('currency-ui.ts:117 check { force: true, timeout: T }'));
   await p.waitForTimeout(600);
-  if (!(await isOn())) { await text.click({ timeout: T }).catch(() => {}); await p.waitForTimeout(800); }
-  if (!(await isOn())) { await r.locator('xpath=ancestor::*[self::label or @role="radio" or contains(@class,"card") or contains(@class,"border")][1]').click({ timeout: T }).catch(() => {}); await p.waitForTimeout(800); }
+  if (!(await isOn())) { await text.click({ timeout: T }).catch(softFail('currency-ui.ts:119 click { timeout: T }')); await p.waitForTimeout(800); }
+  if (!(await isOn())) { await r.locator('xpath=ancestor::*[self::label or @role="radio" or contains(@class,"card") or contains(@class,"border")][1]').click({ timeout: T }).catch(softFail('currency-ui.ts:120 click { timeout: T }')); await p.waitForTimeout(800); }
   if (!(await isOn())) await waitForManualStep(p, 'Choose the pricing option', `Under "Sell in other currencies", click "${mode === 'auto-choose' ? 'Automatic: choose currencies' : mode === 'auto-visitor' ? "Automatic: visitor's currency" : 'Manual'}", then press Continue.`, isOn);
   await p.waitForTimeout(800);
   Logger.info('CURRENCY', `Pricing option: ${mode === 'manual' ? 'Manual' : mode === 'auto-choose' ? 'Automatic: choose currencies' : "Automatic: visitor's currency"}`);

@@ -7,6 +7,7 @@ import { Helpers } from '../utils/helpers';
 import { ProductConfig } from './ProductsPage';
 import { saveEditorPage, waitForPublishDone, waitForEditorReady, gotoSafely } from '../utils/editor-save';
 import { APP_URL } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 /** marks a click whose element vanished (the list re-drew) - the caller finds it again */
 const GONE_MARK = '[element gone]';
@@ -543,13 +544,13 @@ export class FunnelBuilderPage {
     const p = this.page;
     const search = p.getByRole('textbox', { name: /Search by Funnel name/i }).or(p.getByPlaceholder(/Search by Funnel name/i)).first();
     if (await search.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) {
-      await search.fill(funnelName).catch(() => {});
+      await search.fill(funnelName).catch(softFail('FunnelBuilderPage.ts:547 fill funnelName'));
       await search.press('Enter').catch(() => {});
       await p.waitForTimeout(1500);
     }
     const item = p.getByText(funnelName, { exact: true }).first();
     if (await item.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)) {
-      await item.click({ timeout: 8000 }).catch(() => item.click({ force: true, timeout: 5000 }).catch(() => {}));
+      await item.click({ timeout: 8000 }).catch(() => item.click({ force: true, timeout: 5000 }).catch(softFail('FunnelBuilderPage.ts:553 click { force: true, timeout: 5000 }')));
       await p.waitForTimeout(2000);
       await this.waitForStepsReady(15000);
     } else {
@@ -830,7 +831,7 @@ export class FunnelBuilderPage {
       await this.clickTitle('Button', pageName);
     } else {
       // Select a spot in the first section, then Components -> Elements -> Button
-      await frame.locator('section').first().locator('h1, h2, h3, p').first().click({ timeout: 15000 }).catch(() => {});
+      await frame.locator('section').first().locator('h1, h2, h3, p').first().click({ timeout: 15000 }).catch(softFail('FunnelBuilderPage.ts:834 click { timeout: 15000 }'));
       await this.page.waitForTimeout(1000);
       await this.clickPanel('Components', pageName);
       await this.clickPanel('Elements', pageName, true);
@@ -873,7 +874,7 @@ export class FunnelBuilderPage {
       let ok = false;
       for (let attempt = 1; attempt <= 2 && !ok; attempt++) {
         await el.scrollIntoViewIfNeeded().catch(() => {});
-        await el.click({ timeout: 10000 }).catch(() => {});
+        await el.click({ timeout: 10000 }).catch(softFail('FunnelBuilderPage.ts:877 click { timeout: 10000 }'));
         await this.page.waitForTimeout(1500);
         const l = attempt === 1 ? label : `${label} (retry)`;
         ok = inFunnel
@@ -904,7 +905,7 @@ export class FunnelBuilderPage {
         let ok = false;
         for (let attempt = 1; attempt <= 2 && !ok; attempt++) {
           await el.scrollIntoViewIfNeeded().catch(() => {});
-          await el.click({ timeout: 10000 }).catch(() => {});
+          await el.click({ timeout: 10000 }).catch(softFail('FunnelBuilderPage.ts:908 click { timeout: 10000 }'));
           await this.page.waitForTimeout(1500);
           ok = await this.wireSelectedElementToNextStep(opts.funnelName, product.productName, attempt === 1 ? label : `${label} (retry)`);
         }
@@ -954,7 +955,7 @@ export class FunnelBuilderPage {
     strategies.push({
       name: 'CTA -> toolbar "select parent"',
       select: async () => {
-        await newCta.first().click({ timeout: 10000 }).catch(() => {});
+        await newCta.first().click({ timeout: 10000 }).catch(softFail('FunnelBuilderPage.ts:958 click { timeout: 10000 }'));
         await this.page.waitForTimeout(1200);
         const gear = this.page.locator('div:nth-child(5) > svg').first();
         if (!(await gear.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false))) return false;
@@ -971,7 +972,7 @@ export class FunnelBuilderPage {
         const box = await container.boundingBox().catch(() => null);
         if (!box) return false;
         // click the container's edge, not the button inside it
-        await container.click({ position: { x: 3, y: Math.max(2, box.height - 3) }, timeout: 8000 }).catch(() => {});
+        await container.click({ position: { x: 3, y: Math.max(2, box.height - 3) }, timeout: 8000 }).catch(softFail('FunnelBuilderPage.ts:975 click { position: { x: 3, y: Math.max(2, box.h'));
         return true;
       },
     });
@@ -997,7 +998,7 @@ export class FunnelBuilderPage {
       Logger.warn('FUNNEL_BUILDER', `"${pageName}": No Thanks via ${strat.name} ${invalid ? 'was rejected ("Invalid target position")' : 'did not appear'} - trying the next spot`);
       // close the toast so it doesn't count against the next try
       await this.page.locator('button', { has: this.page.locator('svg') }).filter({ hasText: /^\s*$/ })
-        .and(this.page.locator(':near(:text("Invalid target position"))')).first().click({ timeout: 2000 }).catch(() => {});
+        .and(this.page.locator(':near(:text("Invalid target position"))')).first().click({ timeout: 2000 }).catch(softFail('FunnelBuilderPage.ts:1001 click { timeout: 2000 }'));
       await invalidToast.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
     }
 
@@ -1031,7 +1032,7 @@ export class FunnelBuilderPage {
     await heading.pressSequentially(headingText, { delay: 40 });
     await this.page.waitForTimeout(800);
     // click away so the text edit is committed
-    await frame.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await frame.locator('body').click({ position: { x: 5, y: 5 } }).catch(softFail('FunnelBuilderPage.ts:1035 click { position: { x: 5, y: 5 } }'));
     await this.page.waitForTimeout(800);
     Logger.info('FUNNEL_BUILDER', `"${pageName}": section + 2 columns + headline "${headingText}" added`);
   }
@@ -1189,7 +1190,7 @@ export class FunnelBuilderPage {
         'FUNNEL_BUILDER',
         `Selecting "${chosen.label}" in the dropdown did not take (current value: "${actualValue ?? '(unreadable)'}", expected "${chosen.value}") -- retrying once.`
       );
-      await box.selectOption(chosen.value).catch(() => {});
+      await box.selectOption(chosen.value).catch(softFail('FunnelBuilderPage.ts:1193 selectOption chosen.value'));
       await this.page.waitForTimeout(500);
       const retryValue = await box.inputValue().catch(() => null);
       if (retryValue !== chosen.value) {
@@ -1227,7 +1228,7 @@ export class FunnelBuilderPage {
       this.page.locator('div:nth-child(5) > svg > path').first(),
     ]) {
       if (await settingsBtn.waitFor({ state: 'visible', timeout: 2500 }).then(() => true).catch(() => false)) {
-        await settingsBtn.click({ timeout: 10000 }).catch(() => {});
+        await settingsBtn.click({ timeout: 10000 }).catch(softFail('FunnelBuilderPage.ts:1231 click { timeout: 10000 }'));
         await this.dismissAdvancedSettingsTooltip();
         if (await this.page.getByRole('button', { name: /^Go To Next Step In (Product|Funnel)$/ }).first()
           .waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false)) return;
@@ -1254,7 +1255,7 @@ export class FunnelBuilderPage {
     const tooltip = this.page.getByText('Advanced Settings×', { exact: false })
       .or(this.page.getByText(/^Advanced Settings/i));
     if (await tooltip.first().waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)) {
-      await tooltip.first().click().catch(() => {});
+      await tooltip.first().click().catch(softFail('FunnelBuilderPage.ts:1258 click'));
       await this.page.waitForTimeout(500);
     }
   }
@@ -1280,13 +1281,13 @@ export class FunnelBuilderPage {
     isOpenSignal: () => Promise<boolean>
   ): Promise<boolean> {
     for (let attempt = 0; attempt < 3; attempt++) {
-      await nextStepAction.click({ timeout: 5000 }).catch(() => {});
+      await nextStepAction.click({ timeout: 5000 }).catch(softFail('FunnelBuilderPage.ts:1284 click { timeout: 5000 }'));
       await this.page.waitForTimeout(attempt === 0 ? 3000 : 2000);
       if (await isOpenSignal()) return true;
 
       const arrowIcon = nextStepAction.locator('svg, [class*="arrow" i], [class*="chevron" i]').first();
       if (await arrowIcon.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false)) {
-        await arrowIcon.click({ timeout: 3000 }).catch(() => {});
+        await arrowIcon.click({ timeout: 3000 }).catch(softFail('FunnelBuilderPage.ts:1290 click { timeout: 3000 }'));
         await this.page.waitForTimeout(2000);
         if (await isOpenSignal()) return true;
       }
@@ -1371,7 +1372,7 @@ export class FunnelBuilderPage {
     Logger.info('FUNNEL_BUILDER', `✅ ${contextLabel}: Go To Next Step In Funnel -> "${funnelName}" -> "${productLabel ?? '(default)'}"${linkTo.length ? ` -> Link To "${linkLabel}"` : ''}`);
 
     // Recorded: click the "Advanced Settings" header to finish (commits the selection)
-    await this.page.getByText('Advanced Settings', { exact: true }).first().click({ timeout: 5000 }).catch(() => {});
+    await this.page.getByText('Advanced Settings', { exact: true }).first().click({ timeout: 5000 }).catch(softFail('FunnelBuilderPage.ts:1375 click { timeout: 5000 }'));
     await this.page.waitForTimeout(1500);
     return true;
   }
@@ -1450,10 +1451,10 @@ export class FunnelBuilderPage {
       Logger.warn('FUNNEL_BUILDER', `${contextLabel}: no "${what}" option matching "${String(match)}". Options: ${opts.map((o) => o.label).join(' | ') || '(none)'}`);
       return null;
     }
-    await box.selectOption(chosen.value).catch(() => {});
+    await box.selectOption(chosen.value).catch(softFail('FunnelBuilderPage.ts:1454 selectOption chosen.value'));
     await this.page.waitForTimeout(600);
     if ((await box.inputValue().catch(() => null)) !== chosen.value) {
-      await box.selectOption(chosen.value).catch(() => {});
+      await box.selectOption(chosen.value).catch(softFail('FunnelBuilderPage.ts:1457 selectOption chosen.value'));
       await this.page.waitForTimeout(600);
       if ((await box.inputValue().catch(() => null)) !== chosen.value) {
         Logger.warn('FUNNEL_BUILDER', `${contextLabel}: selecting "${chosen.label}" in "${what}" did not take.`);
@@ -1530,7 +1531,7 @@ export class FunnelBuilderPage {
 
     if (await addProductDiv.waitFor({ state: 'visible', timeout: 2500 }).then(() => true).catch(() => false)) {
       Logger.info('FUNNEL_BUILDER', `${contextLabel}: clicking "Add Product" step-selector before the product picker...`);
-      await addProductDiv.click().catch(() => {});
+      await addProductDiv.click().catch(softFail('FunnelBuilderPage.ts:1534 click'));
       await this.page.waitForTimeout(800);
     }
 
@@ -1647,7 +1648,7 @@ export class FunnelBuilderPage {
       let wired = false;
       for (let attempt = 1; attempt <= 2 && !wired; attempt++) {
         await el.scrollIntoViewIfNeeded().catch(() => {});
-        await el.click({ timeout: 10000 }).catch(() => {}); // select the element
+        await el.click({ timeout: 10000 }).catch(softFail('FunnelBuilderPage.ts:1651 click { timeout: 10000 }')); // select the element
         await this.page.waitForTimeout(1500);
         wired = await this.wireSelectedElementToNextStep(funnelName, targetProductName, attempt === 1 ? label : `${label} (retry)`);
         if (!wired) await this.page.waitForTimeout(1500);
@@ -1692,7 +1693,7 @@ export class FunnelBuilderPage {
 
     const paragraphReady = await paragraph.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
     if (paragraphReady) {
-      await paragraph.click().catch(() => {});
+      await paragraph.click().catch(softFail('FunnelBuilderPage.ts:1696 click'));
       await this.page.waitForTimeout(1000);
     } else {
       Logger.warn('FUNNEL_BUILDER', `Could not find a paragraph in the first section to select for ${contextLabel} — new button may land wherever the editor defaults to.`);
@@ -1888,7 +1889,7 @@ export class FunnelBuilderPage {
       // Plain click on the search box wasn't enough to surface this page --
       // actually filter the list by typing into it before giving up.
       if (await searchBox.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)) {
-        await searchBox.fill(pageName).catch(() => {});
+        await searchBox.fill(pageName).catch(softFail('FunnelBuilderPage.ts:1892 fill pageName'));
         await this.page.waitForTimeout(800);
         pageRow = this.page.getByText(pageName, { exact: false }).first();
       }
@@ -1913,7 +1914,7 @@ export class FunnelBuilderPage {
     // You page; harmless no-op elsewhere if it's not present.
     const secondEditLink = this.page.getByRole('link', { name: 'Edit Page' }).first();
     if (await secondEditLink.waitFor({ state: 'visible', timeout: 2500 }).then(() => true).catch(() => false)) {
-      await secondEditLink.click().catch(() => {});
+      await secondEditLink.click().catch(softFail('FunnelBuilderPage.ts:1917 click'));
     }
 
     await this.page.waitForLoadState('domcontentloaded');
@@ -1970,7 +1971,7 @@ export class FunnelBuilderPage {
       // Confirmed via recording: a single click selects the freshly-inserted
       // element; the toolbar icon (see openElementActionPanel()) is what
       // actually opens its action panel, not a second click on the element.
-      await newCta.click().catch(() => {});
+      await newCta.click().catch(softFail('FunnelBuilderPage.ts:1974 click'));
       await this.page.waitForTimeout(2000);
     } else {
       // Per explicit instruction: never fall back to wiring a pre-existing
@@ -2013,7 +2014,7 @@ export class FunnelBuilderPage {
     if (noThanksTargetPageName) {
       const noThanksLink = newNoThanks ?? editorFrame.getByRole('link', { name: /No,?\s*thanks/i }).first();
       if (await noThanksLink.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false)) {
-        await noThanksLink.click().catch(() => {});
+        await noThanksLink.click().catch(softFail('FunnelBuilderPage.ts:2017 click'));
         await this.page.waitForTimeout(1500);
 
         let noThanksWired = await this.wireSelectedElementToProductNextStep(noThanksTargetPageName, `"${salesPageName}" No-thanks button`);
@@ -2102,7 +2103,7 @@ export class FunnelBuilderPage {
       // Confirmed via recording: only ONE click on the freshly-inserted
       // element is needed to select it before the toolbar icon opens its
       // action panel.
-      await newCta.click().catch(() => {});
+      await newCta.click().catch(softFail('FunnelBuilderPage.ts:2106 click'));
       await this.page.waitForTimeout(2000);
     } else {
       // Per explicit instruction: never fall back to wiring a pre-existing
@@ -2179,13 +2180,13 @@ export class FunnelBuilderPage {
     let confirmed = false;
     while (Date.now() < end) {
       if (!confirmed && (await confirm.isVisible().catch(() => false))) {
-        await confirm.click().catch(() => {});
+        await confirm.click().catch(softFail('FunnelBuilderPage.ts:2183 click'));
         confirmed = true;
         await this.page.waitForTimeout(2500);
         continue;
       }
       if (await close.isVisible().catch(() => false)) {
-        await close.click().catch(() => {});
+        await close.click().catch(softFail('FunnelBuilderPage.ts:2189 click'));
         break;
       }
       // dialog gone after we confirmed -> done

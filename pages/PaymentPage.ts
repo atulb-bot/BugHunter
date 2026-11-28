@@ -4,6 +4,7 @@ import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
 import { payOnStripeCheckout, TEST_CARD, Buyer, checkoutFormBox } from '../utils/stripe-checkout';
 import { ME, testEmail } from '../utils/my-details';
+import { softFail } from '../utils/soft';
 
 export type OfferPage = 'OTO1' | 'DS1' | 'OTO2' | 'DS2';
 /** One offer page in a buyer path: which page we expect, and whether the buyer purchases or clicks No thanks. */
@@ -175,7 +176,7 @@ export class PaymentPage {
 
     const stillOnPayButton = await payBtn.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false);
     if (stillOnPayButton) {
-      await payBtn.click().catch(() => {});
+      await payBtn.click().catch(softFail('PaymentPage.ts:179 click'));
       Logger.info('BUYER', 'Clicked "Complete Order" (2/2).');
     } else {
       Logger.info('BUYER', 'Page already moved on after the first click — skipping the second click to avoid a double charge.');

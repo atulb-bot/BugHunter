@@ -4,6 +4,7 @@ import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
 import { waitForManualStep } from '../utils/manual-assist';
 import { saveEditorPage, waitForPublishDone, gotoSafely } from '../utils/editor-save';
+import { softFail } from '../utils/soft';
 
 export interface PageSpec {
   name: string;
@@ -253,7 +254,7 @@ export class FunnelPage {
     if (n > 0) {
       const pick = cards.nth(Math.floor(Math.random() * Math.min(n, 12)));
       await pick.scrollIntoViewIfNeeded().catch(() => {});
-      await pick.click({ timeout: 8000 }).catch(() => {});
+      await pick.click({ timeout: 8000 }).catch(softFail('FunnelPage.ts:257 click { timeout: 8000 }'));
       if (await select.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false)) {
         await select.click();
         await this.page.waitForLoadState('domcontentloaded');

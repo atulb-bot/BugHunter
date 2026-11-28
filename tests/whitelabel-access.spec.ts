@@ -4,6 +4,7 @@ import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { TestContext } from '../utils/test-context';
 import { FlowReporter } from '../utils/flow-reporter';
 import { APP_URL, APP_HOST, DEFAULT_APP_URL, isWhiteLabel, whiteLabelAccount } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 /**
  * WHITE LABEL ACCESS CHECK (read-only, nothing is created):
@@ -61,7 +62,7 @@ test('White label: login, client dashboard, domain and branding', async ({ brows
     await flow.step('Check the domain and branding', async () => {
       const titles: string[] = [];
       for (const [name, path] of PAGES) {
-        await page.goto(`${APP_URL}${path}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+        await page.goto(`${APP_URL}${path}`, { waitUntil: 'domcontentloaded' }).catch(softFail('whitelabel-access.spec.ts:65 goto "${APP_URL}${path}", { waitUntil: "domco'));
         await page.waitForTimeout(1500);
         const host = hostOf(page.url()), title = (await page.title().catch(() => '')) || '';
         titles.push(title);

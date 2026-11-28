@@ -6,6 +6,7 @@ import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { TestContext } from '../utils/test-context';
 import { ME } from '../utils/my-details';
 import { APP_URL } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 /**
  * TEST-DATA CLEANUP
@@ -33,7 +34,7 @@ async function namesOn(p: Page, url: string): Promise<string[]> {
     const before = await p.evaluate(() => document.body.innerText.length);
     await p.mouse.wheel(0, 4000); await p.waitForTimeout(700);
     const more = p.getByRole('button', { name: /load more|show more/i }).first();
-    if (await more.isVisible().catch(() => false)) { await more.click().catch(() => {}); await p.waitForTimeout(1500); }
+    if (await more.isVisible().catch(() => false)) { await more.click().catch(softFail('cleanup-test-data.spec.ts:37 click')); await p.waitForTimeout(1500); }
     if ((await p.evaluate(() => document.body.innerText.length)) === before) break;
   }
   const texts = await p.locator('h1,h2,h3,h4,h5,h6,td,a,span,p,div').evaluateAll((els) =>
@@ -55,7 +56,7 @@ async function deleteOne(p: Page, url: string, item: Item): Promise<'deleted' | 
   let del = box.getByRole('button', { name: /delete|remove|trash/i }).or(box.locator('[title*="delete" i], [aria-label*="delete" i], [title*="trash" i]')).first();
   if (!(await del.isVisible().catch(() => false))) {
     const menu = box.getByRole('button', { name: /more|options|actions|menu/i }).or(box.locator('[aria-haspopup], [class*="dropdown" i] button, [class*="more" i], [class*="dots" i]')).last();
-    if (await menu.isVisible().catch(() => false)) { await menu.click().catch(() => {}); await p.waitForTimeout(800); }
+    if (await menu.isVisible().catch(() => false)) { await menu.click().catch(softFail('cleanup-test-data.spec.ts:59 click')); await p.waitForTimeout(800); }
     del = p.getByRole('menuitem', { name: /delete|remove/i }).or(p.getByRole('button', { name: /^\s*(delete|remove)( (project|product|funnel))?\s*$/i })).or(p.getByText(/^\s*(Delete|Remove)( (project|product|funnel))?\s*$/i)).first();
   }
   if (!(await del.isVisible().catch(() => false))) return 'no delete option found';
@@ -65,10 +66,10 @@ async function deleteOne(p: Page, url: string, item: Item): Promise<'deleted' | 
   const typeBox = p.getByRole('dialog').getByRole('textbox').first();
   if (await typeBox.isVisible().catch(() => false)) {
     const hint = ((await p.getByRole('dialog').innerText().catch(() => '')) || '');
-    await typeBox.fill(/type\s+["']?delete/i.test(hint) ? 'DELETE' : item.name).catch(() => {});
+    await typeBox.fill(/type\s+["']?delete/i.test(hint) ? 'DELETE' : item.name).catch(softFail('cleanup-test-data.spec.ts:69 fill /types+[""]?delete/i.test(hint) ? "DELE'));
   }
   const ok = p.getByRole('button', { name: /^\s*(yes|delete|confirm|ok|remove|yes,? delete( it)?)\s*$/i }).last();
-  if (await ok.isVisible().catch(() => false)) await ok.click().catch(() => {});
+  if (await ok.isVisible().catch(() => false)) await ok.click().catch(softFail('cleanup-test-data.spec.ts:72 click'));
   await p.waitForTimeout(2500);
   await p.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); await p.waitForTimeout(2500);
   return (await p.getByText(item.name, { exact: true }).first().isVisible().catch(() => false)) ? 'still there after deleting' : 'deleted';

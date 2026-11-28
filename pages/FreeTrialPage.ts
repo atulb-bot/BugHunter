@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { FREE_TRIAL_SELECTORS } from '../config/selectors';
 import { seen } from '../utils/wait';
+import { softFail } from '../utils/soft';
 
 export type PlanKey = 'launchpad' | 'pro' | 'flexifunnels';
 export type BillingCycle = 'monthly' | 'yearly';
@@ -185,7 +186,7 @@ export class FreeTrialPage {
       const again = await skipLink();
       if (again) {
         console.log('>>> No-card flow: pop-up did not appear - clicking the skip link one more time.');
-        await again.click().catch(() => {});
+        await again.click().catch(softFail('FreeTrialPage.ts:189 click'));
         popupShown = await skipForNow.waitFor({ state: 'visible', timeout: 30000 }).then(() => true).catch(() => false);
       }
     }
@@ -387,7 +388,7 @@ export class FreeTrialPage {
           .then(() => true)
           .catch(() => false);
         if (visible) {
-          await candidate.click().catch(() => {});
+          await candidate.click().catch(softFail('FreeTrialPage.ts:391 click'));
           await this.waitStep();
           closed = true;
           break;
@@ -474,8 +475,8 @@ export class FreeTrialPage {
     // If Paddle's field did not take the value (e.g. maxlength / masked input), type it key by key
     const typed = await postCode.inputValue({ timeout: 5000 }).catch(() => '');
     if (typed !== zip) {
-      await postCode.fill('', { timeout: 10000 }).catch(() => {});
-      await postCode.pressSequentially(zip, { delay: 80, timeout: 15000 }).catch(() => {});
+      await postCode.fill('', { timeout: 10000 }).catch(softFail('FreeTrialPage.ts:478 fill "", { timeout: 10000 }'));
+      await postCode.pressSequentially(zip, { delay: 80, timeout: 15000 }).catch(softFail('FreeTrialPage.ts:479 pressSequentially zip, { delay: 80, timeout: 15000 }'));
     }
     await postCode.press('Tab', { timeout: 5000 }).catch(() => {}); // trigger Paddle validation
     await this.waitStep(800);

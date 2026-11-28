@@ -2,6 +2,7 @@ import { Frame, Locator, Page } from '@playwright/test';
 import { Logger } from './logger';
 import { waitForManualStep } from './manual-assist';
 import { ME, testEmail } from './my-details';
+import { softFail } from './soft';
 
 /**
  * ONE Stripe checkout for every checkout page (membership, funnel, single product).
@@ -79,13 +80,13 @@ async function payOnStripeCheckoutSteps(page: Page, buyer: Buyer, card = TEST_CA
   // 2. Plan option (a .form-check with a radio that is not Terms / a gateway)
   const plan = page.locator('.form-check').filter({ hasNotText: /terms|stripe|paypal|razorpay|cashfree|phonepe|payu|instamojo|gateway/i }).filter({ has: page.locator('input[type="radio"]') }).first();
   if ((await plan.isVisible().catch(() => false)) && !(await plan.locator('input[type="radio"]').first().isChecked().catch(() => false))) {
-    await plan.click({ timeout: 5000 }).catch(() => {});
+    await plan.click({ timeout: 5000 }).catch(softFail('stripe-checkout.ts:83 click { timeout: 5000 }'));
   }
 
   // 3. Terms
   const terms = page.getByRole('checkbox', { name: /I agree to the Terms/i });
   if (await terms.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) {
-    await terms.check({ timeout: 5000 }).catch(async () => terms.click({ force: true }).catch(() => {}));
+    await terms.check({ timeout: 5000 }).catch(async () => terms.click({ force: true }).catch(softFail('stripe-checkout.ts:89 click { force: true }')));
   }
 
   // 4. Stripe FIRST, even when other gateways are shown: #stripe-ref-0 -> radio -> "Stripe" text,
@@ -105,7 +106,7 @@ async function payOnStripeCheckoutSteps(page: Page, buyer: Buyer, card = TEST_CA
   if (!moved) {
     const pay = page.getByRole('button', { name: /^\s*(pay|submit|confirm)\b/i }).first();
     if (await pay.isVisible().catch(() => false)) {
-      await pay.click().catch(() => {});
+      await pay.click().catch(softFail('stripe-checkout.ts:109 click'));
       moved = await page.waitForURL((u) => u.toString() !== before, { timeout: 45000 }).then(() => true).catch(() => false);
     }
   }
@@ -131,9 +132,9 @@ export async function selectStripe(page: Page): Promise<void> {
 
   await ref.waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
   for (let attempt = 1; attempt <= 3; attempt++) {
-    if (await ref.count().catch(() => 0)) await ref.click({ timeout: 8000 }).catch(async () => ref.click({ force: true, timeout: 5000 }).catch(() => {}));
-    if (await radio.isVisible().catch(() => false)) await radio.check({ timeout: 5000 }).catch(() => {});
-    if (await text.isVisible().catch(() => false)) await text.click({ timeout: 5000 }).catch(() => {});
+    if (await ref.count().catch(() => 0)) await ref.click({ timeout: 8000 }).catch(async () => ref.click({ force: true, timeout: 5000 }).catch(softFail('stripe-checkout.ts:135 click { force: true, timeout: 5000 }')));
+    if (await radio.isVisible().catch(() => false)) await radio.check({ timeout: 5000 }).catch(softFail('stripe-checkout.ts:136 check { timeout: 5000 }'));
+    if (await text.isVisible().catch(() => false)) await text.click({ timeout: 5000 }).catch(softFail('stripe-checkout.ts:137 click { timeout: 5000 }'));
     await page.waitForTimeout(800);
     const sel = await isStripeSelected();
     if (sel === null) {
@@ -178,8 +179,8 @@ async function fillStripeCard(page: Page, card: typeof TEST_CARD) {
       // Stripe's card frame sometimes never starts: choose Stripe again once
       reselected = true;
       const opt = page.locator('[id^="stripe-ref"], input[type="radio"][value*="stripe" i]').first();
-      if (await opt.count().catch(() => 0)) await opt.click({ force: true, timeout: 5000 }).catch(() => {});
-      await page.getByText(/^\s*stripe\s*$/i).first().click({ timeout: 5000 }).catch(() => {});
+      if (await opt.count().catch(() => 0)) await opt.click({ force: true, timeout: 5000 }).catch(softFail('stripe-checkout.ts:182 click { force: true, timeout: 5000 }'));
+      await page.getByText(/^\s*stripe\s*$/i).first().click({ timeout: 5000 }).catch(softFail('stripe-checkout.ts:183 click { timeout: 5000 }'));
     }
     await page.waitForTimeout(1000);
   }
@@ -210,15 +211,15 @@ export async function payWithGateway(page: Page, buyer: Buyer, gateway: 'cashfre
   await page.waitForLoadState('domcontentloaded').catch(() => {});
   const radio = page.locator(`#${gateway}-ref-0`).or(page.getByRole('radio', { name: new RegExp(gateway, 'i') })).first();
   const pick = async () => {
-    if (await radio.waitFor({ state: 'attached', timeout: 15000 }).then(() => true).catch(() => false)) await radio.click({ force: true }).catch(() => {});
-    else await page.getByText(new RegExp(`^\\s*${GW}\\s*$`, 'i')).first().click().catch(() => {});
+    if (await radio.waitFor({ state: 'attached', timeout: 15000 }).then(() => true).catch(() => false)) await radio.click({ force: true }).catch(softFail('stripe-checkout.ts:214 click { force: true }'));
+    else await page.getByText(new RegExp(`^\\s*${GW}\\s*$`, 'i')).first().click().catch(softFail('stripe-checkout.ts:215 click'));
     await page.waitForTimeout(800);
   };
   await pick();
   Logger.info('CHECKOUT', `${GW} selected`);
   await fillBuyerDetails(page, buyer);
   const terms = page.getByRole('checkbox', { name: /I agree to the Terms/i });
-  if (await terms.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) await terms.check({ timeout: 5000 }).catch(async () => terms.click({ force: true }).catch(() => {}));
+  if (await terms.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) await terms.check({ timeout: 5000 }).catch(async () => terms.click({ force: true }).catch(softFail('stripe-checkout.ts:222 click { force: true }')));
   if (await goToPaymentStepIfTwoStep(page, buyer)) await pick(); // 2-step form: the gateway is on step 2
   if (!(await radio.isChecked().catch(() => true))) await pick(); // make sure it is still the chosen gateway
   const complete = page.getByRole('link', { name: /complete\s*order/i }).or(page.getByRole('button', { name: /complete\s*order/i })).first();
@@ -250,7 +251,7 @@ export async function goToPaymentStepIfTwoStep(page: Page, buyer?: Buyer): Promi
   if (!next) return false;
   const waitPayment = async () => { const end = Date.now() + 20000; while (Date.now() < end) { if (await paymentVisible()) return true; await page.waitForTimeout(800); } return false; };
   for (let attempt = 1; attempt <= 3; attempt++) {
-    await next.click({ timeout: 10000 }).catch(() => next.click({ force: true, timeout: 5000 }).catch(() => {}));
+    await next.click({ timeout: 10000 }).catch(() => next.click({ force: true, timeout: 5000 }).catch(softFail('stripe-checkout.ts:254 click { force: true, timeout: 5000 }')));
     Logger.info('CHECKOUT', `2-step form: step 1 done -> payment step${attempt > 1 ? ` (try ${attempt}/3)` : ''}`);
     if (await waitPayment()) {
       if (buyer) await fillBuyerDetails(page, buyer, { waitMs: 0, quiet: true }); // step 2 can ask for more (address, city...)
@@ -342,15 +343,15 @@ export async function fillBuyerDetails(page: Page, buyer: Buyer, opts: { waitMs?
       const value = want[f.key];
       if (ok(f.key, (await box.inputValue().catch(() => '')) || '')) { status[f.key] = true; continue; }
       await box.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
-      await box.click({ timeout: 5000 }).catch(() => {});
+      await box.click({ timeout: 5000 }).catch(softFail('stripe-checkout.ts:346 click { timeout: 5000 }'));
       if (f.key === 'phone' || round > 1) {
         // key by key (masked / country-code boxes, or a value that did not take the first time)
-        await box.fill('', { timeout: 5000 }).catch(() => {});
+        await box.fill('', { timeout: 5000 }).catch(softFail('stripe-checkout.ts:349 fill "", { timeout: 5000 }'));
         await box.press('Control+A').catch(() => {});
         await box.press('Backspace').catch(() => {});
-        await box.pressSequentially(value, { delay: 40, timeout: 15000 }).catch(() => {});
+        await box.pressSequentially(value, { delay: 40, timeout: 15000 }).catch(softFail('stripe-checkout.ts:352 pressSequentially value, { delay: 40, timeout: 15000 }'));
       } else {
-        await box.fill(value, { timeout: 5000 }).catch(() => {});
+        await box.fill(value, { timeout: 5000 }).catch(softFail('stripe-checkout.ts:354 fill value, { timeout: 5000 }'));
       }
       await box.evaluate((el) => (el as HTMLElement).blur()).catch(() => {});
       status[f.key] = ok(f.key, (await box.inputValue().catch(() => '')) || '');

@@ -6,6 +6,7 @@ import { PopupHandler } from './popup-handler';
 import { TestContext } from './test-context';
 import { ME } from './my-details';
 import { seen } from './wait';
+import { softFail } from './soft';
 
 export class Helpers {
   /**
@@ -150,10 +151,10 @@ export class Helpers {
     // far more reliable than guessing among several candidate <input>s.
     const focused = page.locator(':focus');
     if (await focused.count().catch(() => 0)) {
-      await focused.fill('').catch(() => {});
-      await focused.pressSequentially(productName, { delay: 60 }).catch(() => {});
+      await focused.fill('').catch(softFail('helpers.ts:154 fill ""'));
+      await focused.pressSequentially(productName, { delay: 60 }).catch(softFail('helpers.ts:155 pressSequentially productName, { delay: 60 }'));
     } else {
-      await page.keyboard.type(productName, { delay: 60 }).catch(() => {});
+      await page.keyboard.type(productName, { delay: 60 }).catch(softFail('helpers.ts:157 type productName, { delay: 60 }'));
     }
 
     await page.waitForTimeout(700); // debounced search -- let the filtered list re-render

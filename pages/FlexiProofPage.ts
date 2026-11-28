@@ -3,6 +3,7 @@ import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { waitForManualStep } from '../utils/manual-assist';
 import { AppsPage } from './AppsPage';
+import { softFail } from '../utils/soft';
 
 /**
  * FlexiProof (from the recording): Apps -> FlexiProof -> Create New Campaign -> name -> Next -> notification types
@@ -33,7 +34,7 @@ export class FlexiProofPage {
     // notification types: the first three, as recorded
     for (const i of [1, 2, 3]) {
       const l = p.locator('label').nth(i);
-      if (await l.isVisible().catch(() => false)) await l.check().catch(async () => l.click().catch(() => {}));
+      if (await l.isVisible().catch(() => false)) await l.check().catch(async () => l.click().catch(softFail('FlexiProofPage.ts:37 click')));
     }
     await p.getByRole('tab', { name: 'Page Settings' }).click();
     await p.waitForTimeout(1500);
@@ -41,7 +42,7 @@ export class FlexiProofPage {
     // project (react-select): type the name, choose the exact entry
     const proj = p.locator('input[id^="react-select-"][id$="-input"]').first();
     await proj.click();
-    await proj.fill(project).catch(() => {});
+    await proj.fill(project).catch(softFail('FlexiProofPage.ts:45 fill project'));
     await p.waitForTimeout(1200);
     const projOpt = p.getByText(project, { exact: true }).first();
     if (await this.visible(projOpt, 10000)) await projOpt.click();
@@ -62,7 +63,7 @@ export class FlexiProofPage {
       const text = ((await o.innerText().catch(() => '')) || '').trim();
       if (pageNames.length && !pageNames.some((pn) => text.startsWith(pn))) continue;
       const box = o.getByRole('checkbox');
-      if (await box.isVisible().catch(() => false)) { await box.check().catch(() => {}); ticked++; }
+      if (await box.isVisible().catch(() => false)) { await box.check().catch(softFail('FlexiProofPage.ts:66 check')); ticked++; }
     }
     await p.keyboard.press('Escape').catch(() => {});
     Logger.info('FLEXIPROOF', `${ticked} page(s) selected in "${project}"`);
@@ -72,9 +73,9 @@ export class FlexiProofPage {
     }
 
     // display: Top-right, alert after 1 count (as recorded)
-    await p.getByText('Top-right', { exact: true }).first().click().catch(() => {});
+    await p.getByText('Top-right', { exact: true }).first().click().catch(softFail('FlexiProofPage.ts:76 click'));
     const count = p.getByRole('spinbutton').first();
-    if (await count.isVisible().catch(() => false)) await count.fill('1').catch(() => {});
+    if (await count.isVisible().catch(() => false)) await count.fill('1').catch(softFail('FlexiProofPage.ts:78 fill "1"'));
     await p.getByRole('button', { name: 'Save', exact: true }).first().click();
     await p.waitForTimeout(2500);
     Logger.info('FLEXIPROOF', `✅ Campaign "${name}" saved`);

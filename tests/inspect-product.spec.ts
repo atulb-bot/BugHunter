@@ -3,6 +3,7 @@ import { LoginPage } from '../pages/LoginPage';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { TestContext } from '../utils/test-context';
 import { openProductByName } from '../utils/open-by-name';
+import { softFail } from '../utils/soft';
 
 /**
  * INSPECT A PRODUCT (read-only): what is set in each section of the product's left menu.
@@ -38,10 +39,10 @@ test('Inspect a product: what is set in each section', async ({ page }) => {
     n++; console.log(`>>> [STEP ${n}/${SECTIONS.length}] ${sec} ...`);
     const item = page.getByText(new RegExp(`^\\s*${sec.replace(/[/&]/g, (m) => '\\' + m)}\\s*$`)).first();
     if (!(await item.isVisible().catch(() => false))) { say('⚠️', `${sec}: not in the menu`); console.log(`>>> [STEP ${n}/${SECTIONS.length}] ${sec} ✔ done`); continue; }
-    await item.click().catch(() => {}); await page.waitForTimeout(2500);
+    await item.click().catch(softFail('inspect-product.spec.ts:42 click')); await page.waitForTimeout(2500);
     if (sec === 'Payment & Pricing') {
       const prov = page.getByRole('button', { name: 'Payment Providers' });
-      if (await prov.isVisible().catch(() => false)) { await prov.click().catch(() => {}); await page.waitForTimeout(1500); }
+      if (await prov.isVisible().catch(() => false)) { await prov.click().catch(softFail('inspect-product.spec.ts:45 click')); await page.waitForTimeout(1500); }
     }
     const t = await paneText(page);
     const has = (re: RegExp) => re.test(t);

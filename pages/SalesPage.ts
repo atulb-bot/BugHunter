@@ -4,6 +4,7 @@ import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
 import { APP_URL } from '../utils/account-profile';
 import { seen } from '../utils/wait';
+import { softFail } from '../utils/soft';
 
 export class SalesPage {
   constructor(private page: Page, private context: TestContext) {}
@@ -44,8 +45,8 @@ export class SalesPage {
     const searchBox = this.page.getByRole('textbox', { name: 'Search pages…' });
     const searchToken = salesPageName.split(/\s+/)[0] || salesPageName;
     if (await seen(searchBox, 5000)) {
-      await searchBox.click().catch(() => {});
-      await searchBox.fill(searchToken).catch(() => {});
+      await searchBox.click().catch(softFail('SalesPage.ts:48 click'));
+      await searchBox.fill(searchToken).catch(softFail('SalesPage.ts:49 fill searchToken'));
       await this.page.waitForTimeout(800);
     }
 
@@ -58,7 +59,7 @@ export class SalesPage {
     // is what actually surfaces the row's own action icons -- clicking
     // straight for the icon without this first click missed it on some
     // renders), THEN find the icon-only "visit live page" link within it.
-    await feRow.click().catch(() => {});
+    await feRow.click().catch(softFail('SalesPage.ts:62 click'));
     await this.page.waitForTimeout(500);
 
     const [newPage] = await Promise.all([
@@ -73,9 +74,9 @@ export class SalesPage {
         // page.
         const iconLink = feRow.getByRole('link').filter({ hasText: /^$/ }).nth(2);
         if (await seen(iconLink, 3000)) {
-          await iconLink.click().catch(() => {});
+          await iconLink.click().catch(softFail('SalesPage.ts:77 click'));
         } else {
-          await feRow.click().catch(() => {});
+          await feRow.click().catch(softFail('SalesPage.ts:79 click'));
         }
       }),
     ]);

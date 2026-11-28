@@ -4,6 +4,7 @@ import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
 import { saveEditorPage, waitForPublishDone } from '../utils/editor-save';
 import { seen } from '../utils/wait';
+import { softFail } from '../utils/soft';
 
 export class CheckoutPage {
   constructor(private page: Page, private context: TestContext) {}
@@ -42,7 +43,7 @@ export class CheckoutPage {
     if (await seen(compBtn, 3000)) {
       await compBtn.click();
       await this.page.getByRole('button', { name: 'Others' }).click();
-      await frame.locator('#flexiOrderForm_tpl').click().catch(() => {});
+      await frame.locator('#flexiOrderForm_tpl').click().catch(softFail('CheckoutPage.ts:46 click'));
     }
 
     const settingsIcon = this.page.locator('div:nth-child(5) > svg > path').first();
@@ -50,8 +51,8 @@ export class CheckoutPage {
       await settingsIcon.click();
       const combobox = this.page.getByRole('combobox');
       if (await seen(combobox, 3000)) {
-        await combobox.selectOption('phone').catch(() => {});
-        await this.page.getByRole('button', { name: 'Add', exact: true }).click().catch(() => {});
+        await combobox.selectOption('phone').catch(softFail('CheckoutPage.ts:54 selectOption "phone"'));
+        await this.page.getByRole('button', { name: 'Add', exact: true }).click().catch(softFail('CheckoutPage.ts:55 click'));
       }
     }
   }

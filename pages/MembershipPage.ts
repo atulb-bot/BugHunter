@@ -10,6 +10,7 @@ import { PopupHandler } from '../utils/popup-handler';
 import { seen } from '../utils/wait';
 import { copiedValue } from './MemberAreaPage';
 import { AppsPage } from './AppsPage';
+import { softFail } from '../utils/soft';
 
 export type PricingInterval = 'weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
 
@@ -176,7 +177,7 @@ export class MembershipPage {
   /** Back to the project page (where the Settings button and the Courses / Communities / Members menus are). */
   async goToProjectPage(tab: Page) {
     // the course editor can have its own "Settings" - so load the project page itself when it is known
-    if (this.homeUrl && tab.url().split(/[?#]/)[0].replace(/\/$/, '') !== this.homeUrl) await tab.goto(this.homeUrl, { timeout: 45000 }).catch(() => {});
+    if (this.homeUrl && tab.url().split(/[?#]/)[0].replace(/\/$/, '') !== this.homeUrl) await tab.goto(this.homeUrl, { timeout: 45000 }).catch(softFail('MembershipPage.ts:180 goto this.homeUrl, { timeout: 45000 }'));
     await this.reach(tab, tab.getByRole('button', { name: /^\s*Settings\s*$/ }).first(), 'project Settings button');
   }
 
@@ -206,13 +207,13 @@ export class MembershipPage {
     Logger.info('MEMBERSHIP', `"${what}" not on screen - going back to the project page`);
     const tryClick = async (l: Locator) => {
       if (!(await seen(l, 2500))) return false;
-      await l.click({ timeout: 8000 }).catch(() => {});
+      await l.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:210 click { timeout: 8000 }'));
       return seen(target, 10000);
     };
     if (await tryClick(tab.getByRole('link', { name: /Back to courses/i }).first())) return;
     if (await tryClick(tab.getByRole('link', { name: /^\s*Courses\s*$/i }).or(tab.getByRole('button', { name: /^\s*Courses\s*$/i })).first())) return;
     if (this.homeUrl) {
-      await tab.goto(this.homeUrl, { timeout: 45000 }).catch(() => {});
+      await tab.goto(this.homeUrl, { timeout: 45000 }).catch(softFail('MembershipPage.ts:216 goto this.homeUrl, { timeout: 45000 }'));
       if (await seen(target, 20000)) return;
     }
     if (this.projectName && (await tryClick(tab.getByText(this.projectName, { exact: true }).first()))) return;
@@ -281,9 +282,9 @@ export class MembershipPage {
     else Logger.info('MEMBERSHIP', 'No description box on this community form - skipped');
 
     // owner (an instructor that already exists): field -> "Open list" -> the person -> close the list
-    await tab.locator('div').filter({ hasText: S.communityOwnerField }).last().click({ timeout: 5000 }).catch(() => {});
+    await tab.locator('div').filter({ hasText: S.communityOwnerField }).last().click({ timeout: 5000 }).catch(softFail('MembershipPage.ts:285 click { timeout: 5000 }'));
     const openList = tab.getByRole('button', { name: S.openListBtn }).first();
-    if (await seen(openList, 3000)) await openList.click({ timeout: 8000 }).catch(() => {});
+    if (await seen(openList, 3000)) await openList.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:287 click { timeout: 8000 }'));
     const owners = tab.getByRole('button', { name: c.ownerName ? new RegExp(`${esc(c.ownerName)}\\s*$`, 'i') : /^\s*\S\s+\S.*$/ });
     const owner = await this.waitForAny(owners, 8000);
     if (owner) { const t = ((await owner.innerText().catch(() => '')) || '').trim(); await owner.click({ timeout: 8000 }); Logger.info('MEMBERSHIP', `Community owner: ${t.replace(/\s+/g, ' ')}`); }
@@ -339,7 +340,7 @@ export class MembershipPage {
   async chooseGalleryImage(tab: Page, what: string, opener: string | RegExp = MEMBERSHIP_SELECTORS.chooseImageBtn) {
     const btn = (await this.visibleOf(tab.getByRole('button', { name: opener }))).pop();
     if (!btn) { Logger.info('MEMBERSHIP', `No "Choose image" for the ${what} - skipped`); return false; }
-    await btn.click({ timeout: 8000 }).catch(() => {});
+    await btn.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:343 click { timeout: 8000 }'));
     const img = await this.waitForAny(tab.getByRole('button', { name: MEMBERSHIP_SELECTORS.galleryImageBtn }), 15000);
     if (!img) { Logger.warn('MEMBERSHIP', `Image gallery is empty - no ${what}`); await tab.keyboard.press('Escape').catch(() => {}); return false; }
     // the FIRST image in the gallery (waitForAny returns the last visible one)
@@ -604,7 +605,7 @@ export class MembershipPage {
       if (!shown.includes(`(${code})`)) {
         let picked = false;
         for (let a = 0; a < 3 && !picked; a++) {
-          await curField.click({ timeout: 8000 }).catch(() => {});
+          await curField.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:608 click { timeout: 8000 }'));
           const opt = tab.getByRole('button', { name: new RegExp(`\\(${code}\\)\\s*$`) }).or(tab.getByRole('option', { name: new RegExp(`\\(${code}\\)`) })).last();
           if (await seen(opt, 4000)) { await opt.click({ timeout: 8000 }); picked = true; }
           else await tab.waitForTimeout(800);
@@ -650,7 +651,7 @@ export class MembershipPage {
       const intervalLabel: Record<PricingInterval, RegExp> = { weekly: /week/i, monthly: /month/i, quarterly: /quarter|3 months/i, half_yearly: /6 months|half|semi/i, yearly: /year|annual/i };
       const want = intervalLabel[config.interval ?? 'monthly'];
       const iv = tab.getByRole('button', { name: want }).or(tab.getByRole('radio', { name: want })).or(tab.getByRole('option', { name: want })).first();
-      if (await seen(iv, 4000)) { await iv.click({ timeout: 8000 }).catch(() => {}); Logger.info('MEMBERSHIP', `Interval: ${config.interval ?? 'monthly'}`); }
+      if (await seen(iv, 4000)) { await iv.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:654 click { timeout: 8000 }')); Logger.info('MEMBERSHIP', `Interval: ${config.interval ?? 'monthly'}`); }
       else Logger.warn('MEMBERSHIP', `No "${config.interval ?? 'monthly'}" interval choice on the subscription screen - left as it is`);
     }
     await tab.waitForTimeout(500);
@@ -669,7 +670,7 @@ export class MembershipPage {
   private async courseWizardAbout(tab: Page, config: CourseConfig) {
     const step = tab.getByRole('button', { name: 'About the course', exact: true }).first();
     const stepNav = tab.getByRole('button', { name: /^\s*About the course\b/i }).first();
-    await (await seen(step, 3000) ? step : stepNav).click({ timeout: 8000 }).catch(() => {});
+    await (await seen(step, 3000) ? step : stepNav).click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:673 click { timeout: 8000 }'));
     await tab.waitForTimeout(1200);
     await this.fillRichDescription(tab, `${config.courseSummary}. ${config.courseName} - a QA test course.`);
     try {
@@ -720,7 +721,7 @@ export class MembershipPage {
     const choose = async (current: RegExp, wanted: string, what: string) => {
       const field = tab.getByRole('button', { name: current }).first();
       if (!(await seen(field, 3000))) return;
-      await field.click({ timeout: 8000 }).catch(() => {});
+      await field.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:724 click { timeout: 8000 }'));
       const opt = tab.getByRole('button', { name: wanted, exact: true }).or(tab.getByRole('option', { name: wanted })).last();
       if (await seen(opt, 4000)) { await opt.click({ timeout: 8000 }); Logger.info('MEMBERSHIP', `AI course ${what}: ${wanted}`); }
       await this.closeOpenList(tab, `${what} list`);
@@ -747,7 +748,7 @@ export class MembershipPage {
       const notes = tab.getByRole('textbox', { name: /Paste notes, an outline/i }).first();
       if (!notesDone && (await notes.isVisible().catch(() => false))) { await notes.fill(o.notes); notesDone = true; Logger.info('MEMBERSHIP', 'AI course: notes pasted as the source'); }
       const goals = tab.getByRole('switch', { name: /Lesson goals/i }).first();
-      if (!goalsDone && (await goals.isVisible().catch(() => false))) { if ((await goals.getAttribute('aria-checked')) !== 'true') await goals.click().catch(() => {}); goalsDone = true; Logger.info('MEMBERSHIP', 'AI course: lesson goals on'); }
+      if (!goalsDone && (await goals.isVisible().catch(() => false))) { if ((await goals.getAttribute('aria-checked')) !== 'true') await goals.click().catch(softFail('MembershipPage.ts:751 click')); goalsDone = true; Logger.info('MEMBERSHIP', 'AI course: lesson goals on'); }
       const support = tab.getByRole('textbox', { name: /support@yourbrand\.com/i }).first();
       if ((await support.isVisible().catch(() => false)) && !((await support.inputValue().catch(() => '')) || '').trim()) await support.fill(o.supportEmail || 'support@flexifunnels.com');
       const next = tab.getByRole('button', { name: /^\s*Save & Continue\s*$/i }).or(tab.getByRole('button', { name: 'Continue', exact: true })).first();
@@ -781,7 +782,7 @@ export class MembershipPage {
     // its name (the AI picks it): on the curriculum page it is the title next to "Published"; else the new heading on the project page
     const byBadge = ((await tab.getByText(/^\s*Published\s*$/).first().locator('xpath=preceding::*[normalize-space()][1]').innerText({ timeout: 3000 }).catch(() => '')) || '').trim();
     await tab.waitForTimeout(2000);
-    if (this.homeUrl) await tab.goto(this.homeUrl, { timeout: 45000 }).catch(() => {});
+    if (this.homeUrl) await tab.goto(this.homeUrl, { timeout: 45000 }).catch(softFail('MembershipPage.ts:785 goto this.homeUrl, { timeout: 45000 }'));
     await tab.waitForTimeout(2500);
     const fromList = (await tab.getByRole('heading').allInnerTexts().catch(() => [] as string[])).map((x) => x.trim())
       .find((x) => x && !titlesBefore.has(x) && !/^\s*Courses\s*\(|^Create your first course/i.test(x) && x.length < 80) || '';
@@ -796,11 +797,11 @@ export class MembershipPage {
    */
   private async fillRichDescription(tab: Page, text: string) {
     const inline = tab.locator(`${MEMBERSHIP_SELECTORS.courseRichEditor}:not(body)`).first();
-    if (await seen(inline, 4000)) { await inline.fill(text, { timeout: 10000 }).catch(() => {}); Logger.info('MEMBERSHIP', 'Course description written'); return; }
+    if (await seen(inline, 4000)) { await inline.fill(text, { timeout: 10000 }).catch(softFail('MembershipPage.ts:800 fill text, { timeout: 10000 }')); Logger.info('MEMBERSHIP', 'Course description written'); return; }
     const framed = tab.frameLocator('.jodit iframe, iframe.jodit-wysiwyg_iframe, iframe[class*="jodit" i]').first().locator('body');
     if (await seen(framed, 4000)) {
-      await framed.click({ timeout: 8000 }).catch(() => {});
-      await framed.fill(text, { timeout: 10000 }).catch(async () => { await tab.keyboard.type(text, { delay: 20 }).catch(() => {}); });
+      await framed.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:803 click { timeout: 8000 }'));
+      await framed.fill(text, { timeout: 10000 }).catch(async () => { await tab.keyboard.type(text, { delay: 20 }).catch(softFail('MembershipPage.ts:804 type text, { delay: 20 }')); });
       Logger.info('MEMBERSHIP', 'Course description written (editor in a frame)');
       return;
     }
@@ -853,7 +854,7 @@ export class MembershipPage {
         return;
       }
       if (Date.now() - lastReload >= 20000) {
-        if (this.homeUrl) await tab.goto(this.homeUrl, { timeout: 45000 }).catch(() => {}); else await tab.reload({ timeout: 45000 }).catch(() => {});
+        if (this.homeUrl) await tab.goto(this.homeUrl, { timeout: 45000 }).catch(softFail('MembershipPage.ts:857 goto this.homeUrl, { timeout: 45000 }')); else await tab.reload({ timeout: 45000 }).catch(() => {});
         lastReload = Date.now();
         Logger.info('MEMBERSHIP', `...course still being set up (${Math.round((Date.now() - start) / 1000)}s)`);
       }
@@ -886,7 +887,7 @@ export class MembershipPage {
       await tab.waitForTimeout(2000);
     }
     Logger.warn('MEMBERSHIP', `${what}: still busy after ${maxMin} min - pressing "Continue in background"`);
-    await tab.getByRole('button', { name: /Continue in background/i }).first().click({ timeout: 5000 }).catch(() => {});
+    await tab.getByRole('button', { name: /Continue in background/i }).first().click({ timeout: 5000 }).catch(softFail('MembershipPage.ts:890 click { timeout: 5000 }'));
     await cover.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
   }
 
@@ -1044,7 +1045,7 @@ export class MembershipPage {
     // plan radio if one renders.
     const planRadio = salesPageTab.getByRole('radio').first();
     if (await seen(planRadio, 4000)) {
-      await planRadio.check().catch(() => {});
+      await planRadio.check().catch(softFail('MembershipPage.ts:1048 check'));
       await salesPageTab.waitForTimeout(500);
     }
 
@@ -1143,7 +1144,7 @@ export class MembershipPage {
     // 3. Intro pop-up (optional): "Don't show this again" + Start designing
     const dontShow = tab.getByRole('checkbox', { name: /don.?t\s*show\s*this\s*again/i });
     if (await dontShow.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false)) {
-      await dontShow.check({ timeout: 5000 }).catch(() => {});
+      await dontShow.check({ timeout: 5000 }).catch(softFail('MembershipPage.ts:1147 check { timeout: 5000 }'));
     }
     if (await click(MEMBERSHIP_SELECTORS.startDesigningBtn, 'Start designing', { timeout: 15000, optional: true })) {
       await tab.waitForTimeout(2000);
@@ -1350,7 +1351,7 @@ export class MembershipPage {
       [MEMBERSHIP_SELECTORS.checkoutCountry, 'India'],
     ] as const) {
       const box = salesTab.getByRole('textbox', { name, exact: true });
-      if (await box.isVisible().catch(() => false)) await box.fill(value, { timeout: 5000 }).catch(() => {});
+      if (await box.isVisible().catch(() => false)) await box.fill(value, { timeout: 5000 }).catch(softFail('MembershipPage.ts:1354 fill value, { timeout: 5000 }'));
     }
     Logger.info('MEMBERSHIP', 'Checkout details filled');
 
@@ -1358,7 +1359,7 @@ export class MembershipPage {
     const plan = salesTab.locator('.form-check').filter({ hasNotText: /terms|stripe|paypal|razorpay|cashfree/i }).filter({ has: salesTab.locator('input[type="radio"]') });
     const planEl = (await this.visibleOf(plan))[0];
     if (planEl && !(await planEl.locator('input[type="radio"]').first().isChecked().catch(() => false))) {
-      await planEl.click({ timeout: 5000 }).catch(() => {});
+      await planEl.click({ timeout: 5000 }).catch(softFail('MembershipPage.ts:1362 click { timeout: 5000 }'));
       await salesTab.waitForTimeout(500);
     }
 
@@ -1375,19 +1376,19 @@ export class MembershipPage {
       let stripeSelected = false;
       if (await stripeRef.waitFor({ state: 'attached', timeout: 15000 }).then(() => true).catch(() => false)) {
         await stripeRef.scrollIntoViewIfNeeded().catch(() => {});
-        await stripeRef.click({ timeout: 10000 }).catch(async () => stripeRef.click({ force: true, timeout: 5000 }).catch(() => {}));
+        await stripeRef.click({ timeout: 10000 }).catch(async () => stripeRef.click({ force: true, timeout: 5000 }).catch(softFail('MembershipPage.ts:1379 click { force: true, timeout: 5000 }')));
         stripeSelected = true;
       } else {
         // Fallback: a Stripe radio / option by name
         const radio = await this.waitForAny(salesTab.getByRole('radio', { name: /stripe/i }), 5000);
         if (radio) {
-          await radio.click({ timeout: 10000 }).catch(() => {});
+          await radio.click({ timeout: 10000 }).catch(softFail('MembershipPage.ts:1385 click { timeout: 10000 }'));
           stripeSelected = true;
         }
       }
       const stripeText = salesTab.getByText(/^\s*stripe\s*$/i).first();
       if (await stripeText.isVisible().catch(() => false)) {
-        await stripeText.click({ timeout: 5000 }).catch(() => {});
+        await stripeText.click({ timeout: 5000 }).catch(softFail('MembershipPage.ts:1391 click { timeout: 5000 }'));
         stripeSelected = true;
       }
       Logger.info(
@@ -1438,7 +1439,7 @@ export class MembershipPage {
       // Some card pop-ups have their own Pay / Submit button
       const pay = await this.waitForAny(salesTab.getByRole('button', { name: /^\s*(pay|submit|confirm)\b/i }), 3000);
       if (pay) {
-        await pay.click().catch(() => {});
+        await pay.click().catch(softFail('MembershipPage.ts:1442 click'));
         reached = await salesTab.waitForURL(THANK_YOU, { timeout: 45000 }).then(() => true).catch(() => false);
       }
     }
@@ -1498,9 +1499,9 @@ export class MembershipPage {
     const radio = tab.getByRole('radio', { name }).first();
     const text = tab.getByText(new RegExp(`^\\s*${label}\\s*$`, 'i')).first();
     for (let attempt = 1; attempt <= 3; attempt++) {
-      if (await ref.count().catch(() => 0)) await ref.click({ timeout: 8000 }).catch(async () => ref.click({ force: true, timeout: 5000 }).catch(() => {}));
-      if (await radio.isVisible().catch(() => false)) await radio.check({ timeout: 5000 }).catch(() => {});
-      if (await text.isVisible().catch(() => false)) await text.click({ timeout: 5000 }).catch(() => {});
+      if (await ref.count().catch(() => 0)) await ref.click({ timeout: 8000 }).catch(async () => ref.click({ force: true, timeout: 5000 }).catch(softFail('MembershipPage.ts:1502 click { force: true, timeout: 5000 }')));
+      if (await radio.isVisible().catch(() => false)) await radio.check({ timeout: 5000 }).catch(softFail('MembershipPage.ts:1503 check { timeout: 5000 }'));
+      if (await text.isVisible().catch(() => false)) await text.click({ timeout: 5000 }).catch(softFail('MembershipPage.ts:1504 click { timeout: 5000 }'));
       await tab.waitForTimeout(800);
       const on = (await ref.isChecked().catch(() => null)) ?? (await radio.isChecked().catch(() => null));
       if (on === null) { Logger.info('MEMBERSHIP', `Only one gateway on this checkout - using it (${label} expected)`); return; }
@@ -1639,7 +1640,7 @@ export class MembershipPage {
       for (const bar of await this.visibleOf(barLoc, 8)) {
         if (++tries > 14) break;
         await bar.scrollIntoViewIfNeeded().catch(() => {});
-        await bar.click({ timeout: 5000 }).catch(() => {});
+        await bar.click({ timeout: 5000 }).catch(softFail('MembershipPage.ts:1643 click { timeout: 5000 }'));
         const opened = await this.waitForAny(this.optionLocator(tab, option), 3000);
         if (opened) {
           await opened.click();
@@ -1697,7 +1698,7 @@ export class MembershipPage {
       outer: for (const loc of openers) {
         for (const btn of await this.visibleOf(loc, 6)) {
           const label = ((await btn.textContent().catch(() => '')) || '').trim();
-          await btn.click({ timeout: 5000 }).catch(() => {});
+          await btn.click({ timeout: 5000 }).catch(softFail('MembershipPage.ts:1701 click { timeout: 5000 }'));
           if (await nameInput.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) {
             Logger.info('MEMBERSHIP', `Opened new-instructor form via "${label}"`);
             break outer;
@@ -1824,8 +1825,8 @@ export class MembershipPage {
     const sw = row.getByRole('switch').first();
     const isOn = async () => (await sw.count()) ? (await sw.getAttribute('aria-checked').catch(() => null)) === 'true' : !/inactive/i.test((await row.innerText().catch(() => '')) || '');
     for (let a = 0; a < 3 && !(await isOn()); a++) {
-      if (await sw.count()) await sw.click({ timeout: 8000 }).catch(() => {});
-      else await row.locator('span > .relative').first().click({ timeout: 8000 }).catch(() => {}); // the switch from the recording
+      if (await sw.count()) await sw.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:1828 click { timeout: 8000 }'));
+      else await row.locator('span > .relative').first().click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:1829 click { timeout: 8000 }')); // the switch from the recording
       await tab.waitForTimeout(1500);
     }
     if (!(await isOn()) && !(await waitForManualStep(tab, `Switch on "${account}"`, `In Payment & Pricing, switch "${account}" ON. The run carries on by itself.`, isOn))) {
@@ -1848,7 +1849,7 @@ export class MembershipPage {
     let option: import('@playwright/test').Locator | null = null;
     for (let attempt = 1; attempt <= 3 && !option; attempt++) {
       if (!(await trigger.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false))) break;
-      await trigger.click().catch(() => {});
+      await trigger.click().catch(softFail('MembershipPage.ts:1852 click'));
       option = await this.waitForAny(tab.getByRole('button', { name }).or(tab.getByRole('option', { name })).or(tab.getByRole('checkbox', { name })), 10000);
       if (!option && /stripe/i.test(gatewayName) && !savedName && !isTestAccount()) { // no saved name, User account only - otherwise never a guess
         // the Stripe account may be listed by its own name (e.g. "Mukesh Test Account"): take the option that is not another gateway
@@ -1919,7 +1920,7 @@ export class MembershipPage {
     for (let attempt = 1; attempt <= 3 && !done; attempt++) {
       if (!(await seen(opener, attempt === 1 ? 15000 : 5000))) break;
       await opener.scrollIntoViewIfNeeded().catch(() => {});
-      await opener.click({ timeout: 8000 }).catch(() => {});
+      await opener.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:1923 click { timeout: 8000 }'));
       const opt = await this.waitForAny(option(), 8000);
       if (!opt) { Logger.warn('MEMBERSHIP', `"${courseName}" is not in the course list yet (try ${attempt}/3)`); await this.closeOpenList(tab, 'course products'); await tab.waitForTimeout(2000); continue; }
       // no typing in any search box: the page's own "Search by Community Name" sits behind the pop-up and closes the list
@@ -1928,7 +1929,7 @@ export class MembershipPage {
       await this.closeOpenList(tab, 'course products');
       // a multi-select without a screen layer stays open: click its heading so it closes and cannot cover "Create Community"
       if (await option().first().isVisible().catch(() => false)) {
-        await scope.getByText(/^\s*Course products?\s*$/i).first().click({ timeout: 3000 }).catch(() => {});
+        await scope.getByText(/^\s*Course products?\s*$/i).first().click({ timeout: 3000 }).catch(softFail('MembershipPage.ts:1932 click { timeout: 3000 }'));
         await tab.waitForTimeout(500);
       }
       done =(await scope.getByText(containsRe).count().catch(() => 0)) > 0;
@@ -1947,7 +1948,7 @@ export class MembershipPage {
     const layer = tab.locator(MEMBERSHIP_SELECTORS.backdropDismiss).first();
     for (let i = 0; i < 3; i++) {
       if (!(await layer.isVisible().catch(() => false))) return;
-      await layer.click({ position: { x: 4, y: 4 }, force: true, timeout: 3000 }).catch(() => {});
+      await layer.click({ position: { x: 4, y: 4 }, force: true, timeout: 3000 }).catch(softFail('MembershipPage.ts:1951 click { position: { x: 4, y: 4 }, force: true,'));
       if (await layer.waitFor({ state: 'hidden', timeout: 1500 }).then(() => true).catch(() => false)) return;
       await tab.keyboard.press('Escape').catch(() => {});
       await tab.waitForTimeout(500);
@@ -1967,7 +1968,7 @@ export class MembershipPage {
       if (!card && this.homeUrl) {
         // a just-created course can take a while to show on the project page: load it again once
         Logger.info('MEMBERSHIP', `Course "${courseName}" not on the project page yet - reloading it`);
-        await tab.goto(this.homeUrl, { timeout: 45000 }).catch(() => {});
+        await tab.goto(this.homeUrl, { timeout: 45000 }).catch(softFail('MembershipPage.ts:1971 goto this.homeUrl, { timeout: 45000 }'));
         card = await this.waitForAny(cardLoc(), 20000);
       }
       if (card) {
@@ -1983,7 +1984,7 @@ export class MembershipPage {
       const btn = tab.getByRole('button', { name }).first();
       if (!(await seen(btn, 4000))) continue;
       Logger.info('MEMBERSHIP', `Opening the course with "${((await btn.innerText().catch(() => '')) || name.source).replace(/\s+/g, ' ').trim()}"`);
-      await btn.click({ timeout: 8000 }).catch(() => {});
+      await btn.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:1987 click { timeout: 8000 }'));
       if (await seen(addModule, 8000)) break;
     }
 
@@ -2098,7 +2099,7 @@ export class MembershipPage {
       await videoResult.scrollIntoViewIfNeeded().catch(() => {});
       await videoResult.click({ timeout: 10000 }).catch(async () => {
         // an iframe/preview can swallow clicks - click its container instead
-        await videoResult.locator('xpath=..').click({ timeout: 10000 }).catch(() => {});
+        await videoResult.locator('xpath=..').click({ timeout: 10000 }).catch(softFail('MembershipPage.ts:2102 click { timeout: 10000 }'));
       });
       Logger.info('MEMBERSHIP', 'Clicked the loaded video.');
       await tab.waitForTimeout(1000);

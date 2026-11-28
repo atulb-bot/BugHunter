@@ -2,6 +2,7 @@ import { Locator, Page } from '@playwright/test';
 import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { APP_URL } from '../utils/account-profile';
+import { softFail } from '../utils/soft';
 
 /** Names exactly as shown on the Apps page (app.flexifunnels.com/apps). */
 export type AppName = 'FlexiProof' | 'Flexi Split Test' | 'FlexiViral' | 'Flexi Membership' | 'Flexi AI Marketing Agent' | 'Flexi AI Site Builder' | 'Flexi Website Cloner' | 'Flexi Cookie Consent' | 'Leads Navigator' | 'Timeline Domination';
@@ -77,7 +78,7 @@ export class AppsPage {
       if (onHandoff()) { // stuck: open the app's home page once
         const home = new URL(appPage.url()).origin + '/';
         Logger.warn('APPS', `"${app}" stayed on its sign-in page - opening ${home}`);
-        await appPage.goto(home, { waitUntil: 'domcontentloaded' }).catch(() => {});
+        await appPage.goto(home, { waitUntil: 'domcontentloaded' }).catch(softFail('AppsPage.ts:81 goto home, { waitUntil: "domcontentloaded" }'));
         await appPage.waitForTimeout(3000);
       }
       if (onHandoff()) {

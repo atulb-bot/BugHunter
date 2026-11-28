@@ -6,6 +6,7 @@ import { Helpers } from '../utils/helpers';
 import { waitForManualStep } from '../utils/manual-assist';
 import { APP_URL, isAppUrl } from '../utils/account-profile';
 import { AppsPage } from './AppsPage';
+import { softFail } from '../utils/soft';
 
 export interface CampaignConfig {
   name: string;          // e.g. "Split Test Abc123"
@@ -48,7 +49,7 @@ export class SplitTestPage {
     } else {
       // no card: the split test app also lives at <app>/split-test (white-label apps open it there)
       Logger.warn('SPLIT', `No split test card on the Apps page - opening ${APP_URL}/split-test`);
-      await this.page.goto(`${APP_URL}/split-test`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+      await this.page.goto(`${APP_URL}/split-test`, { waitUntil: 'domcontentloaded' }).catch(softFail('SplitTestPage.ts:52 goto "${APP_URL}/split-test", { waitUntil: "d'));
     }
     const newCampaign = app.getByRole('button', { name: 'New Campaign' });
     if (!(await this.visible(newCampaign, 40000))) {
@@ -250,15 +251,15 @@ export class SplitTestPage {
     }
     if (tick < 0 && n) tick = 0;
     if (tick >= 0) {
-      await iconButtons.nth(tick).click({ timeout: 8000 }).catch(() => {});
+      await iconButtons.nth(tick).click({ timeout: 8000 }).catch(softFail('SplitTestPage.ts:254 click { timeout: 8000 }'));
       await p.waitForTimeout(1500);
       if (await saved()) { Logger.info('SPLIT', `✅ Variant row saved (✓) - "${variantPage}"`); return; }
     }
     // fallback: the clicks from the recording
     const col = p.locator('div:nth-child(3) > .col-span-1').first();
-    if (await col.isVisible().catch(() => false)) await col.click({ timeout: 5000 }).catch(() => {});
+    if (await col.isVisible().catch(() => false)) await col.click({ timeout: 5000 }).catch(softFail('SplitTestPage.ts:260 click { timeout: 5000 }'));
     const add = p.getByRole('button').filter({ hasText: /^$/ }).nth(4);
-    if (await add.isVisible().catch(() => false)) await add.click({ timeout: 5000 }).catch(() => {});
+    if (await add.isVisible().catch(() => false)) await add.click({ timeout: 5000 }).catch(softFail('SplitTestPage.ts:262 click { timeout: 5000 }'));
     await p.waitForTimeout(1500);
     if (await saved()) { Logger.info('SPLIT', `✅ Variant row saved - "${variantPage}"`); return; }
     const ok = await waitForManualStep(p, 'Save the variant row', `Click the green ✓ on the "${variantPage}" variant row (ACTION column), so Next becomes usable.`, saved);
@@ -270,7 +271,7 @@ export class SplitTestPage {
     const btn = this.page.getByRole('button', { name: 'Next' }).first();
     const end = Date.now() + 10000;
     while (!(await this.nextEnabled()) && Date.now() < end) await this.page.waitForTimeout(500);
-    if (await this.visible(btn, 5000)) await btn.click({ timeout: 8000 }).catch(() => {});
+    if (await this.visible(btn, 5000)) await btn.click({ timeout: 8000 }).catch(softFail('SplitTestPage.ts:274 click { timeout: 8000 }'));
     if (await this.visible(nextScreen, 15000)) return;
     const ok = await waitForManualStep(this.page, `Split test: ${stage} step`, howTo, () => nextScreen.isVisible());
     if (!ok) throw new Error(`Split test: could not get past the ${stage} step.`);
@@ -316,7 +317,7 @@ export class SplitTestPage {
     Logger.info('SPLIT', `✅ ${v1} done (visit 1)`);
     // 2. open the same page again with the campaign's Visit button
     if (this.campaignPage) { await this.visit().catch(() => null); }
-    else await first.goto(link, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    else await first.goto(link, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(softFail('SplitTestPage.ts:320 goto link, { waitUntil: "domcontentloaded", t'));
     visits++;
     Logger.info('SPLIT', `Visit ${visits}: opened the split page again with Visit (${current})`);
 
@@ -330,7 +331,7 @@ export class SplitTestPage {
       await SplitTestPage.humanize(ctx);
       const p = await ctx.newPage();
       others.push({ browser: ob.browser, ctx, used: false });
-      await p.goto(link, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      await p.goto(link, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(softFail('SplitTestPage.ts:334 goto link, { waitUntil: "domcontentloaded", t'));
       visits++;
       const v = await classify(p, true);
       if (done[v]) { Logger.info('SPLIT', `Visit ${visits} (${ob.name}): ${v} again - keeping it open, trying another browser`); continue; }
