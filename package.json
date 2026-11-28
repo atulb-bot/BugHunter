@@ -139,7 +139,9 @@
     "agent:teardown": "node agent/setup.mts --teardown",
     "build:team": "node scripts/build-team.mjs",
     "team:publish": "node scripts/publish-team.mjs",
-    "qa:toolsuite": "node agent/qa/toolsuite.mts"
+    "qa:toolsuite": "node agent/qa/toolsuite.mts",
+    "funnel:products-only": "playwright test tests/products-only.spec.ts --headed",
+    "funnel:pages-baseline": "playwright test tests/flexifunnels.spec.ts --headed"
   },
   "keywords": [
     "playwright",

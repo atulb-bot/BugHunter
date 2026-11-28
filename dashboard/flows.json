@@ -2267,6 +2267,31 @@
    "tags": [
     "Read-only"
    ]
+  },
+  "funnel:products-only": {
+   "t": "Build the products only (no funnel)",
+   "d": "Project + the 11 funnel pages + FE, OTO1, DS1, OTO2, DS2 products, each connected to its own sales / checkout / Thank You page. Stops before the funnel - a quick check of the product wizard and page wiring.",
+   "s": [
+    "Login",
+    "Create the project",
+    "Create the 11 funnel pages",
+    "Create the 5 products and connect their pages"
+   ],
+   "tags": [
+    "Creates a project"
+   ]
+  },
+  "funnel:pages-baseline": {
+   "t": "Create a project and its 11 funnel pages",
+   "d": "Baseline check: a new project with the 11 funnel pages (FE..DS2 sales + checkout, Thank You), created and published in one go. Nothing is bought.",
+   "s": [
+    "Login",
+    "Create the project",
+    "Create and publish the 11 pages"
+   ],
+   "tags": [
+    "Creates a project"
+   ]
   }
  },
  "whitelabel": {
