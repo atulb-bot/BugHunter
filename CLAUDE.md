@@ -22,6 +22,10 @@ Read `COMMANDS.md` for every script and what it does.
   The dashboard **Assistant**, named "Flexi BugHunter" in the UI (chat) = `agent/chat/agent.mts` + `tools.mts` (loaded by server.js with import(), the
   server passes a "host") and `dashboard/assistant.js`. Its runs / saves / deletes are cards the person must click.
   Models: Claude (paid) / Gemini (free key, `GEMINI_API_KEY`) / Ollama (local), see `agent/lib/llm.mts`.
+  **Attachments** (`agent/chat/files.mts`): screenshots (paste / drop / 📎) go to Gemini + Claude as images, Claude Code opens them with
+  Read, Ollama only with a vision model; voice notes (🎙 record or audio file, Hindi / English / Hinglish) are transcribed + translated
+  by Gemini before the turn (`transcribe`), then every model works from the text. Upload /api/agent/upload, files in
+  agent-reports/chats/files/ (git-ignored); a message keeps file ids in `files`.
   **Claude Code (this PC)** = provider `claudecode` (`agent/chat/claudecode.mts`): the local `claude -p` CLI with the admin's own
   sign-in (`--model opus`, fallback sonnet; `AGENT_CLAUDECODE_MODEL`). It answers READ-ONLY (Read/Grep/Glob, git status/diff,
   tsc, test --list); a change ends with `PROPOSE_CHANGES:` -> card kind `code` "Apply changes" -> `startCodeApply` resumes the

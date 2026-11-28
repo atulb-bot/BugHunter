@@ -117,7 +117,7 @@ function asMessagesHtml() {
     if (m.report) return `<div class="as-msg assistant report">${asReportHtml(m.report)}</div>`;
     const cards = (m.actions || []).map((id) => c.actions.find((a) => a.id === id)).filter(Boolean).map(asActionCard).join('');
     const meta = m.role === 'assistant' ? `<div class="as-used">${esc([m.model, m.tools && m.tools.length ? `used ${[...new Set(m.tools)].map((t) => t.replace(/_/g, ' ')).join(', ')}` : ''].filter(Boolean).join(' · '))}</div>` : '';
-    return `<div class="as-msg ${m.role}"><div class="as-bubble">${m.role === 'user' ? `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>` : asFormat(m.text)}</div>${cards}${meta}</div>`;
+    return `<div class="as-msg ${m.role}"><div class="as-bubble">${m.role === 'user' ? `${m.text ? `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>` : ''}${asMsgFilesHtml(m)}` : asFormat(m.text)}</div>${cards}${meta}</div>`;
   });
   if (asBusy(c.id)) out.push(`<div class="as-msg assistant" id="asLive">${asLiveBubble(c.id)}</div>`);
   return out.join('');
@@ -148,7 +148,8 @@ function renderAssistant() {
       <div class="as-head"><b>${esc(AS.chat ? AS.chat.title : 'New chat')}</b>
         <label class="as-model">Model <select id="asProvider">${AS_MODELS.map(([v, t]) => `<option value="${v}" ${p === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${asModelNote()}</div>
       <div class="as-msgs" id="asMsgs">${asMessagesHtml()}</div>
-      <form class="as-input" id="asForm"><textarea id="asText" rows="2" placeholder="${busy ? 'This chat is answering - you can open another chat or start a new one meanwhile' : 'e.g. Check the 2-step checkout on the Test account - Enter to send, Shift+Enter for a new line'}" ${busy ? 'disabled' : ''}></textarea>
+      <div class="as-att" id="asAtt">${asAttHtml()}</div>
+      <form class="as-input" id="asForm"><span class="as-tools"><button class="btn sm" type="button" id="asAttach" title="Attach screenshots or an audio file (or paste a screenshot with Ctrl+V, or drop files here)" ${busy ? 'disabled' : ''}>📎</button><button class="btn sm ${AS.rec ? 'rec' : ''}" type="button" id="asMic" title="${AS.rec ? 'Stop and attach the voice note' : 'Record a voice note (Hindi or English)'}" ${busy ? 'disabled' : ''}>${AS.rec ? `⏹ ${asRecTime()}` : '🎙'}</button><input type="file" id="asFile" accept="image/png,image/jpeg,image/webp,image/gif,audio/*" multiple hidden></span><textarea id="asText" rows="2" placeholder="${busy ? 'This chat is answering - you can open another chat or start a new one meanwhile' : 'e.g. Check the 2-step checkout on the Test account - Enter to send, Shift+Enter for a new line'}" ${busy ? 'disabled' : ''}></textarea>
         <button class="btn go" type="submit" ${busy ? 'disabled' : ''}>${busy ? 'Answering…' : 'Send'}</button></form>
     </section></div>`;
   asFit();
@@ -180,11 +181,13 @@ async function asOpen(id) {
 }
 async function asSend(text) {
   text = String(text || '').trim();
-  if (!text || AS.sending || asBusy(AS.chat && AS.chat.id)) return;
+  const ready = AS.pending.filter((x) => x.id);
+  if (AS.pending.some((x) => !x.id && !x.error)) { toast('Wait a moment - the attachment is still uploading'); return; }
+  if ((!text && !ready.length) || AS.sending || asBusy(AS.chat && AS.chat.id)) return;
   AS.sending = true;
   try {
     const p = pref('ff-as-provider', 'auto');
-    const r = await api('/api/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: AS.chat ? AS.chat.id : null, text, provider: p === 'auto' ? undefined : p }) });
+    const r = await api('/api/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: AS.chat ? AS.chat.id : null, text, files: ready.map((x) => x.id), provider: p === 'auto' ? undefined : p }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
     // the chat exists on the server from this moment: it stays in the list even if you switch away
     AS.chat = d.chat; AS.chatId = d.chat.id; setPref('ff-as-chat', AS.chatId);
@@ -194,6 +197,7 @@ async function asSend(text) {
     if (i >= 0) AS.chats.splice(i, 1); AS.chats.unshift(row);
   } catch (e) { toast(`BugHunter: ${e.message}`); }
   AS.sending = false;
+  if (AS.chatId) { AS.pending.forEach((x) => x.preview && URL.revokeObjectURL(x.preview)); AS.pending = []; }
   if ($('asText')) $('asText').value = '';
   renderAssistant();
 }
@@ -232,6 +236,7 @@ window.onAgentEvent = async (d) => {
   }
   // done / update: the saved chat has the final answer (and any card or run note)
   delete AS.live[d.chatId];
+  window.dispatchEvent(new Event('ff-agent-done')); // voice-note transcripts are ready now
   await asLoadList();
   if (AS.chat && AS.chat.id === d.chatId) AS.chat = await asFetch(d.chatId);
   if (view === 'assistant') renderAssistant();
@@ -252,3 +257,72 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('submit', (e) => { if (e.target.id !== 'asForm') return; e.preventDefault(); asSend($('asText').value); });
 document.addEventListener('keydown', (e) => { if (e.target.id === 'asText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); asSend(e.target.value); } });
 document.addEventListener('change', (e) => { if (e.target.id === 'asProvider') { setPref('ff-as-provider', e.target.value); renderAssistant(); } });
+
+/* ---------- attachments: screenshots (the model looks at the UI) + voice notes in Hindi / English ---------- */
+AS.pending = AS.pending || []; AS.fmeta = AS.fmeta || {}; AS.rec = AS.rec || null;
+function asAttHtml() {
+  if (!AS.pending.length) return '';
+  return AS.pending.map((x, i) => `<span class="as-chip ${x.error ? 'bad' : x.id ? '' : 'up'}">${x.kind === 'image' && x.preview ? `<img src="${x.preview}" alt="">` : '<b>🎵</b>'}<span>${esc(x.name)}${x.error ? ` - ${esc(x.error)}` : x.id ? '' : ' - uploading…'}</span><button type="button" data-as-unatt="${i}" title="Remove">✕</button></span>`).join('')
+    + `<small class="muted">${AS.pending.some((x) => x.kind === 'audio') ? 'Voice notes are transcribed (Hindi / English) when you send. ' : ''}Add what you want, e.g. "write test cases for this screen".</small>`;
+}
+function asRenderAtt() { const a = $('asAtt'); if (a) a.innerHTML = asAttHtml(); }
+async function asUpload(file, name) {
+  const kind = /^image\//.test(file.type) ? 'image' : /^(audio|video\/webm)/.test(file.type) ? 'audio' : '';
+  if (!kind) { toast(`Only screenshots and audio can be attached (${file.type || 'unknown type'})`); return; }
+  if (file.size > 20 * 1024 * 1024) { toast('That file is bigger than 20 MB'); return; }
+  const item = { name: name || file.name || (kind === 'image' ? 'screenshot.png' : 'voice-note.webm'), kind, preview: kind === 'image' ? URL.createObjectURL(file) : '' };
+  AS.pending.push(item); asRenderAtt();
+  try {
+    const r = await api('/api/agent/upload', { method: 'POST', headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(item.name) }, body: file });
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    item.id = d.id; AS.fmeta[d.id] = d;
+  } catch (e) { item.error = e.message; }
+  asRenderAtt();
+}
+function asRecTime() { if (!AS.rec) return ''; const s = Math.floor((Date.now() - AS.rec.t0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+async function asToggleRec() {
+  if (AS.rec) { AS.rec.mr.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('This browser cannot record audio - attach an audio file instead'); return; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast('Microphone not allowed - allow it in the browser (lock icon in the address bar), or attach an audio file'); return; }
+  const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined); const parts = [];
+  mr.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+  mr.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop()); clearInterval(AS.rec && AS.rec.timer); AS.rec = null;
+    const blob = new Blob(parts, { type: (mr.mimeType || 'audio/webm').split(';')[0] });
+    if (blob.size > 1000) asUpload(blob, `voice-note-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.${/ogg/.test(blob.type) ? 'ogg' : 'webm'}`);
+    renderAssistant();
+  };
+  mr.start(1000);
+  AS.rec = { mr, t0: Date.now(), timer: setInterval(() => { const b = $('asMic'); if (b) b.textContent = `⏹ ${asRecTime()}`; if (AS.rec && Date.now() - AS.rec.t0 > 5 * 60 * 1000) AS.rec.mr.stop(); }, 500) };
+  renderAssistant();
+}
+function asMsgFilesHtml(m) {
+  if (!m.files || !m.files.length) return '';
+  return `<div class="as-files">${m.files.map((id) => {
+    const meta = AS.fmeta[id];
+    if (!meta) { if (!AS.fmeta['?' + id]) { AS.fmeta['?' + id] = 1; api(`/api/agent/file?id=${encodeURIComponent(id)}&meta=1`).then((r) => r.ok ? r.json() : null).then((d) => { if (d) { AS.fmeta[id] = d; if (view === 'assistant') { const box = $('asMsgs'); if (box) { const top = box.scrollTop; box.innerHTML = asMessagesHtml(); box.scrollTop = top; } } } }).catch(() => {}); } return '<span class="muted">attachment…</span>'; }
+    const src = `${API}/api/agent/file?id=${encodeURIComponent(id)}`;
+    if (meta.kind === 'image') return `<a href="${src}" target="_blank" rel="noopener" title="${esc(meta.name)}"><img class="as-shot" src="${src}" alt="Screenshot ${esc(meta.name)}"></a>`;
+    const tr = meta.transcript ? `<details class="as-tr" open><summary>Voice note${meta.lang ? ` · ${esc(meta.lang)}` : ''}</summary>${meta.lang && !/english/i.test(meta.lang) ? `<p>${esc(meta.english || '')}</p><p class="muted">${esc(meta.transcript)}</p>` : `<p>${esc(meta.english || meta.transcript)}</p>`}</details>` : meta.error ? `<p class="as-warn">${esc(meta.error)}</p>` : '<p class="muted">transcribing…</p>';
+    return `<div class="as-voice"><audio controls preload="none" src="${src}"></audio>${tr}</div>`;
+  }).join('')}</div>`;
+}
+// voice notes get their transcript while the answer is being worked out: refresh the meta when the turn is done
+window.addEventListener('ff-agent-done', () => { for (const k of Object.keys(AS.fmeta)) if (AS.fmeta[k] && AS.fmeta[k].kind === 'audio' && !AS.fmeta[k].transcript && !AS.fmeta[k].error) { delete AS.fmeta[k]; delete AS.fmeta['?' + k]; } });
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#assistantView')) return;
+  if (e.target.closest('#asAttach')) { $('asFile') && $('asFile').click(); return; }
+  if (e.target.closest('#asMic')) { asToggleRec(); return; }
+  const un = e.target.closest('[data-as-unatt]'); if (un) { const x = AS.pending.splice(Number(un.dataset.asUnatt), 1)[0]; if (x && x.preview) URL.revokeObjectURL(x.preview); asRenderAtt(); }
+});
+document.addEventListener('change', (e) => { if (e.target.id === 'asFile') { [...e.target.files].forEach((fl) => asUpload(fl)); e.target.value = ''; } });
+document.addEventListener('paste', (e) => {
+  if (view !== 'assistant' || !e.target.closest || !e.target.closest('#assistantView')) return;
+  const fl = [...(e.clipboardData && e.clipboardData.files || [])].filter((x) => /^(image|audio)\//.test(x.type));
+  if (!fl.length) return;
+  e.preventDefault(); fl.forEach((x) => asUpload(x, x.name && x.name !== 'image.png' ? x.name : `screenshot-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.png`));
+});
+document.addEventListener('dragover', (e) => { if (view === 'assistant' && e.target.closest && e.target.closest('.as-main')) { e.preventDefault(); e.target.closest('.as-main').classList.add('drop'); } });
+document.addEventListener('dragleave', (e) => { const m = e.target.closest && e.target.closest('.as-main'); if (m && !m.contains(e.relatedTarget)) m.classList.remove('drop'); });
+document.addEventListener('drop', (e) => { const m = e.target.closest && e.target.closest('.as-main'); if (!m || view !== 'assistant') return; e.preventDefault(); m.classList.remove('drop'); [...(e.dataTransfer && e.dataTransfer.files || [])].forEach((x) => asUpload(x)); });

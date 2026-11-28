@@ -247,10 +247,17 @@ export class AffiliateVendor {
   private async openMyAffiliates(search: string) {
     const p = this.page;
     await p.goto(`${APP}/affiliate/partners?activeTab=myaffiliate`, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(2500);
-    const q = p.getByRole('textbox', { name: /Search by name, email, or/i });
-    await q.fill(search); await q.press('Enter'); await p.waitForTimeout(2500);
+    // the box was renamed "Name, email, phone or id"; keep the old name for older screens
+    const q = p.getByRole('textbox', { name: /Search by name, email, or|Name, email, phone or id/i })
+      .or(p.getByPlaceholder(/Name, email, phone or id/i)).first();
+    await q.waitFor({ state: 'visible', timeout: 15000 });
+    await q.fill(search); await q.press('Enter');
+    const apply = p.getByRole('button', { name: 'Filter', exact: true });
+    if (await apply.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false)) await apply.click();
+    await p.waitForTimeout(2500);
   }
-  private row(email: string) { return this.page.locator('div, tr').filter({ has: this.page.getByText(email, { exact: true }) }).filter({ has: this.page.getByRole('button', { name: 'Manage' }) }).last(); }
+  // partial match: long emails are shown cut short in the list
+  private row(email: string) { return this.page.locator('div, tr').filter({ hasText: email }).filter({ has: this.page.getByRole('button', { name: 'Manage' }) }).last(); }
 
   /** My Affiliates -> the affiliate's row -> green tick (Approve) -> tick the product -> Approve. */
   async approve(aff: AffAccount): Promise<boolean> {

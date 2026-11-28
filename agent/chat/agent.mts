@@ -19,6 +19,7 @@ import { REPORTS_DIR } from '../lib/env.mts';
 import { ollamaModel, geminiGenerate, hasGeminiKey, GEMINI_MODEL, loadClaudeSdk } from '../lib/llm.mts';
 import { TOOL_DEFS, runTool, type Host, type Action } from './tools.mts';
 import { guideFor } from '../lib/guides.mts';
+import { fileMeta, fileText, fileBase64, filePath, transcribe, type ChatFile } from './files.mts';
 import { claudeCodeVersion, CC_MODEL, runClaudeCode, readMarkers, APPLY_PROMPT, gitSnapshot, changedSince } from './claudecode.mts';
 import { learnedText } from '../qa/learn.mts';
 
@@ -29,7 +30,7 @@ export interface RunReport {
   steps: { n: number; title: string; state: string }[]; failedAt?: string; reason?: string;
   checks: string[]; links: { label: string; href: string; kind: 'log' | 'report' | 'shot' | 'video' | 'trace' }[]; urls: { label: string; url: string }[];
 }
-export interface ChatMessage { role: 'user' | 'assistant' | 'note'; text: string; at: number; actions?: string[]; tools?: string[]; model?: string; report?: RunReport; hidden?: boolean }
+export interface ChatMessage { role: 'user' | 'assistant' | 'note'; text: string; at: number; files?: string[]; actions?: string[]; tools?: string[]; model?: string; report?: RunReport; hidden?: boolean }
 export interface Chat { id: string; title: string; created: number; updated: number; provider: ChatProvider; messages: ChatMessage[]; actions: Action[]; busy?: { since: number }; cc?: { session?: string } }
 /** 'note' stays inside the turn: added under the answer by code (not sent to the page as an event) */
 export type Emit = (kind: 'progress' | 'token' | 'done' | 'note', text?: string) => void;
@@ -84,7 +85,13 @@ Rules:
 - Uploaded bug sheets live in the QA Lab: qa_overview / qa_bug for questions about them ("analyse my bug sheet", "which
   tests are blocked", "what failed"), qa_write_cases to draft test cases for a bug. Approving and running QA test cases is
   done by the person in QA Lab -> Test cases. Distinguish suggestions, drafts, approved, running and REAL results.
-- Reply in a few short sentences or bullets. Use script names and run ids exactly as given.`;
+- Reply in a few short sentences or bullets. Use script names and run ids exactly as given.
+- SCREENSHOTS: when the person attaches one, first say which screen it is (module, page, state) and what you see that looks wrong
+  (layout, cut-off / overlapping text, misalignment, wrong values or currency, error messages, missing buttons) - only what is
+  really visible. Then offer what fits: test cases for that screen (the team's format: preconditions, steps, expected result,
+  priority; ask_choices first when the account / setup is unclear), an existing flow to run (propose_run), or a new test.
+- VOICE NOTES arrive as transcripts, often in Hindi or Hinglish, with an English translation. Work from the meaning; answer in
+  English (in simple Hindi only if the person typed in Hindi). If the transcript says it could not understand the audio, say so.`;
 
 // ---------- chats on disk ----------
 const chatFile = (id: string) => path.join(CHATS_DIR, `${id.replace(/[^\w-]/g, '')}.json`);
@@ -118,12 +125,23 @@ export async function providerInfo() {
 }
 
 /** The conversation as plain turns (what was said, what happened to the cards) - provider independent. */
+/** A message as text for the models: its words + what is attached (screenshot names, voice-note transcripts). */
+function msgText(m: ChatMessage): string {
+  const files = (m.files || []).map((id) => fileMeta(id)).filter(Boolean) as ChatFile[];
+  return files.length ? `${m.text}${m.text ? '\n' : ''}${files.map(fileText).join('\n')}` : m.text;
+}
+/** Screenshots of the person's latest message (they go to the model as pictures). */
+function lastImages(c: Chat): ChatFile[] {
+  const m = c.messages.filter((x) => x.role === 'user').at(-1);
+  return ((m?.files || []).map((id) => fileMeta(id)).filter((x) => x && x.kind === 'image') as ChatFile[]).slice(0, 6);
+}
 function transcript(c: Chat, maxTurns = 16): { role: 'user' | 'assistant'; content: string }[] {
   const out: { role: 'user' | 'assistant'; content: string }[] = [];
   for (const m of c.messages) {
     if (m.role === 'note') { const last = out.at(-1); if (last && last.role === 'user') last.content += `\n\n[dashboard: ${m.text}]`; else out.push({ role: 'user', content: `[dashboard: ${m.text}]` }); continue; }
     const last = out.at(-1);
-    if (last && last.role === m.role) last.content += `\n\n${m.text}`; else out.push({ role: m.role, content: m.text });
+    const body = msgText(m);
+    if (last && last.role === m.role) last.content += `\n\n${body}`; else out.push({ role: m.role, content: body });
     // what happened to its cards goes in a dashboard note: inside the reply a weak model copies it as text instead of calling the tool
     if (m.role === 'assistant' && m.actions?.length) {
       const st = m.actions.map((id) => { const a = c.actions.find((x) => x.id === id); return a ? `${a.title} -> ${a.status}${a.result ? ` (${a.result})` : ''}` : id; }).join('; ');
@@ -210,7 +228,10 @@ async function turnClaude(c: Chat, ctx: string, host: Host, propose: Propose, em
   const model = process.env.AGENT_CLAUDE_MODEL || 'claude-opus-5-5';
   const tools = TOOL_DEFS.map((t) => ({ name: t.name, description: t.description, input_schema: JSON.parse(JSON.stringify(t.input_schema)) as Anthropic.Beta.BetaTool.InputSchema }));
   const turns = transcript(c);
-  const messages: Anthropic.Beta.BetaMessageParam[] = turns.map((m, i) => ({ role: m.role, content: i === turns.length - 1 ? `${m.content}\n\n${ctx}` : m.content }));
+  const imgs = lastImages(c);
+  const messages: Anthropic.Beta.BetaMessageParam[] = turns.map((m, i) => ({ role: m.role, content: i === turns.length - 1
+    ? (imgs.length ? [...imgs.map((im) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: im.mime as 'image/png', data: fileBase64(im) } })), { type: 'text' as const, text: `${m.content}\n\n${ctx}` }] : `${m.content}\n\n${ctx}`)
+    : m.content }));
   const used: string[] = [];
   for (let round = 0; round < MAX_ROUNDS.claude; round++) {
     emit('progress', round ? 'thinking…' : 'reading your message…');
@@ -247,7 +268,9 @@ async function turnGemini(c: Chat, ctx: string, host: Host, propose: Propose, em
   if (!hasGeminiKey()) return { text: 'Gemini is not set up: add GEMINI_API_KEY to .env (a free key from aistudio.google.com) and restart the dashboard, or switch this chat to Ollama.', used: [], model: GEMINI_MODEL() };
   const tools = [{ functionDeclarations: TOOL_DEFS.map((t) => ({ name: t.name, description: t.description, parameters: geminiSchema(JSON.parse(JSON.stringify(t.input_schema))) })) }];
   const turns = transcript(c);
-  const contents: { role: string; parts: Record<string, unknown>[] }[] = turns.map((m, i) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: i === turns.length - 1 ? `${m.content}\n\n${ctx}` : m.content }] }));
+  const gImgs = lastImages(c);
+  const contents: { role: string; parts: Record<string, unknown>[] }[] = turns.map((m, i) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: i === turns.length - 1
+    ? [...gImgs.map((im) => ({ inlineData: { mimeType: im.mime, data: fileBase64(im) } })), { text: `${m.content}\n\n${ctx}` }] : [{ text: m.content }] }));
   const used: string[] = [];
   let model = GEMINI_MODEL();
   for (let round = 0; round < MAX_ROUNDS.gemini; round++) {
@@ -291,6 +314,8 @@ async function turnClaudeCode(c: Chat, ctx: string, host: Host, propose: Propose
     const earlier = transcript(c, 10).slice(0, -1).map((m) => `${m.role === 'user' ? 'Person' : 'BugHunter'}: ${m.content}`).join('\n\n').slice(-6000);
     prompt = `${earlier ? `Earlier in this chat (other models answered):\n${earlier}\n\n---\n` : ''}The person now says:\n${lastUser}\n\n${ctx}`;
   }
+  const ccImgs = lastImages(c);
+  if (ccImgs.length) prompt += `\n\nSCREENSHOTS the person attached (open each one with the Read tool and look at it before answering):\n${ccImgs.map((im) => filePath(im)).join('\n')}`;
   emit('progress', `Claude Code (${CC_MODEL()}) is reading the project…`);
   let r = await runClaudeCode({ prompt, mode: 'ask', resume: c.cc?.session, onProgress: (s) => emit('progress', s) });
   // a session that can no longer be resumed: start a new one once
@@ -362,7 +387,8 @@ async function turnOllama(c: Chat, ctx: string, host: Host, propose: Propose, em
   const tools = TOOL_DEFS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
   type OMsg = { role: string; content: string; tool_calls?: { function: { name: string; arguments: Record<string, unknown> | string } }[]; tool_name?: string };
   const turns = transcript(c, 10); // a local model reads faster with a shorter history
-  const messages: OMsg[] = [{ role: 'system', content: SYSTEM }, ...turns.map((m, i) => ({ role: m.role, content: i === turns.length - 1 ? `${m.content}\n\n${ctx}` : m.content }))];
+  const oImgs = lastImages(c); const vision = /llava|vision|vl\b|gemma3|minicpm-v|moondream|bakllava|qwen2\.5vl|qwen2-vl/i.test(model);
+  const messages: (OMsg & { images?: string[] })[] = [{ role: 'system', content: SYSTEM }, ...turns.map((m, i) => ({ role: m.role, content: i === turns.length - 1 ? `${m.content}${oImgs.length && !vision ? `\n[The screenshot cannot be seen by this local model (${model}) - say so and suggest switching this chat to Gemini or Claude for screenshots.]` : ''}\n\n${ctx}` : m.content, ...(i === turns.length - 1 && vision && oImgs.length ? { images: oImgs.map(fileBase64) } : {}) }))];
   const used: string[] = [];
   let nudged = false;
   for (let round = 0; round < MAX_ROUNDS.ollama; round++) {
@@ -416,14 +442,15 @@ async function turnOllama(c: Chat, ctx: string, host: Host, propose: Propose, em
 
 // ---------- a turn: begin (instant) + run (background) ----------
 /** Saves the person's message and marks the chat busy. Returns at once; then call runTurn(). */
-export function beginTurn(chatId: string | null, text: string, provider: ChatProvider, hidden = false): Chat {
+export function beginTurn(chatId: string | null, text: string, provider: ChatProvider, hidden = false, files: string[] = []): Chat {
   let c = chatId ? getChat(chatId) : null;
   if (c && c.busy) throw new Error('This chat is still answering - wait for it, or start a new chat.');
   if (!c) c = { id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: 'New chat', created: Date.now(), updated: Date.now(), provider, messages: [], actions: [] };
   c.provider = provider;
   if (!hidden) for (const a of c.actions) if (a.kind === 'choice' && a.status === 'proposed') { a.status = 'done'; a.result = text.slice(0, 300); }
-  c.messages.push({ role: 'user', text: text.slice(0, 8000), at: Date.now(), ...(hidden ? { hidden: true } : {}) });
-  if (c.title === 'New chat') c.title = text.replace(/\s+/g, ' ').slice(0, 60);
+  const fl = files.filter((id) => fileMeta(id)).slice(0, 8);
+  c.messages.push({ role: 'user', text: text.slice(0, 8000), at: Date.now(), ...(fl.length ? { files: fl } : {}), ...(hidden ? { hidden: true } : {}) });
+  if (c.title === 'New chat') c.title = (text || (fl.some((id) => fileMeta(id)?.kind === 'audio') ? 'Voice note' : 'Screenshot')).replace(/\s+/g, ' ').slice(0, 60);
   c.busy = { since: Date.now() };
   saveChat(c);
   return c;
@@ -439,8 +466,13 @@ export async function runTurn(host: Host, chatId: string, emitOut: Emit): Promis
   let result: { text: string; used: string[]; model: string };
   try {
     const T0 = Date.now(); const tlog = (m: string) => { if (process.env.AGENT_TIMING) console.log('[timing] ' + (Date.now() - T0) + ' ms ' + m); };
-    tlog('turn start'); emit('progress', 'looking up flows and runs…');
-    const ctx = await prefetch(host, c.messages.filter((m) => m.role === 'user').at(-1)?.text || '', propose, c); tlog('prefetch done (' + ctx.length + ' chars)');
+    tlog('turn start');
+    // voice notes (Hindi / English) of the latest message: transcribed + translated first, so every model works from the text
+    const lastUser = c.messages.filter((m) => m.role === 'user').at(-1);
+    for (const id of lastUser?.files || []) { const fm = fileMeta(id); if (fm && fm.kind === 'audio' && !fm.transcript && !fm.error) { emit('progress', 'listening to the voice note…'); await transcribe(fm); } }
+    emit('progress', 'looking up flows and runs…');
+    const lastMsg = c.messages.filter((m) => m.role === 'user').at(-1);
+    const ctx = await prefetch(host, lastMsg ? msgText(lastMsg) : '', propose, c); tlog('prefetch done (' + ctx.length + ' chars)');
     result = c.provider === 'claudecode' ? await turnClaudeCode(c, ctx, host, propose, emit) : c.provider === 'claude' ? await turnClaude(c, ctx, host, propose, emit) : c.provider === 'gemini' ? await turnGemini(c, ctx, host, propose, emit) : await turnOllama(c, ctx, host, propose, emit);
   } catch (e) {
     let why = (e as Error).message;

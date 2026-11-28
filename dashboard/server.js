@@ -917,14 +917,31 @@ async function handleAgent(p, req, res, url) {
   const agent = await loadAgent();
   if (p === '/api/agent/info') return send(res, 200, await agent.providerInfo());
   if (p === '/api/agent/chats') return send(res, 200, agent.listChats());
+  // attachments: screenshots + voice notes (raw body, X-File-Name header; max 20 MB) and serving them back to the chat
+  if (p === '/api/agent/upload' && req.method === 'POST') {
+    const files = await import(require('url').pathToFileURL(path.join(ROOT, 'agent', 'chat', 'files.mts')).href);
+    const chunks = []; let n = 0, tooBig = false;
+    await new Promise((resolve, reject) => { req.on('data', (c) => { n += c.length; if (n > files.MAX_UPLOAD) { tooBig = true; } else chunks.push(c); }); req.on('end', resolve); req.on('error', reject); });
+    if (tooBig) return send(res, 413, { error: 'file too big (max 20 MB)' });
+    try { const meta = files.saveUpload(Buffer.concat(chunks), decodeURIComponent(String(req.headers['x-file-name'] || '')), String(req.headers['content-type'] || '')); return send(res, 200, meta); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === '/api/agent/file' && req.method === 'GET') {
+    const files = await import(require('url').pathToFileURL(path.join(ROOT, 'agent', 'chat', 'files.mts')).href);
+    const meta = files.fileMeta(String(url.searchParams.get('id') || ''));
+    if (!meta) return send(res, 404, { error: 'no such file' });
+    if (url.searchParams.get('meta')) return send(res, 200, meta);
+    res.writeHead(200, { 'Content-Type': meta.mime, 'Cache-Control': 'private, max-age=86400' }); return fs.createReadStream(files.filePath(meta)).pipe(res);
+  }
   if (p === '/api/agent/chat' && req.method === 'GET') { const c = agent.getChat(url.searchParams.get('id') || ''); return c ? send(res, 200, c) : send(res, 404, { error: 'No such chat' }); }
   if (p === '/api/agent/chat' && req.method === 'DELETE') { agent.deleteChat(url.searchParams.get('id') || ''); return send(res, 200, { ok: true }); }
   if (p === '/api/agent/chat' && req.method === 'POST') {
     const b = await readBody(req);
-    const text = String(b.text || '').trim(); if (!text) return send(res, 400, { error: 'Type a message' });
+    const attach = (Array.isArray(b.files) ? b.files : []).map(String).filter((x) => /^f[\w]+$/.test(x)).slice(0, 8);
+    const text = String(b.text || '').trim(); if (!text && !attach.length) return send(res, 400, { error: 'Type a message' });
     const provider = ['claude', 'gemini', 'ollama', 'claudecode'].includes(b.provider) ? b.provider : await agent.defaultProvider();
     // saved + returned at once; the answer is worked out in the background and pushed to the page as it comes
-    let chat; try { chat = agent.beginTurn(b.chatId || null, text, provider); } catch (e) { return send(res, 409, { error: e.message }); }
+    let chat; try { chat = agent.beginTurn(b.chatId || null, text, provider, false, attach); } catch (e) { return send(res, 409, { error: e.message }); }
     send(res, 200, { chat });
     const emit = (kind, t) => broadcast('agent', { chatId: chat.id, kind, text: t || '' });
     agent.runTurn(agentHost, chat.id, emit).catch((e) => { emit('progress', `error: ${e.message}`); emit('done'); });
