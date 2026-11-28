@@ -1,0 +1,27 @@
+{
+  "custom:qa-checkout-payment": {
+    "title": "QA checklist - checkout payment",
+    "file": "tests/imported/qa-checkout-payment.spec.ts",
+    "importedAt": "2026-10-02T10:53:54.049Z"
+  },
+  "custom:ai-builder-v1": {
+    "title": "Ai Builder beta",
+    "file": "tests/imported/ai-builder-v1.spec.ts",
+    "importedAt": "2026-10-02T10:21:25.074Z"
+  },
+  "custom:flexi-geine": {
+    "title": "Flexi Geine",
+    "file": "tests/imported/flexi-geine.spec.ts",
+    "importedAt": "2026-10-02T10:30:22.014Z"
+  },
+  "custom:website-cloner": {
+    "title": "Clone Website",
+    "file": "tests/imported/website-cloner.spec.ts",
+    "importedAt": "2026-10-02T10:30:49.712Z"
+  },
+  "custom:coupoun-creation": {
+    "title": "Coupoun Creation",
+    "file": "tests/imported/coupoun-creation.spec.ts",
+    "importedAt": "2026-10-02T10:45:19.121Z"
+  }
+}

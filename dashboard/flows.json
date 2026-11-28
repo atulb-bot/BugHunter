@@ -1,0 +1,2295 @@
+{
+ "_about": "Flow cards of the test dashboard: title (t), description (d), steps (s), tags and the fields asked before a run. Keyed by the npm script name. \"prefixes\" = which npm scripts the dashboard lists, \"hidden\" = scripts it never shows (read by both server.js and app.js). Edit here, then reload the dashboard. Optional per card: \"short\" (title on the category board) and \"section\" (heading it is grouped under; sections show in the order of \"sections\", cards in file order).",
+ "prefixes": [
+  "trial",
+  "membership",
+  "membership-inr",
+  "funnel",
+  "single",
+  "optin",
+  "split",
+  "app",
+  "custom",
+  "check",
+  "combo",
+  "maint",
+  "coupon",
+  "inspect",
+  "affiliate",
+  "purchase",
+  "wl",
+  "saved"
+ ],
+ "hidden": [
+  "funnel:for",
+  "funnel:full-blank",
+  "funnel:full-blank-decline",
+  "single:product-blank"
+ ],
+ "sections": [
+  "Create (nothing bought)",
+  "Create and buy",
+  "Your existing project",
+  "Member area",
+  "One course per price",
+  "Create and buy (you pay in Razorpay / Cashfree)",
+  "One course per price (you pay in Razorpay / Cashfree)"
+ ],
+ "flows": {
+  "__setup": {
+   "t": "First-time setup",
+   "d": "Installs the test tools and the test browser in this folder.",
+   "s": [
+    "npm install",
+    "Download the Chromium test browser"
+   ],
+   "tags": []
+  },
+  "trial:pro": {
+   "t": "Free trial: Pro plan, monthly",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:launchpad": {
+   "t": "Free trial: LaunchPad plan, monthly",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:flexifunnels": {
+   "t": "Free trial: FlexiFunnels plan, monthly",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:nocard": {
+   "t": "Free trial: no card",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:all-card": {
+   "t": "Free trial: all monthly plans with a card",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:monthly": {
+   "t": "Free trial: every monthly option",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:yearly": {
+   "t": "Free trial: every yearly plan",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:everything": {
+   "t": "Free trial: every plan, monthly and yearly",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:launchpad-yearly": {
+   "t": "Free trial: LaunchPad plan, yearly",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:pro-yearly": {
+   "t": "Free trial: Pro plan, yearly",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "trial:flexifunnels-yearly": {
+   "t": "Free trial: FlexiFunnels plan, yearly",
+   "d": "Creates a new account. You type the 6-digit OTP from the email when asked.",
+   "s": [
+    "Sign up",
+    "Enter OTP (you)",
+    "Pick plan",
+    "Start trial",
+    "Dashboard"
+   ],
+   "tags": [
+    "Needs your OTP"
+   ]
+  },
+  "membership:all": {
+   "t": "Membership: all 6 pricings (USD)",
+   "d": "Weekly, monthly, quarterly, 6 months, yearly and one-time, each in a new tab.",
+   "s": [
+    "One project per pricing",
+    "Course, module, lesson, pages",
+    "Buy each one",
+    "Thank You tabs stay open"
+   ],
+   "tags": [
+    "Creates 6 projects",
+    "Buys with test card"
+   ],
+   "section": "One course per price",
+   "short": "All 6 prices"
+  },
+  "membership:weekly": {
+   "t": "Membership course with weekly subscription (USD)",
+   "d": "Builds a course, publishes its pages and buys it.",
+   "s": [
+    "Log in",
+    "New project and course",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Buy with the test card"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "section": "One course per price",
+   "short": "Weekly subscription"
+  },
+  "membership:monthly": {
+   "t": "Membership course with monthly subscription (USD)",
+   "d": "Builds a course, publishes its pages and buys it.",
+   "s": [
+    "Log in",
+    "New project and course",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Buy with the test card"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "section": "One course per price",
+   "short": "Monthly subscription"
+  },
+  "membership:quarterly": {
+   "t": "Membership course with quarterly subscription (USD)",
+   "d": "Builds a course, publishes its pages and buys it.",
+   "s": [
+    "Log in",
+    "New project and course",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Buy with the test card"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "section": "One course per price",
+   "short": "Quarterly subscription"
+  },
+  "membership:6months": {
+   "t": "Membership course with 6-month subscription (USD)",
+   "d": "Builds a course, publishes its pages and buys it.",
+   "s": [
+    "Log in",
+    "New project and course",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Buy with the test card"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "section": "One course per price",
+   "short": "6-month subscription"
+  },
+  "membership:yearly": {
+   "t": "Membership course with yearly subscription (USD)",
+   "d": "Builds a course, publishes its pages and buys it.",
+   "s": [
+    "Log in",
+    "New project and course",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Buy with the test card"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "section": "One course per price",
+   "short": "Yearly subscription"
+  },
+  "membership:onetime": {
+   "t": "Membership course with one-time payment (USD)",
+   "d": "Builds a course, publishes its pages and buys it.",
+   "s": [
+    "Log in",
+    "New project and course",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Buy with the test card"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "section": "One course per price",
+   "short": "One-time payment"
+  },
+  "membership:communities": {
+   "t": "Membership: courses + every community type",
+   "d": "Subscription + one-time courses, course settings on that same project, then Public / Private communities (Standalone free, paid one-time, paid subscription, and Course-Linked), a member added by hand, then every paid product is published, bought, and the buyer logs in to the member area.",
+   "s": [
+    "New project, 2 courses with a YouTube lesson",
+    "Settings on this project: template, certificate, gamification, quiz, menus",
+    "8 communities (every type)",
+    "Member added by hand (access to everything)",
+    "Each paid product: pages published, bought with the test card, buyer logs in to the member area"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys 6 products"
+   ],
+   "section": "Create and buy",
+   "short": "Courses + every community, buy all"
+  },
+  "membership:quick": {
+   "t": "Membership quick: course + 2 communities, buy the course",
+   "short": "Quick: course + communities, buy",
+   "d": "New membership project, one course with a module and lessons (count and video URLs from Settings -> Product setup) and a one-time price, a public community linked to the course and a public free standalone community, then the course pages are published, the course is bought with the test card and the buyer logs in to the member area.",
+   "s": [
+    "Log in",
+    "New membership project",
+    "Course (one-time price) + module + lessons",
+    "Course-linked community + standalone community",
+    "Publish + buy the course, member-area login"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "section": "Create and buy"
+  },
+  "membership:ai-course": {
+   "t": "Membership: AI course (Create Using AI), paid, buy it",
+   "short": "AI course: create + buy",
+   "d": "New membership project, then New Course -> Create Using AI: a topic and notes (written by Ollama when it is running, else a ready-made outline), format Masterclass, audience Students, lesson goals on, paid one-time $97 with the Stripe account from Settings, Generate Course (modules and lessons are written by the AI), then the course pages are published, it is bought with the test card and the buyer logs in to the member area. Runs on the Test account, where AI course creation is switched on.",
+   "s": [
+    "Log in (Test account)",
+    "New membership project",
+    "Create Using AI: topic, notes, paid $97, generate",
+    "Publish + buy the course, member-area login"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Test account only"
+   ],
+   "section": "Create and buy",
+   "profile": "test"
+  },
+  "membership:communities-quick": {
+   "t": "Membership: course + communities (quick)",
+   "d": "One subscription course, course settings on that project, a private paid-subscription community and a public course-linked one, a member added by hand, then the 2 paid products are bought and the buyers log in to the member area.",
+   "s": [
+    "New project, 1 course",
+    "Settings on this project",
+    "Private paid community + public course-linked community",
+    "Member added by hand",
+    "Publish + buy the 2 paid products, member-area login"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys 2 products"
+   ],
+   "section": "Create and buy",
+   "short": "Course + communities (quick)"
+  },
+  "membership:settings": {
+   "t": "Membership: settings on a project",
+   "d": "Opens a membership project you already have (it does not create one) and sets template (a different one each run), certificate, gamification (points, level, badge, reward), a lesson quiz (Ollama or random questions) and the member menus. Every setting is tried; the run lists the ones that did not work.",
+   "s": [
+    "Open the project by name",
+    "Template, certificate",
+    "Points, level, badge, reward",
+    "Quiz on the first lesson of the course (if given)",
+    "All member menus visible"
+   ],
+   "tags": [
+    "Uses your project"
+   ],
+   "fields": [
+    {
+     "key": "projectName",
+     "label": "Membership project name",
+     "hint": "Exactly as in My Membership, e.g. MembershipQKAQvo.",
+     "ph": "MembershipQKAQvo",
+     "required": true
+    },
+    {
+     "key": "membershipCourse",
+     "label": "Course name (optional)",
+     "hint": "For the lesson quiz (its first lesson). Leave empty to skip the quiz.",
+     "ph": "SubscriptionCRfPX"
+    }
+   ],
+   "section": "Your existing project",
+   "short": "Settings only"
+  },
+  "membership:mock-test": {
+   "t": "Membership: live mock test (separate)",
+   "d": "Creates a live mock test in a membership project you already have. Not part of the other runs - the feature is still being built.",
+   "s": [
+    "Open the project by name",
+    "New Mock Test: details, timing, randomize, dates",
+    "Audience: the course (if given)",
+    "Create test"
+   ],
+   "tags": [
+    "Uses your project",
+    "Work in progress"
+   ],
+   "fields": [
+    {
+     "key": "projectName",
+     "label": "Membership project name",
+     "hint": "Exactly as in My Membership, e.g. MembershipQKAQvo.",
+     "ph": "MembershipQKAQvo",
+     "required": true
+    },
+    {
+     "key": "membershipCourse",
+     "label": "Course name (optional)",
+     "hint": "The course the test is for. Leave empty for none.",
+     "ph": "SubscriptionCRfPX"
+    }
+   ],
+   "section": "Your existing project",
+   "short": "Live mock test (work in progress)"
+  },
+  "membership:existing": {
+   "t": "Membership: existing project (settings + buy)",
+   "d": "Opens a membership project you already have: course settings (random template, certificate, gamification, a quiz written by Ollama or random), then buys the course and logs in to the member area with the details from the thank-you page.",
+   "s": [
+    "Open the project by name",
+    "Template (a different one each run), certificate, gamification",
+    "Quiz on the course's first lesson",
+    "Member menus (+ mock test if chosen)",
+    "Buy the course with the test card",
+    "Log in to the member area"
+   ],
+   "tags": [
+    "Uses your project",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "projectName",
+     "label": "Membership project name",
+     "hint": "Exactly as in My Membership, e.g. MembershipQKAQvo.",
+     "ph": "MembershipQKAQvo",
+     "required": true
+    },
+    {
+     "key": "membershipCourse",
+     "label": "Course name",
+     "hint": "A course in that project - its product is bought at the end, and the quiz goes on its first lesson.",
+     "ph": "SubscriptionCRfPX",
+     "required": true
+    },
+    {
+     "key": "mockTest",
+     "label": "Also create a live mock test",
+     "hint": "Off by default: the mock test feature is still being built.",
+     "options": [
+      [
+       "no",
+       "No"
+      ],
+      [
+       "yes",
+       "Yes"
+      ]
+     ]
+    }
+   ],
+   "section": "Your existing project",
+   "short": "Settings + buy a course"
+  },
+  "membership:two-courses": {
+   "t": "Membership: two courses + community",
+   "d": "The original flow: a subscription course and a one-time course in one project, a community, then the subscription course is published, bought, and the buyer logs in to the member area.",
+   "s": [
+    "New project",
+    "Subscription course + one-time course, each with a lesson",
+    "Community",
+    "Publish + buy the subscription course",
+    "Member-area login"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "section": "Create and buy",
+   "short": "Two courses + community (original)"
+  },
+  "membership:community-create": {
+   "t": "Membership: create communities + settings",
+   "d": "New project with all 6 standalone communities (Public / Private x Free, paid one-time, paid subscription) and the course settings applied to that project. Creation only, nothing is bought.",
+   "s": [
+    "Log in, new membership project",
+    "Settings on this project: template, certificate, gamification, member menus",
+    "6 communities: Public / Private x Free / one-time / subscription"
+   ],
+   "tags": [
+    "Creates a project"
+   ],
+   "section": "Create (nothing bought)",
+   "short": "Communities + settings"
+  },
+  "membership:community-create-buy": {
+   "t": "Membership: create communities + settings, buy the paid ones",
+   "d": "Same as \"create communities\", then each of the 4 paid communities is published, bought with the test card and the buyer logs in to the member area.",
+   "s": [
+    "New project, settings",
+    "6 standalone communities",
+    "Publish + buy the 4 paid ones",
+    "Member-area login after each purchase"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys 4 products"
+   ],
+   "section": "Create and buy",
+   "short": "Communities, buy the paid ones"
+  },
+  "membership:community-course-linked": {
+   "t": "Membership: course-linked communities",
+   "d": "A subscription course and a free course, settings, then a public community linked to the first and a private one linked to the second.",
+   "s": [
+    "New project, 2 courses with a lesson",
+    "Settings (quiz on the first course)",
+    "Public course-linked + private course-linked community"
+   ],
+   "tags": [
+    "Creates a project"
+   ],
+   "section": "Create (nothing bought)",
+   "short": "Course-linked communities"
+  },
+  "membership:course-create": {
+   "t": "Membership: create courses (free, one-time, subscription) + settings",
+   "d": "Three courses, each with a module and 2 YouTube lessons, then the course settings (quiz on the free course). Creation only.",
+   "s": [
+    "New project",
+    "Free, one-time and monthly subscription courses, 2 lessons each",
+    "Template, certificate, gamification, quiz, member menus"
+   ],
+   "tags": [
+    "Creates a project"
+   ],
+   "section": "Create (nothing bought)",
+   "short": "Courses: free, one-time, subscription"
+  },
+  "membership:member-invite": {
+   "t": "Membership: add a member by hand",
+   "d": "A subscription course and a private paid community, then Members -> Invite Members with access to every product.",
+   "s": [
+    "New project, course, private paid community",
+    "Invite Members: name, email, password, Select all products",
+    "Member shows in the list"
+   ],
+   "tags": [
+    "Creates a project"
+   ],
+   "section": "Create (nothing bought)",
+   "short": "Add a member by hand"
+  },
+  "membership:full-build": {
+   "t": "Membership: build everything (no purchases)",
+   "d": "Free, one-time and subscription courses, all 8 community types, settings and a member added by hand - the fastest full creation check, nothing is bought.",
+   "s": [
+    "New project, 3 courses",
+    "Settings",
+    "8 communities (6 standalone + 2 course-linked)",
+    "Member added by hand"
+   ],
+   "tags": [
+    "Creates a project"
+   ],
+   "section": "Create (nothing bought)",
+   "short": "Everything: courses, communities, member"
+  },
+  "membership:existing-add-community": {
+   "t": "Membership: add communities to an existing project",
+   "d": "Opens your project, adds a private paid-subscription community and a public free one, then buys the paid one and logs in to the member area.",
+   "s": [
+    "Open the project by name",
+    "Private paid community + public free community",
+    "Publish + buy the paid one, member-area login"
+   ],
+   "tags": [
+    "Uses your project",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "projectName",
+     "label": "Membership project name",
+     "hint": "Exactly as in My Membership, e.g. MembershipQKAQvo.",
+     "ph": "MembershipQKAQvo",
+     "required": true
+    }
+   ],
+   "section": "Your existing project",
+   "short": "Add communities, buy one"
+  },
+  "membership:member-area": {
+   "t": "Membership: the buyer's member area",
+   "short": "Buyer's member area",
+   "section": "Member area",
+   "d": "A subscription course with a public course-linked community. The course is bought, then in the buyer's member area: the course opens and its video plays, the lesson is marked complete, a community post is made, liked, commented and replied to, the Earn by sharing link is bought through in a brand-new browser, and the buyer signs out.",
+   "s": [
+    "New project, subscription course with a lesson, public course-linked community",
+    "Buy, log in to the member area",
+    "Course: open, play the video, Mark as Complete",
+    "Community: post, like, comment, reply",
+    "Earn by sharing: copy the link, buy through it in a brand-new browser (no cookies)",
+    "Sign out"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys 2 products"
+   ]
+  },
+  "membership:existing-member-area": {
+   "t": "Membership: member area on an existing project",
+   "short": "Member area (your project)",
+   "section": "Member area",
+   "d": "Buys a course of your project, then checks the buyer's member area: course, video, Mark as Complete, community post / like / comment / reply (first joined community), Earn by sharing purchase in a brand-new browser, sign out.",
+   "s": [
+    "Open your project",
+    "Buy, log in to the member area",
+    "Course: open, play the video, Mark as Complete",
+    "Community: post, like, comment, reply",
+    "Earn by sharing: copy the link, buy through it in a brand-new browser (no cookies)",
+    "Sign out"
+   ],
+   "tags": [
+    "Uses your project",
+    "Buys 2 products"
+   ],
+   "fields": [
+    {
+     "key": "projectName",
+     "label": "Membership project name",
+     "hint": "Exactly as in My Membership, e.g. MembershipQKAQvo.",
+     "ph": "MembershipQKAQvo",
+     "required": true
+    },
+    {
+     "key": "membershipCourse",
+     "label": "Course name",
+     "hint": "A published course in that project - it is bought, then checked in the member area.",
+     "ph": "Cosmic Astrology Mastery",
+     "required": true
+    }
+   ]
+  },
+  "membership-inr:all": {
+   "t": "Membership: all 6 pricings (INR)",
+   "d": "Weekly to one-time, each in a new tab; you pay each one through Razorpay or Cashfree.",
+   "s": [
+    "One project per pricing",
+    "Course, module, lesson, pages",
+    "Pay each one in the gateway window",
+    "Thank You tabs stay open"
+   ],
+   "tags": [
+    "Creates 6 projects",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ],
+   "section": "One course per price (you pay in Razorpay / Cashfree)",
+   "short": "All 6 prices"
+  },
+  "membership-inr:weekly": {
+   "t": "Membership course with weekly subscription (INR)",
+   "d": "Builds a course, publishes its pages, then you pay through Razorpay or Cashfree.",
+   "s": [
+    "Log in",
+    "New project and course (gateway: Razorpay / Cashfree)",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Checkout with the chosen gateway: you pay in its window",
+    "Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ],
+   "section": "One course per price (you pay in Razorpay / Cashfree)",
+   "short": "Weekly subscription"
+  },
+  "membership-inr:monthly": {
+   "t": "Membership course with monthly subscription (INR)",
+   "d": "Builds a course, publishes its pages, then you pay through Razorpay or Cashfree.",
+   "s": [
+    "Log in",
+    "New project and course (gateway: Razorpay / Cashfree)",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Checkout with the chosen gateway: you pay in its window",
+    "Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ],
+   "section": "One course per price (you pay in Razorpay / Cashfree)",
+   "short": "Monthly subscription"
+  },
+  "membership-inr:quarterly": {
+   "t": "Membership course with quarterly subscription (INR)",
+   "d": "Builds a course, publishes its pages, then you pay through Razorpay or Cashfree.",
+   "s": [
+    "Log in",
+    "New project and course (gateway: Razorpay / Cashfree)",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Checkout with the chosen gateway: you pay in its window",
+    "Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ],
+   "section": "One course per price (you pay in Razorpay / Cashfree)",
+   "short": "Quarterly subscription"
+  },
+  "membership-inr:6months": {
+   "t": "Membership course with 6-month subscription (INR)",
+   "d": "Builds a course, publishes its pages, then you pay through Razorpay or Cashfree.",
+   "s": [
+    "Log in",
+    "New project and course (gateway: Razorpay / Cashfree)",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Checkout with the chosen gateway: you pay in its window",
+    "Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ],
+   "section": "One course per price (you pay in Razorpay / Cashfree)",
+   "short": "6-month subscription"
+  },
+  "membership-inr:yearly": {
+   "t": "Membership course with yearly subscription (INR)",
+   "d": "Builds a course, publishes its pages, then you pay through Razorpay or Cashfree.",
+   "s": [
+    "Log in",
+    "New project and course (gateway: Razorpay / Cashfree)",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Checkout with the chosen gateway: you pay in its window",
+    "Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ],
+   "section": "One course per price (you pay in Razorpay / Cashfree)",
+   "short": "Yearly subscription"
+  },
+  "membership-inr:onetime": {
+   "t": "Membership course with one-time payment (INR)",
+   "d": "Builds a course, publishes its pages, then you pay through Razorpay or Cashfree.",
+   "s": [
+    "Log in",
+    "New project and course (gateway: Razorpay / Cashfree)",
+    "Module with a YouTube lesson",
+    "Landing pages published",
+    "Checkout with the chosen gateway: you pay in its window",
+    "Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ],
+   "section": "One course per price (you pay in Razorpay / Cashfree)",
+   "short": "One-time payment"
+  },
+  "membership-inr:communities-quick": {
+   "t": "Membership INR: course + communities, member, buy",
+   "short": "Course + communities (quick)",
+   "section": "Create and buy (you pay in Razorpay / Cashfree)",
+   "d": "A ₹1 subscription course, settings, a private ₹1 subscription community and a public course-linked one, a member added by hand, then the 2 paid products are bought: you pay each in Razorpay or Cashfree, then the buyer logs in to the member area.",
+   "s": [
+    "New project, ₹1 course with a lesson",
+    "Settings on this project",
+    "Private paid community + public course-linked community",
+    "Member added by hand",
+    "Publish + buy the 2 paid products (you pay)",
+    "Member-area login"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ]
+  },
+  "membership-inr:community-create-buy": {
+   "t": "Membership INR: communities + settings, buy the paid ones",
+   "short": "Communities, buy the paid ones",
+   "section": "Create and buy (you pay in Razorpay / Cashfree)",
+   "d": "All 6 standalone communities priced in rupees (paid ones ₹1) and the settings, then each of the 4 paid communities is bought: you pay each in Razorpay or Cashfree, then the buyer logs in to the member area.",
+   "s": [
+    "New project, settings",
+    "6 standalone communities (paid ones ₹1)",
+    "Publish + buy the 4 paid ones (you pay)",
+    "Member-area login after each purchase"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ],
+   "fields": [
+    {
+     "key": "gateway",
+     "label": "Payment gateway",
+     "hint": "INR courses are sold through this gateway. After Complete Order its window opens: you pay by hand and the test carries on at the Thank You page.",
+     "options": [
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree"
+      ]
+     ]
+    }
+   ]
+  },
+  "funnel:full": {
+   "t": "Full journey: build a funnel and buy every offer",
+   "d": "FE, OTO1 and OTO2 bought, ending on the Thank You page.",
+   "s": [
+    "New project with blank sales pages",
+    "Five products: FE, OTO1, DS1, OTO2, DS2",
+    "Funnel tree, ending OTO2 → Say no to → DS2",
+    "Every sales page wired and published",
+    "Buy FE, OTO1, OTO2",
+    "Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "funnel:full-decline": {
+   "t": "Full journey: build a funnel and decline every offer",
+   "d": "Checks the No thanks route: OTO1, DS1, OTO2, DS2.",
+   "s": [
+    "New project with blank sales pages",
+    "Five products: FE, OTO1, DS1, OTO2, DS2",
+    "Funnel tree, ending OTO2 → Say no to → DS2",
+    "Every sales page wired and published",
+    "Buy FE, No thanks on every offer",
+    "Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "funnel:only": {
+   "t": "Build a funnel on products you already have",
+   "d": "If a run stopped after the products were made: creates the funnel and wires the pages. No new project, no purchase.",
+   "s": [
+    "Log in",
+    "One-Click funnel from your 5 products",
+    "Wire and publish every sales page",
+    "Publish checkout and Thank You pages"
+   ],
+   "tags": [
+    "Uses your products"
+   ],
+   "fields": [
+    {
+     "key": "productId",
+     "label": "Product ID",
+     "hint": "The code in your product names. For \"QA tTpLzQ FE\" type tTpLzQ.",
+     "ph": "tTpLzQ",
+     "required": true
+    },
+    {
+     "key": "projectName",
+     "label": "Project name",
+     "hint": "Exactly as shown in Projects: the project with those products’ sales pages.",
+     "ph": "QA Kdm tTpLzQ OneClick Project"
+    }
+   ]
+  },
+  "single:product": {
+   "t": "Single product: build, publish and buy",
+   "d": "One FE product with no funnel, bought through to the Thank You page.",
+   "s": [
+    "New project, blank FE sales page",
+    "FE product wired with Go To Next Step In Product",
+    "Buy with the test card",
+    "Thank You page stays open"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "funnel:oneclick": {
+   "t": "Build a One-Click funnel and test all 3 buyer paths",
+   "d": "Card is entered once on FE; every later purchase is one click.",
+   "s": [
+    "New project with blank sales pages",
+    "Five products: FE, OTO1, DS1, OTO2, DS2",
+    "Funnel tree, ending OTO2 → Say no to → DS2",
+    "Every sales page wired and published",
+    "Path 1, 2 and 3 in new tabs"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "funnel:regular": {
+   "t": "Build a Regular funnel and test all 3 buyer paths",
+   "d": "Every purchase opens its own checkout page.",
+   "s": [
+    "New project with blank sales pages",
+    "Five products: FE, OTO1, DS1, OTO2, DS2",
+    "Funnel tree, ending OTO2 → Say no to → DS2",
+    "Every sales page wired and published",
+    "Path 1, 2 and 3 in new tabs"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "funnel:all-types": {
+   "t": "Build both funnel types and test every path",
+   "d": "One-Click and Regular, 8 tests, 2 projects.",
+   "s": [
+    "One-Click funnel build + 3 paths",
+    "Regular funnel build + 3 paths"
+   ],
+   "tags": [
+    "Creates 2 projects",
+    "Buys with test card"
+   ]
+  },
+  "funnel:oneclick-build": {
+   "t": "Build a One-Click funnel, no purchases",
+   "d": "Sets everything up so you can run the paths later.",
+   "s": [
+    "New project with blank sales pages",
+    "Five products: FE, OTO1, DS1, OTO2, DS2",
+    "Funnel tree, ending OTO2 → Say no to → DS2",
+    "Every sales page wired and published"
+   ],
+   "tags": [
+    "Creates a project"
+   ]
+  },
+  "funnel:oneclick-path1": {
+   "t": "One-Click path 1: decline OTO1, buy DS1 and OTO2",
+   "d": "Buys through an existing One-Click funnel. Card only on FE.",
+   "s": [
+    "Buy FE",
+    "OTO1: No thanks",
+    "Buy DS1",
+    "Buy OTO2",
+    "Thank You page"
+   ],
+   "tags": [
+    "Uses last build",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "feUrl",
+     "label": "FE page link (optional)",
+     "hint": "Test a funnel of your choice. Leave empty to use the last one built.",
+     "ph": "https://…flexi-funnels.com/…"
+    }
+   ]
+  },
+  "funnel:oneclick-path2": {
+   "t": "One-Click path 2: buy OTO1, decline OTO2, buy DS2",
+   "d": "Buys through an existing One-Click funnel. Card only on FE.",
+   "s": [
+    "Buy FE",
+    "Buy OTO1",
+    "OTO2: No thanks",
+    "Buy DS2",
+    "Thank You page"
+   ],
+   "tags": [
+    "Uses last build",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "feUrl",
+     "label": "FE page link (optional)",
+     "hint": "Test a funnel of your choice. Leave empty to use the last one built.",
+     "ph": "https://…flexi-funnels.com/…"
+    }
+   ]
+  },
+  "funnel:oneclick-path3": {
+   "t": "One-Click path 3: buy OTO1, decline OTO2 and DS2",
+   "d": "Buys through an existing One-Click funnel. Card only on FE.",
+   "s": [
+    "Buy FE",
+    "Buy OTO1",
+    "OTO2: No thanks",
+    "DS2: No thanks",
+    "Thank You page"
+   ],
+   "tags": [
+    "Uses last build",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "feUrl",
+     "label": "FE page link (optional)",
+     "hint": "Test a funnel of your choice. Leave empty to use the last one built.",
+     "ph": "https://…flexi-funnels.com/…"
+    }
+   ]
+  },
+  "funnel:regular-build": {
+   "t": "Build a Regular funnel, no purchases",
+   "d": "Sets everything up so you can run the paths later.",
+   "s": [
+    "New project with blank sales pages",
+    "Five products: FE, OTO1, DS1, OTO2, DS2",
+    "Funnel tree, ending OTO2 → Say no to → DS2",
+    "Every sales page wired and published"
+   ],
+   "tags": [
+    "Creates a project"
+   ]
+  },
+  "funnel:regular-path1": {
+   "t": "Regular path 1: decline OTO1, buy DS1 and OTO2",
+   "d": "Buys through an existing Regular funnel. Each purchase goes through its checkout.",
+   "s": [
+    "Buy FE",
+    "OTO1: No thanks",
+    "Buy DS1",
+    "Buy OTO2",
+    "Thank You page"
+   ],
+   "tags": [
+    "Uses last build",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "feUrl",
+     "label": "FE page link (optional)",
+     "hint": "Test a funnel of your choice. Leave empty to use the last one built.",
+     "ph": "https://…flexi-funnels.com/…"
+    }
+   ]
+  },
+  "funnel:regular-path2": {
+   "t": "Regular path 2: buy OTO1, decline OTO2, buy DS2",
+   "d": "Buys through an existing Regular funnel. Each purchase goes through its checkout.",
+   "s": [
+    "Buy FE",
+    "Buy OTO1",
+    "OTO2: No thanks",
+    "Buy DS2",
+    "Thank You page"
+   ],
+   "tags": [
+    "Uses last build",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "feUrl",
+     "label": "FE page link (optional)",
+     "hint": "Test a funnel of your choice. Leave empty to use the last one built.",
+     "ph": "https://…flexi-funnels.com/…"
+    }
+   ]
+  },
+  "funnel:regular-path3": {
+   "t": "Regular path 3: buy OTO1, decline OTO2 and DS2",
+   "d": "Buys through an existing Regular funnel. Each purchase goes through its checkout.",
+   "s": [
+    "Buy FE",
+    "Buy OTO1",
+    "OTO2: No thanks",
+    "DS2: No thanks",
+    "Thank You page"
+   ],
+   "tags": [
+    "Uses last build",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "feUrl",
+     "label": "FE page link (optional)",
+     "hint": "Test a funnel of your choice. Leave empty to use the last one built.",
+     "ph": "https://…flexi-funnels.com/…"
+    }
+   ]
+  },
+  "optin:email": {
+   "t": "Email opt-in: build the page, sign up, reach Thank You",
+   "d": "Blank opt-in page with a form wired to a Thank You page, then a real sign-up on the live page.",
+   "s": [
+    "New project (comes with an opt-in and a Thank You page)",
+    "Opt-in page: Blank Template; Thank You page: a template",
+    "Publish the Thank You page and copy its URL",
+    "Opt-in page: section, 2 columns, headline, form (Name, Email, Phone, Address, City)",
+    "Form Submit Action -> Submit -> Thank You URL, then publish",
+    "Fill the live form, SUBMIT, Thank You page"
+   ],
+   "tags": [
+    "Creates a project",
+    "Signs up a lead"
+   ]
+  },
+  "split:optin": {
+   "t": "Split test: email opt-in, Original vs Variant",
+   "d": "Two opt-in pages with the same form (-> Thank You), a 50/50 campaign, then a sign-up through the split URL.",
+   "s": [
+    "Project, Thank You page published",
+    "Original opt-in page: headline \"Email Optin Original\" + form",
+    "Variant page (Add New Page): \"Email Optin Variant\" + form",
+    "Split test app: campaign, control = Original, variant = Variant, equal split, manual winner, launch",
+    "Sign up through the split URL -> Thank You",
+    "Fresh visits: both versions served?"
+   ],
+   "tags": [
+    "Creates a project",
+    "Signs up a lead"
+   ]
+  },
+  "split:single": {
+   "t": "Split test: single product, FE Sales vs FE Sales Variant",
+   "d": "Two sales pages wired to the same product, a 50/50 campaign, then a purchase through the split URL.",
+   "s": [
+    "Project, FE Sales + FE Sales Variant + checkout + Thank You",
+    "FE product; both CTAs -> Go To Next Step In Product -> FE",
+    "Split test app: campaign, equal split, manual winner, launch",
+    "Buy through the split URL -> Thank You",
+    "Fresh visits: both versions served?"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "app:flexiproof": {
+   "t": "FlexiProof: campaign on an existing project",
+   "d": "Creates a FlexiProof campaign for all pages of a project, republishes the pages and checks the proof widget is on them.",
+   "s": [
+    "Apps -> FlexiProof -> Create New Campaign",
+    "Notifications, Page Settings: the project + all its pages",
+    "Top-right, alert count, Save",
+    "Republish the pages",
+    "Visit: widget found?"
+   ],
+   "tags": [
+    "Uses your project"
+   ],
+   "fields": [
+    {
+     "key": "projectName",
+     "label": "Project name",
+     "hint": "An existing project, exactly as in Projects.",
+     "ph": "QAmULOmG bpPs3l Split Project",
+     "required": true
+    },
+    {
+     "key": "fpPages",
+     "label": "Pages to republish and check (optional)",
+     "hint": "Comma-separated page names. Default: FE Sales.",
+     "ph": "FE Sales, FE Sales Variant, FE Checkout"
+    }
+   ]
+  },
+  "app:flexiviral": {
+   "t": "FlexiViral: contest with every entry method",
+   "d": "Creates a contest (dates, Asia/Kolkata), adds all entry methods, a prize, saves, then registers on the contest page.",
+   "s": [
+    "Apps -> FlexiViral -> Create New Contest",
+    "Start today, end next month, Asia/Kolkata",
+    "Entry methods: questions, image, choices, Instagram, Facebook, YouTube, X, share, bonus, custom",
+    "Prize, settings, save",
+    "Visit: register with your name + email"
+   ],
+   "tags": [
+    "Standalone"
+   ]
+  },
+  "check:url": {
+   "t": "Check a live page or split URL (read-only)",
+   "d": "Opens the URL several times, reports the versions served, headline, form fields, CTA, and follows the CTA to the checkout - without submitting or paying.",
+   "s": [
+    "Fresh visits: which versions are served",
+    "Each version: loads? headline, form fields, SUBMIT, CTA",
+    "Follow the CTA to the checkout (Stripe?) - no purchase",
+    "Checklist report: ✅ / ⚠️ / ❌"
+   ],
+   "tags": [
+    "Read-only",
+    "No login needed"
+   ],
+   "fields": [
+    {
+     "key": "checkUrl",
+     "label": "URL to check",
+     "hint": "A split test URL, an FE sales page or an opt-in page that is already published.",
+     "ph": "https://xyz.flexi-funnels.com/abc",
+     "required": true
+    },
+    {
+     "key": "checkVisits",
+     "label": "Visits (optional)",
+     "hint": "How many fresh visits, to see the split versions. Default 6.",
+     "ph": "6"
+    }
+   ]
+  },
+  "split:funnel-fe": {
+   "t": "Funnel split test: FE Sales vs FE Sales Variant",
+   "d": "One-Click funnel + an FE variant on the same funnel; the whole funnel is bought from both FE versions.",
+   "s": [
+    "Normal One-Click funnel build",
+    "\"FE Sales Variant\": Go To Next Step In Funnel -> same funnel",
+    "Split campaign on FE, launch",
+    "Buy the funnel from both FE versions -> Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "split:funnel-all": {
+   "t": "Funnel split test: a variant for every sales page",
+   "d": "Variants for FE, OTO1, DS1, OTO2 and DS2, one campaign each, then buyer journeys until every variant was served.",
+   "s": [
+    "Normal One-Click funnel build",
+    "A Variant for each sales page (same funnel / product)",
+    "5 split campaigns",
+    "Journeys (path 1 / path 3) in fresh browsers",
+    "Report: which version each page served"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "combo:single-split-proof": {
+   "t": "Single product + split test + FlexiProof",
+   "d": "Single product with FE Sales and FE Sales Variant, a split campaign, FlexiProof on the project, republish, widget check, then a purchase from both versions.",
+   "s": [
+    "Project, pages, FE product, both CTAs -> same product",
+    "Split campaign: FE Sales vs Variant",
+    "FlexiProof campaign on all pages",
+    "Republish pages + checkout, widget check",
+    "Buy through both FE versions"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "check:mobile": {
+   "t": "Mobile check: live pages on iPhone, Android and iPad",
+   "d": "Read-only: layout fits the screen, CTA visible and tappable, form fields usable - with a screenshot per device.",
+   "s": [
+    "Each page as iPhone 13, Pixel 7 and iPad Mini",
+    "Fits the screen? (no sideways scrolling)",
+    "Headline, CTA size, form fields",
+    "Checklist + screenshots"
+   ],
+   "tags": [
+    "Read-only",
+    "No login needed"
+   ],
+   "fields": [
+    {
+     "key": "checkUrl",
+     "label": "Page link(s)",
+     "hint": "One or more live pages, separated by commas.",
+     "ph": "https://xyz.flexi-funnels.com/abc, https://xyz.flexi-funnels.com/def",
+     "required": true
+    }
+   ]
+  },
+  "check:visual": {
+   "t": "Visual check: has the page changed?",
+   "d": "Read-only: compares screenshots (desktop + mobile) with the saved known-good look and shows changes in red.",
+   "s": [
+    "Screenshot desktop + mobile",
+    "First run: saved as the known-good look",
+    "Later runs: % changed + red diff picture",
+    "Checklist"
+   ],
+   "tags": [
+    "Read-only",
+    "No login needed"
+   ],
+   "fields": [
+    {
+     "key": "checkUrl",
+     "label": "Page link(s)",
+     "hint": "One or more live pages, separated by commas.",
+     "ph": "https://xyz.flexi-funnels.com/abc",
+     "required": true
+    },
+    {
+     "key": "visualUpdate",
+     "label": "Mode",
+     "hint": "Save as new known-good when a change is expected (e.g. after a redesign).",
+     "options": [
+      [
+       "no",
+       "Compare with the known-good look"
+      ],
+      [
+       "yes",
+       "Save the current look as known-good"
+      ]
+     ]
+    }
+   ]
+  },
+  "app:smoke": {
+   "t": "App smoke tests: every app launches",
+   "d": "AI Site Builder, Website Cloner, Leads Navigator, Cookie Consent, AI Marketing Agent and Timeline Domination: each launches and loads (nothing is created).",
+   "s": [
+    "Login",
+    "Launch each app from the Apps page",
+    "Loads? error page? empty?",
+    "Screenshot + checklist"
+   ],
+   "tags": [
+    "Read-only"
+   ]
+  },
+  "maint:cleanup-find": {
+   "t": "Find test data (read-only)",
+   "d": "Lists the projects, products and funnels the tests created (by their names). Nothing is deleted.",
+   "s": [
+    "Login",
+    "Projects, Products, Funnels: names that look like test data",
+    "List saved for \"Delete test data\""
+   ],
+   "tags": [
+    "Read-only"
+   ]
+  },
+  "maint:cleanup-delete": {
+   "t": "Delete test data",
+   "d": "Deletes exactly what \"Find test data\" listed (funnels, then products, then projects). Each deletion is checked; it stops if anything looks wrong.",
+   "s": [
+    "Run \"Find test data\" first and look at the list",
+    "Type DELETE to confirm",
+    "Funnels -> products -> projects, each checked"
+   ],
+   "tags": [
+    "Deletes test data"
+   ],
+   "fields": [
+    {
+     "key": "cleanupConfirm",
+     "label": "Type DELETE to confirm",
+     "hint": "Only the items listed by the last \"Find test data\" run are deleted.",
+     "ph": "DELETE",
+     "required": true
+    }
+   ]
+  },
+  "coupon:all": {
+   "t": "Coupons: all 3 scenarios",
+   "d": "Products -> Coupons -> Create Coupon -> name, code, status, discount -> Save & Next -> settings -> Save, then the coupon must be in the list.",
+   "s": [
+    "Login",
+    "Products -> Coupons",
+    "Create the coupon (Percentage / Fixed Price, value, status)",
+    "Save & Next -> settings -> Save",
+    "Listed in Coupons"
+   ],
+   "tags": [
+    "Creates coupons"
+   ]
+  },
+  "coupon:percent": {
+   "t": "Coupon: 50% off (main product + bump)",
+   "d": "Products -> Coupons -> Create Coupon -> name, code, status, discount -> Save & Next -> settings -> Save, then the coupon must be in the list.",
+   "s": [
+    "Login",
+    "Products -> Coupons",
+    "Create the coupon (Percentage / Fixed Price, value, status)",
+    "Save & Next -> settings -> Save",
+    "Listed in Coupons"
+   ],
+   "tags": [
+    "Creates coupons"
+   ]
+  },
+  "coupon:fixed": {
+   "t": "Coupon: fixed amount off",
+   "d": "Products -> Coupons -> Create Coupon -> name, code, status, discount -> Save & Next -> settings -> Save, then the coupon must be in the list.",
+   "s": [
+    "Login",
+    "Products -> Coupons",
+    "Create the coupon (Percentage / Fixed Price, value, status)",
+    "Save & Next -> settings -> Save",
+    "Listed in Coupons"
+   ],
+   "tags": [
+    "Creates coupons"
+   ]
+  },
+  "coupon:disabled": {
+   "t": "Coupon: created as Disabled",
+   "d": "Products -> Coupons -> Create Coupon -> name, code, status, discount -> Save & Next -> settings -> Save, then the coupon must be in the list.",
+   "s": [
+    "Login",
+    "Products -> Coupons",
+    "Create the coupon (Percentage / Fixed Price, value, status)",
+    "Save & Next -> settings -> Save",
+    "Listed in Coupons"
+   ],
+   "tags": [
+    "Creates coupons"
+   ]
+  },
+  "single:inr-cashfree": {
+   "t": "Single product in INR (₹1) with Cashfree",
+   "d": "Like the single product test, priced ₹1 with only Cashfree on; you pay in the Cashfree window and the run carries on at the Thank You page.",
+   "s": [
+    "Project, pages, ₹1 product (only Cashfree on)",
+    "Sales page wired + published",
+    "Checkout: Cashfree -> Complete Order",
+    "You pay in the Cashfree window",
+    "Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ]
+  },
+  "single:inr-razorpay": {
+   "t": "Single product in INR (₹1) with Razorpay",
+   "d": "Like the single product test, priced ₹1 with only Razorpay on; you pay in the Razorpay window and the run carries on at the Thank You page.",
+   "s": [
+    "Project, pages, ₹1 product (only Razorpay on)",
+    "Sales page wired + published",
+    "Checkout: Razorpay -> Complete Order",
+    "You pay in the Razorpay window",
+    "Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "You pay by hand"
+   ]
+  },
+  "inspect:product": {
+   "t": "Inspect a product (read-only)",
+   "d": "Opens the product and reports each section: active gateways, sales / checkout pages, bumps, rules, cart abandonment.",
+   "s": [
+    "Products -> the product -> Edit",
+    "Every section of its left menu",
+    "Checklist of what is set / missing"
+   ],
+   "tags": [
+    "Read-only"
+   ],
+   "fields": [
+    {
+     "key": "inspectProduct",
+     "label": "Product name",
+     "hint": "Exactly as in Products.",
+     "ph": "QA Ib6o8e FE",
+     "required": true
+    }
+   ]
+  },
+  "inspect:project": {
+   "t": "Inspect a project: its pages (read-only)",
+   "d": "Opens the project and lists every page it has.",
+   "s": [
+    "Projects -> the project",
+    "List of its pages"
+   ],
+   "tags": [
+    "Read-only"
+   ],
+   "fields": [
+    {
+     "key": "projectName",
+     "label": "Project name",
+     "hint": "Exactly as in Projects (a project URL works too).",
+     "ph": "QAmULOmG bpPs3l Split Project",
+     "required": true
+    }
+   ]
+  },
+  "coupon:checkout": {
+   "t": "Coupon on a checkout page + purchase",
+   "d": "Creates a 50% coupon, adds the \"Coupon code\" element to a project's checkout page, publishes, applies the coupon on the live checkout and buys.",
+   "s": [
+    "Create the coupon",
+    "Project -> FE Checkout -> order form -> Components -> Others -> Coupon code",
+    "Save + Publish",
+    "Live checkout: apply the coupon",
+    "Stripe purchase -> Thank You"
+   ],
+   "tags": [
+    "Creates a coupon",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "projectName",
+     "label": "Project name",
+     "hint": "The project whose checkout page gets the coupon field (a project URL works too).",
+     "ph": "QATQc5rM 0C2Xt9 Project",
+     "required": true
+    },
+    {
+     "key": "checkoutPage",
+     "label": "Checkout page (optional)",
+     "hint": "Default: FE Checkout.",
+     "ph": "FE Checkout"
+    }
+   ]
+  },
+  "app:ai-builder": {
+   "t": "AI Builder (project flow)",
+   "d": "The AI Builder beta script as a project flow (same steps as the imported one).",
+   "s": [
+    "Login",
+    "AI Builder: single site, sales page, webinar page"
+   ],
+   "tags": [
+    "Creates pages"
+   ]
+  },
+  "app:flexi-genie": {
+   "t": "Flexi Genie (project flow)",
+   "d": "The Flexi Genie script as a project flow (same steps as the imported one).",
+   "s": [
+    "Login",
+    "Flexi Genie: generate a page"
+   ],
+   "tags": [
+    "Creates a page"
+   ]
+  },
+  "affiliate:enable": {
+   "t": "Affiliate: enable on a product",
+   "d": "Product -> Affiliates: Setup your Affiliate, commission, options (cookie type, duration, expiry), Buyers Can Promote, Save -> Next.",
+   "s": [
+    "Vendor login (own browser)",
+    "Setup your Affiliate",
+    "Commission (fixed / %), paid instantly",
+    "Options: sign-ups manual, cookie type, duration, expiry",
+    "Buyers Can Promote -> Next"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ],
+   "fields": [
+    {
+     "key": "affCookie",
+     "label": "Cookie type",
+     "hint": "Set on the product.",
+     "options": [
+      [
+       "last",
+       "Last Cookie"
+      ],
+      [
+       "absolute",
+       "Absolute Hard Coding (first referral)"
+      ],
+      [
+       "regular",
+       "Regular Hard Coding (last referral)"
+      ]
+     ]
+    }
+   ]
+  },
+  "affiliate:join": {
+   "t": "Affiliate: affiliates join the product",
+   "d": "Signup URL -> each affiliate sends a request (own browser) -> vendor approves -> each affiliate's link is collected for the cookie tests.",
+   "s": [
+    "Vendor: Get signup URL",
+    "Each affiliate: login, message, Send Affiliate Request",
+    "Vendor: approve each one for the product",
+    "Collect each affiliate's link"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ]
+  },
+  "affiliate:absolute": {
+   "t": "Affiliate: First referral, hard coded (Absolute)",
+   "d": "The FIRST affiliate link clicked gets the sale and keeps the customer. A1 -> A2 -> buy = A1; A1 -> A2 -> A3 -> buy = A1; the same customer buys again via A2 = still A1. Builds its own product + affiliates if none is ready.",
+   "s": [
+    "Product ready (Settings / built today / new) + affiliates approved",
+    "Options: First referral, hard coded + cookie duration + hard coding expiry",
+    "Buyer 1: A1 -> A2 -> buy = A1",
+    "Buyer 2: A1 -> A2 -> A3 -> buy = A1",
+    "Buyer 1 again via A2 = still A1",
+    "Each affiliate's sales + commission checked"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ],
+   "fields": [
+    {
+     "key": "affCookieDuration",
+     "label": "Cookie duration",
+     "hint": "How long after a click the affiliate can still earn (empty = Settings -> Affiliate testing).",
+     "options": [
+      [
+       "",
+       "From Settings"
+      ],
+      [
+       "1 day",
+       "1 day"
+      ],
+      [
+       "7 days",
+       "7 days"
+      ],
+      [
+       "14 days",
+       "14 days"
+      ],
+      [
+       "30 days",
+       "30 days"
+      ],
+      [
+       "1 year",
+       "1 year"
+      ],
+      [
+       "No expiry",
+       "No expiry"
+      ]
+     ]
+    },
+    {
+     "key": "affHardcodeExpiry",
+     "label": "Hard coding expires",
+     "hint": "How long the customer stays tied to the affiliate after buying.",
+     "options": [
+      [
+       "",
+       "From Settings"
+      ],
+      [
+       "1 day",
+       "1 day"
+      ],
+      [
+       "7 days",
+       "7 days"
+      ],
+      [
+       "14 days",
+       "14 days"
+      ],
+      [
+       "30 days",
+       "30 days"
+      ],
+      [
+       "1 year",
+       "1 year"
+      ],
+      [
+       "No expiry",
+       "No expiry"
+      ]
+     ]
+    },
+    {
+     "key": "affNew",
+     "label": "Product",
+     "hint": "Default: the product in Settings, else the one an affiliate run built today, else a new one.",
+     "options": [
+      [
+       "",
+       "Re-use (built today) or build"
+      ],
+      [
+       "yes",
+       "Always build a new product"
+      ]
+     ]
+    }
+   ]
+  },
+  "affiliate:regular": {
+   "t": "Affiliate: Last referral, hard coded (Regular)",
+   "d": "The affiliate whose link was clicked LAST before buying gets the sale and keeps the customer. A1 -> A2 -> buy = A2; A1 -> A2 -> A3 -> buy = A3; the same customer buys again via A1 = still A2. Builds its own product + affiliates if none is ready.",
+   "s": [
+    "Product ready (Settings / built today / new) + affiliates approved",
+    "Options: Last referral, hard coded + cookie duration + hard coding expiry",
+    "Buyer 1: A1 -> A2 -> buy = A2",
+    "Buyer 2: A1 -> A2 -> A3 -> buy = A3",
+    "Buyer 1 again via A1 = still A2",
+    "Each affiliate's sales + commission checked"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ],
+   "fields": [
+    {
+     "key": "affCookieDuration",
+     "label": "Cookie duration",
+     "hint": "How long after a click the affiliate can still earn (empty = Settings -> Affiliate testing).",
+     "options": [
+      [
+       "",
+       "From Settings"
+      ],
+      [
+       "1 day",
+       "1 day"
+      ],
+      [
+       "7 days",
+       "7 days"
+      ],
+      [
+       "14 days",
+       "14 days"
+      ],
+      [
+       "30 days",
+       "30 days"
+      ],
+      [
+       "1 year",
+       "1 year"
+      ],
+      [
+       "No expiry",
+       "No expiry"
+      ]
+     ]
+    },
+    {
+     "key": "affHardcodeExpiry",
+     "label": "Hard coding expires",
+     "hint": "How long the customer stays tied to the affiliate after buying.",
+     "options": [
+      [
+       "",
+       "From Settings"
+      ],
+      [
+       "1 day",
+       "1 day"
+      ],
+      [
+       "7 days",
+       "7 days"
+      ],
+      [
+       "14 days",
+       "14 days"
+      ],
+      [
+       "30 days",
+       "30 days"
+      ],
+      [
+       "1 year",
+       "1 year"
+      ],
+      [
+       "No expiry",
+       "No expiry"
+      ]
+     ]
+    },
+    {
+     "key": "affNew",
+     "label": "Product",
+     "hint": "Default: the product in Settings, else the one an affiliate run built today, else a new one.",
+     "options": [
+      [
+       "",
+       "Re-use (built today) or build"
+      ],
+      [
+       "yes",
+       "Always build a new product"
+      ]
+     ]
+    }
+   ]
+  },
+  "affiliate:last-cookie": {
+   "t": "Affiliate: Last click (Last Cookie)",
+   "d": "Whichever affiliate link was clicked last gets each sale. A1 -> A2 = A2; A1 -> A2 -> A1 = A1; A1 -> A2 -> A3 = A3. Builds its own product + affiliates if none is ready.",
+   "s": [
+    "Product ready (Settings / built today / new) + affiliates approved",
+    "Options: Last click + cookie duration",
+    "3 fresh buyers, 3 click orders",
+    "Each affiliate's sales + commission checked"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ],
+   "fields": [
+    {
+     "key": "affCookieDuration",
+     "label": "Cookie duration",
+     "hint": "How long after a click the affiliate can still earn (empty = Settings -> Affiliate testing).",
+     "options": [
+      [
+       "",
+       "From Settings"
+      ],
+      [
+       "1 day",
+       "1 day"
+      ],
+      [
+       "7 days",
+       "7 days"
+      ],
+      [
+       "14 days",
+       "14 days"
+      ],
+      [
+       "30 days",
+       "30 days"
+      ],
+      [
+       "1 year",
+       "1 year"
+      ],
+      [
+       "No expiry",
+       "No expiry"
+      ]
+     ]
+    },
+    {
+     "key": "affNew",
+     "label": "Product",
+     "hint": "Default: the product in Settings, else the one an affiliate run built today, else a new one.",
+     "options": [
+      [
+       "",
+       "Re-use (built today) or build"
+      ],
+      [
+       "yes",
+       "Always build a new product"
+      ]
+     ]
+    }
+   ]
+  },
+  "affiliate:invalid-link": {
+   "t": "Affiliate: invalid / missing affiliate link",
+   "d": "The affiliate parameter removed, or an unknown id: nobody may get the sale.",
+   "s": [
+    "Buy without \"ai=\"",
+    "Buy with an unknown id",
+    "No affiliate credited"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ]
+  },
+  "affiliate:dashboard": {
+   "t": "Affiliate: dashboard data",
+   "d": "Each affiliate: login, Overview, Your Transaction, My Affiliate Sales (columns, rows, currency), load times.",
+   "s": [
+    "Login (own browser)",
+    "Overview, Your Transaction, My Affiliate Sales",
+    "Columns + currency + timing"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ]
+  },
+  "purchase:multi": {
+   "t": "Several purchases on the same checkout",
+   "d": "Each purchase is a brand-new browser (no cookies) with a new buyer email. Stripe: test card. Cashfree / Razorpay: you pay in its window, then the next purchase starts.",
+   "s": [
+    "Fresh browser per purchase",
+    "Open the page -> checkout -> details",
+    "Stripe test card, or you pay (Cashfree / Razorpay)",
+    "Thank You",
+    "A line per purchase"
+   ],
+   "tags": [
+    "Buys"
+   ],
+   "fields": [
+    {
+     "key": "purchaseUrl",
+     "label": "Page link",
+     "hint": "A checkout page (or a sales page with a buy button).",
+     "ph": "https://xyz.flexi-funnels.com/abcd?id=133922",
+     "required": true
+    },
+    {
+     "key": "purchaseCount",
+     "label": "How many purchases",
+     "hint": "1-50. Default 3.",
+     "ph": "3"
+    }
+   ]
+  },
+  "affiliate:full": {
+   "t": "Affiliate: COMPLETE flow (start here)",
+   "d": "In the vendor account: project + pages + product, wired and published -> affiliate enabled -> both affiliates sign up (own browsers) -> vendor approves -> links -> for Absolute, Regular and Last Cookie a new customer opens A1 then A2 and buys -> the right affiliate must get the commission.",
+   "s": [
+    "Vendor: project, pages, product, publish",
+    "Enable affiliate on that product",
+    "Signup URL -> both affiliates request (own browsers)",
+    "Vendor approves both, copies each link",
+    "Per cookie type: new customer A1 -> A2 -> buy",
+    "Check each affiliate's sales + commission"
+   ],
+   "tags": [
+    "Production",
+    "Fresh browser per buyer"
+   ],
+   "fields": [
+    {
+     "key": "productGateway",
+     "label": "Payment gateway",
+     "hint": "Only this gateway is turned on for the product; all others off. Razorpay / Cashfree: you pay in its window.",
+     "options": [
+      [
+       "stripe",
+       "Stripe (test card, automatic)"
+      ],
+      [
+       "razorpay",
+       "Razorpay"
+      ],
+      [
+       "cashfree",
+       "Cashfree (SB Cashfree)"
+      ],
+      [
+       "paddle",
+       "Paddle (you pay)"
+      ]
+     ]
+    }
+   ]
+  },
+  "single:two-step": {
+   "t": "2-step checkout (Double Order Form)",
+   "d": "The single product flow, but FE Checkout is a Blank Template with a Double Order Form; the buyer fills step 1, presses Next, then pays on step 2.",
+   "s": [
+    "Project, pages (FE Checkout: Blank Template)",
+    "Product + its pages",
+    "Wire + publish FE Sales",
+    "FE Checkout: +Add New Section -> 1 Column -> Others -> Double Order Form -> Save + Publish",
+    "Thank You",
+    "Buy: step 1 details -> Next -> step 2 Stripe -> Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "single:multicurrency": {
+   "t": "Multi-currency: Manual prices (INR + USD + EUR)",
+   "d": "The single product flow with the product in INR and \"Sell in other currencies\" -> Manual -> USD 1 and EUR 1. Bumps follow the visitor's currency.",
+   "s": [
+    "Project + pages",
+    "Product: INR 1 + USD 1 + EUR 1 (manual), Stripe for each currency",
+    "Bumps / rules / cart (product setup)",
+    "Wire + publish",
+    "Checkout: Pay in the chosen currency -> Stripe -> Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "checkoutCurrency",
+     "label": "Pay in",
+     "hint": "The currency the buyer picks on the checkout (\"Pay in INR | USD | EUR\").",
+     "options": [
+      [
+       "USD",
+       "USD ($)"
+      ],
+      [
+       "EUR",
+       "EUR (€)"
+      ],
+      [
+       "INR",
+       "INR (₹)"
+      ]
+     ]
+    }
+   ]
+  },
+  "single:coupon": {
+   "t": "Single product with a coupon on the checkout",
+   "d": "The single product flow; FE Checkout is built from blank with an Order Form + Coupon code; a 50% coupon is created; the buyer applies it and pays.",
+   "s": [
+    "Project + pages",
+    "Product + its pages",
+    "Wire + publish FE Sales",
+    "FE Checkout: Order Form + Coupon code",
+    "Create the coupon (generated code)",
+    "Buy: apply the coupon -> Stripe -> Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "Creates a coupon",
+    "Buys with test card"
+   ]
+  },
+  "single:multicurrency-auto-choose": {
+   "t": "Multi-currency: Automatic, choose currencies",
+   "d": "The single product flow with a USD 1 product; \"Sell in other currencies\" -> Automatic: choose currencies -> EUR + INR (converted at the market rate). Bumps use the same option. The buyer pays in EUR.",
+   "s": [
+    "Project + pages",
+    "Product USD 1, Automatic: choose currencies (EUR, INR)",
+    "Bumps (same option), rules, cart",
+    "Wire + publish",
+    "Checkout: Pay in EUR -> Stripe -> Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ],
+   "fields": [
+    {
+     "key": "checkoutCurrency",
+     "label": "Pay in",
+     "hint": "The currency the buyer picks on the checkout.",
+     "options": [
+      [
+       "EUR",
+       "EUR (€)"
+      ],
+      [
+       "INR",
+       "INR (₹)"
+      ],
+      [
+       "USD",
+       "USD ($)"
+      ]
+     ]
+    }
+   ]
+  },
+  "single:multicurrency-auto-visitor": {
+   "t": "Multi-currency: Automatic, visitor's currency",
+   "d": "The single product flow with a USD 1 product; \"Sell in other currencies\" -> Automatic: visitor's currency. Bumps use the same option. The checkout opens in the buyer's own currency.",
+   "s": [
+    "Project + pages",
+    "Product USD 1, Automatic: visitor's currency",
+    "Bumps (same option), rules, cart",
+    "Wire + publish",
+    "Checkout (own currency) -> Stripe -> Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card"
+   ]
+  },
+  "wl:access": {
+   "t": "White label: login, client dashboard, domain and branding",
+   "short": "Login, dashboard & branding",
+   "d": "A real login on the client login page (fresh browser), then Dashboard, Projects, Products, Funnel and Apps open, every page stays on the client domain and no page title says FlexiFunnels. Nothing is created.",
+   "s": [
+    "Log in (fresh browser)",
+    "Open the dashboard pages",
+    "Domain + branding"
+   ],
+   "tags": [
+    "Read-only"
+   ]
+  }
+ },
+ "whitelabel": {
+  "_about": "The White label module: the flows run on the client white-label app (Settings -> White label). Only these show in its tab; the main suite keeps every flow.",
+  "flows": [
+   "wl:access",
+   "funnel:regular",
+   "funnel:oneclick",
+   "split:funnel-fe",
+   "split:single",
+   "membership:quick",
+   "app:flexiproof",
+   "app:flexiviral"
+  ],
+  "area": {
+   "wl:access": "Login & access",
+   "funnel:regular": "Regular funnel",
+   "funnel:oneclick": "One-Click funnel",
+   "split:funnel-fe": "Split funnel",
+   "split:single": "Split testing",
+   "app:flexiproof": "FlexiProof",
+   "app:flexiviral": "FlexiViral",
+   "membership:quick": "FlexiMembership"
+  }
+ }
+}

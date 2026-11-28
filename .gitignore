@@ -1,0 +1,40 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.env
+
+# Protect credentials from source control
+config/test-credentials.ts
+# Personal details (each team member keeps their own)
+my-details.json
+state/
+
+# Personal product setup (webhook URL)
+product-setup.json
+
+affiliate-accounts.json
+dashboard/.auth/
+
+# run history (logs, screenshots, reports) - personal, never committed (CLAUDE.md)
+dashboard/runs/*
+!dashboard/runs/README.txt
+
+# White-label client login (address + email + password) - personal, never committed
+whitelabel-account.json
+
+# AI-agent layer: reports (summaries, triage, bug drafts, locator suggestions) - review, never commit
+agent-reports/
+
+# QA Lab data (uploaded bug sheets, extracted bugs, test cases, knowledge) - personal, never committed
+qa-data/
+
+# MCP connector logins (AppSumo tier accounts) - personal, never committed
+mcp-accounts.json
+edition.json
+dashboard/team-sync.json
+dashboard/team-data/
+dashboard/outbox/
+dashboard/bugs/

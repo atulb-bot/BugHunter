@@ -1,0 +1,15 @@
+{
+  "vendor": { "name": "Vendor", "email": "vendor-account@example.com", "password": "" },
+  "affiliates": [
+    { "name": "A1", "email": "affiliate1@example.com", "password": "" },
+    { "name": "A2", "email": "affiliate2@example.com", "password": "" },
+    { "name": "A3", "email": "affiliate3@example.com", "password": "" }
+  ],
+  "productId": "134125",
+  "productName": "Ritika test",
+  "price": "1",
+  "commissionType": "percentage",
+  "commission": "50",
+  "cookieDuration": "1 day",
+  "hardCodingExpiry": "1 day"
+}

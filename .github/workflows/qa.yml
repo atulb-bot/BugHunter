@@ -1,0 +1,70 @@
+# CI for the FlexiFunnels automation + Bug Hunter QA Lab.
+#  - checks (every push / PR, no secrets): type checks, the QA Lab's own tests, every Playwright test loads
+#  - smoke (manual only - "Run workflow"): one real FlexiFunnels flow on the Test account, headless. Needs the repository
+#    secrets TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD (and config/test-credentials.ts is git-ignored, so the job writes
+#    a stub from them). It creates test data and buys with the Stripe TEST card, like the flow does on the dashboard.
+name: qa
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: 'npm script to run as the smoke test'
+        default: 'single:product'
+        required: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - name: Stub the git-ignored credentials file (no real login needed for these checks)
+        run: |
+          mkdir -p config
+          [ -f config/test-credentials.ts ] || printf "export const TEST_CREDENTIALS = { email: process.env.TEST_ACCOUNT_EMAIL || '', password: process.env.TEST_ACCOUNT_PASSWORD || '' };\n" > config/test-credentials.ts
+      - name: Type check (agent layer)
+        run: npx tsc -p agent/tsconfig.json
+      - name: QA Lab tests (ingestion, safety, readiness, reports)
+        run: npm run qa:test
+      - name: Every Playwright test loads
+        run: npx playwright test --list
+
+  smoke:
+    if: github.event_name == 'workflow_dispatch'
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FF_ACCOUNT: test
+      TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
+      TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
+      KEEP_OPEN: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Credentials stub from secrets
+        run: |
+          mkdir -p config
+          printf "export const TEST_CREDENTIALS = { email: process.env.TEST_ACCOUNT_EMAIL || '', password: process.env.TEST_ACCOUNT_PASSWORD || '' };\n" > config/test-credentials.ts
+      - name: Smoke test (headless)
+        run: npx playwright test $(node -p "require('./package.json').scripts['${{ inputs.flow }}'].replace(/^playwright test /,'').replace(/--headed/g,'')")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-results
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
