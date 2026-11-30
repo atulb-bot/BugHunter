@@ -479,6 +479,7 @@ function listen() {
   es.addEventListener('qa', (e) => { if (window.onQaEvent) window.onQaEvent(JSON.parse(e.data)); });
   // editions: a team laptop's run / bug arrived (admin), or this laptop sent one (team) - dashboard/edition-ui.js
   es.addEventListener('team-live', (e) => { if (window.onTeamLive) window.onTeamLive(JSON.parse(e.data)); });
+  es.addEventListener('notify-email', (e) => { try { const d = JSON.parse(e.data); toast(d.text); } catch { /* bad event */ } });
   es.addEventListener('team-sync', (e) => { if (window.onTeamSync) window.onTeamSync(JSON.parse(e.data)); });
   es.addEventListener('flows-changed', async () => { await loadFlows(); try { scripts = await (await api('/api/scripts')).json(); } catch {} renderSideCats(); renderFlows(); if (boardMode && view === 'run') renderStage(); });
   es.onerror = () => { $('connText').textContent = 'Reconnecting to the dashboard server…'; };
@@ -1509,6 +1510,17 @@ function renderSettings() {
       <div class="setrow"><div><b>Sounds</b><small>A short chime when a run passes, fails, or needs you.</small></div>${tog('sSound', pref('ff-sound', '0') === '1')}</div>
       <div class="setrow"><div><b>Test it</b><small>Shows a sample notification and plays the sound.</small></div><button class="btn sm" id="sNotifyTest">Try</button></div>
     </section>
+    <section class="glass panel"><h3>Email run results <small style="color:var(--muted);font-weight:400">like GitHub's workflow emails</small></h3>
+      <div class="setrow"><div><b>Email me after a run</b><small>Flow, Passed / Failed, the steps, where and why it failed, the failure screenshot and a "View run" link.</small></div>${tog('sMailOn', false)}</div>
+      <div class="setrow"><div><b>Send to</b><small>One or more addresses, comma separated.</small></div><input type="text" id="sMailTo" class="search" style="width:260px" placeholder="you@company.com"></div>
+      <div class="setrow"><div><b>When</b></div><select id="sMailWhen"><option value="failures">Only when a run fails or stops</option><option value="all">After every run</option></select></div>
+      <details class="mail-acc"><summary>Mail account (SMTP) <small class="muted" id="sMailAcc"></small></summary>
+        <div class="setrow"><div><b>Server</b><small>Gmail / Google Workspace: smtp.gmail.com, port 465.</small></div><span><input type="text" id="sMailHost" class="search" style="width:170px"> <input type="number" id="sMailPort" class="search" style="width:80px"></span></div>
+        <div class="setrow"><div><b>Account</b><small>The mailbox that sends the emails.</small></div><input type="text" id="sMailUser" class="search" style="width:260px" placeholder="you@company.com" autocomplete="off"></div>
+        <div class="setrow"><div><b>App password</b><small>Not your normal password: Google Account -> Security -> 2-Step Verification -> App passwords. Saved only on this computer (notify-email.json).</small></div><input type="password" id="sMailPass" class="search" style="width:260px" autocomplete="new-password"></div>
+      </details>
+      <div class="setrow"><div><small class="muted" id="sMailState"></small></div><span><button class="btn sm go" id="sMailSave">Save</button> <button class="btn sm" id="sMailTest">Send a test email</button></span></div>
+    </section>
     <section class="glass panel"><h3>Data</h3>
       <div class="setrow"><div><b>Export settings</b><small>Your dashboard choices (browsers, mode, workers, theme, wallpaper…) as a file, to copy to another computer.</small></div><button class="btn sm" id="sExport">Export</button></div>
       <div class="setrow"><div><b>Import settings</b><small>Load a settings file exported from another dashboard.</small></div><button class="btn sm" id="sImport">Import</button><input type="file" id="sImportFile" accept=".json" hidden></div>
@@ -1577,6 +1589,15 @@ function renderSettings() {
     setPref('ff-notify', $('sNotify').checked ? '1' : '0');
   };
   $('sSound').onchange = () => setPref('ff-sound', $('sSound').checked ? '1' : '0');
+  // run result emails (dashboard/notify-email.js): the password is never sent back to the page
+  api('/api/notify-email').then((r) => r.json()).then((m) => { if (!$('sMailOn')) return;
+    $('sMailOn').checked = !!m.enabled; $('sMailTo').value = m.to || ''; $('sMailWhen').value = m.when || 'failures'; $('sMailHost').value = m.host || 'smtp.gmail.com'; $('sMailPort').value = m.port || 465;
+    $('sMailUser').value = m.user || ''; $('sMailPass').placeholder = m.hasPass ? 'saved - type to change' : 'app password'; $('sMailAcc').textContent = m.user ? `${m.user}${m.hasPass ? ' · password saved' : ' · no password yet'}` : 'not set';
+    $('sMailState').textContent = m.enabled ? (m.when === 'all' ? 'On: every run is emailed' : 'On: failed / stopped runs are emailed') : 'Off'; }).catch(() => {});
+  const mailBody = () => ({ enabled: $('sMailOn').checked, to: $('sMailTo').value, when: $('sMailWhen').value, host: $('sMailHost').value, port: $('sMailPort').value, user: $('sMailUser').value, pass: $('sMailPass').value });
+  $('sMailSave').onclick = async () => { const r = await api('/api/notify-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mailBody()) }).catch(() => null); toast(r && r.ok ? 'Email settings saved' : 'Could not save'); renderSettings(); };
+  $('sMailTest').onclick = async () => { await api('/api/notify-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mailBody()) }).catch(() => null);
+    toast('Sending a test email…'); const r = await api('/api/notify-email/test', { method: 'POST' }).catch(() => null); const d = r ? await r.json().catch(() => ({})) : {}; toast(d.ok ? d.text : `Email not sent: ${d.error || 'no answer'}`); };
   $('sNotifyTest').onclick = () => { const was = document.hasFocus; beep('ok');
     if ('Notification' in window && Notification.permission === 'granted') new Notification('FlexiFunnels Test Runner', { body: 'Notifications are working.', silent: true }); else toast('Turn on desktop notifications first (and allow them in the browser)'); };
   $('sExport').onclick = () => { const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ff-') && k !== 'ff-wall-img') data[k] = localStorage.getItem(k); }
@@ -2639,7 +2660,7 @@ function startTour(force) {
 /* ============================================================ timer */
 function startTick() { stopTick(); tick = setInterval(() => { const dt = $('dTime'); if (dt && running && dashRun && dashRun.id === running.id) dt.textContent = dur(Math.round((Date.now() - running.started) / 1000)); const e = $('elapsed'); if (e && running && viewing === running) e.textContent = dur(Math.round((Date.now() - running.started) / 1000)); }, 1000); }
 function stopTick() { clearInterval(tick); }
-boot().then(() => { loadBugs(); setTimeout(() => startTour(false), 1500); syncQuick(); const h = location.hash.slice(1); setView(VIEWS[h] ? h : 'run'); });
+boot().then(() => { loadBugs(); setTimeout(() => startTour(false), 1500); syncQuick(); const h = location.hash.slice(1); const rm = h.match(/^run=([\w-]+)$/); setView(rm ? 'run' : VIEWS[h] ? h : 'run'); if (rm && typeof openRun === 'function') setTimeout(() => openRun(rm[1]), 600); });
 
 /* ============================================================ empty states: their "next step" buttons */
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-goto-view]'); if (b) setView(b.dataset.gotoView); });

@@ -27,7 +27,7 @@ const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'agent', 'agent-repor
 const SKIP_PATHS = [
   'dashboard/assistant.js', 'dashboard/qa.js', 'dashboard/qa-support.js', 'dashboard/qa-server.js', 'dashboard/.auth', 'dashboard/runs', 'dashboard/bugs', 'dashboard/team',
   'dashboard/team-data', 'dashboard/team-sync.json', 'dashboard/outbox', 'dashboard/wallpapers', 'tests/saved', 'tests/imported', 'CLAUDE.md', 'COMMANDS.md',
-  'my-details.json', 'affiliate-accounts.json', 'product-setup.json', 'whitelabel-account.json', 'mcp-accounts.json', 'edition.json', 'created_accounts.csv', '.env',
+  'my-details.json', 'affiliate-accounts.json', 'product-setup.json', 'whitelabel-account.json', 'mcp-accounts.json', 'notify-email.json', 'edition.json', 'created_accounts.csv', '.env',
 ];
 const skip = (rel) => { const r = rel.replace(/\\/g, '/'); return SKIP_DIRS.has(r.split('/')[0]) || SKIP_PATHS.some((s) => r === s || r.startsWith(`${s}/`)) || /\.(log|tmp)$/.test(r); };
 function copyTree(src, rel = '') {
@@ -104,8 +104,9 @@ Results go to: ${reportTo || '(not set - ask the admin for the receiver address)
 // ---------- safety scan: no admin secrets / personal data in the copy ----------
 const secrets = [];
 const myd = readJson(path.join(ROOT, 'my-details.json'), {}); const aff = readJson(path.join(ROOT, 'affiliate-accounts.json'), {}); const mcp = readJson(path.join(ROOT, 'mcp-accounts.json'), {}); const wl = readJson(path.join(ROOT, 'whitelabel-account.json'), {});
+const ne = readJson(path.join(ROOT, 'notify-email.json'), {}); // run-email account + app password
 const envTxt = (() => { try { return fs.readFileSync(path.join(ROOT, '.env'), 'utf8'); } catch { return ''; } })();
-for (const v of [myd.loginEmail, myd.loginPassword, myd.testEmail, wl.email, wl.password, ...[aff.vendor, ...(aff.affiliates || [])].flatMap((x) => (x && typeof x === 'object' ? [x.email, x.password] : [])), ...((mcp.accounts || []).flatMap((a) => [a.email, a.password])),
+for (const v of [ne.user, ne.pass, myd.loginEmail, myd.loginPassword, myd.testEmail, wl.email, wl.password, ...[aff.vendor, ...(aff.affiliates || [])].flatMap((x) => (x && typeof x === 'object' ? [x.email, x.password] : [])), ...((mcp.accounts || []).flatMap((a) => [a.email, a.password])),
   ...[...envTxt.matchAll(/^[A-Z_]*(KEY|TOKEN|SECRET|PASSWORD)[A-Z_]*=(.+)$/gm)].map((m) => m[2].trim())]) if (v && String(v).length >= 6 && !/^\d{1,7}$/.test(String(v))) secrets.push(String(v)); // short all-digit values (e.g. 123456) are everyday test data in the code (OTPs, phones) - the admin chose to allow them
 const found = [];
 (function scan(dir) {

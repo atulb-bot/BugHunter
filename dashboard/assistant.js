@@ -102,9 +102,36 @@ window.onRunProgress = () => {
 };
 function asLiveBubble(id) {
   const l = AS.live[id] || {};
-  return l.text ? `<div class="as-bubble as-live">${asFormat(l.text)}<span class="as-caret"></span></div><div class="as-used">${esc(l.progress || 'writing…')}</div>`
-    : `<div class="as-bubble as-thinking"><span class="as-dots"><i></i><i></i><i></i></span> <span class="as-prog">${esc(l.progress || 'thinking…')}</span></div>`;
+  return l.text ? `<div class="as-bubble as-live">${asFormat(l.text)}<span class="as-caret"></span></div>${asPbarHtml(l)}`
+    : `<div class="as-bubble as-thinking"><span class="as-dots"><i></i><i></i><i></i></span> <span class="as-prog">${esc(l.progress || 'thinking…')}</span></div>${asPbarHtml(l)}`;
 }
+/* ---------- progress bar of an answer: jumps at each real stage, creeps in between, never goes back ---------- */
+function asPbarStage(l) {
+  const p = String(l.progress || '');
+  if (l.text) return [85, 97];                                         // writing the answer
+  if (/looking up|starting/i.test(p)) return [8, 15];
+  if (/listening to the voice/i.test(p)) return [12, 22];
+  if (/^(reading your message|thinking|.* is thinking|empty answer)/i.test(p) && !(l.steps > 0)) return [20, 35];
+  const step = Math.min(55, (l.steps || 0) * 7);                      // each tool / file step moves it on
+  const slow = /a few minutes|explore|generate|page check|making the changes/i.test(p); // long steps: room to creep
+  return [25 + step, Math.min(92, 25 + step + (slow ? 30 : 12))];
+}
+function asPbarHtml(l) {
+  const [base, cap] = asPbarStage(l);
+  const secs = l.started ? Math.round((Date.now() - l.started) / 1000) : 0;
+  const creep = Math.min(cap, base + secs * 0.6);
+  l.pct = Math.max(l.pct || 0, creep);
+  return `<div class="as-pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(l.pct)}"><i style="width:${l.pct.toFixed(1)}%"></i></div>
+    <div class="as-pmeta"><span>${l.text ? 'Writing the answer' : (l.steps || 0) > 0 ? `Working · ${l.steps} step${l.steps === 1 ? '' : 's'}` : /looking up|starting/i.test(l.progress || '') ? 'Looking things up' : 'Thinking'}</span><span>${secs}s</span></div>`;
+}
+setInterval(() => { // only the bar + seconds move each second (no full re-render)
+  if (typeof view === 'undefined' || view !== 'assistant' || !AS.chat) return;
+  const l = AS.live[AS.chat.id]; const live = document.getElementById('asLive'); if (!l || !live) return;
+  const bar = live.querySelector('.as-pbar'), meta = live.querySelector('.as-pmeta');
+  if (!bar || !meta) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = asPbarHtml(l);
+  bar.replaceWith(tmp.querySelector('.as-pbar')); meta.replaceWith(tmp.querySelector('.as-pmeta'));
+}, 1000);
 function asMessagesHtml() {
   const c = AS.chat;
   if (!c || !c.messages.length) {
@@ -132,7 +159,7 @@ function asModelNote() {
   return `<span class="muted">${eff === 'claude' ? `Claude · ${esc(i.claudeModel)}` : eff === 'gemini' ? `Gemini · ${esc(i.geminiModel)}` : `Ollama · ${esc(i.ollama)}`}</span>`;
 }
 function asListHtml() {
-  return AS.chats.map((c) => `<div class="as-item ${c.id === AS.chatId ? 'sel' : ''}"><button type="button" data-as-open="${esc(c.id)}"><b>${asBusy(c.id) ? '<span class="as-spin" title="answering…"></span>' : ''}${esc(c.title)}</b><small>${asAgo(c.updated)} · ${esc(c.provider || '')}</small></button><button type="button" class="as-del" data-as-del="${esc(c.id)}" title="Delete this chat" aria-label="Delete chat ${esc(c.title)}">✕</button></div>`).join('')
+  return AS.chats.map((c) => `<div class="as-item ${c.id === AS.chatId ? 'sel' : ''}"><button type="button" data-as-open="${esc(c.id)}"><b>${asBusy(c.id) ? '<span class="as-spin" title="answering…"></span>' : ''}${esc(c.title)}</b><small>${asAgo(c.updated)} · ${esc(c.provider || '')}</small></button><button type="button" class="as-ren" data-as-ren="${esc(c.id)}" title="Rename this chat" aria-label="Rename chat ${esc(c.title)}">✎</button><button type="button" class="as-del" data-as-del="${esc(c.id)}" title="Delete this chat" aria-label="Delete chat ${esc(c.title)}">✕</button></div>`).join('')
     || '<p class="muted" style="padding:8px">No chats yet.</p>';
 }
 /** Full render of the page (on open, chat switch, answer done) - live text updates only touch the answer bubble. */
@@ -145,7 +172,7 @@ function renderAssistant() {
   box.innerHTML = `<div class="as-wrap">
     <aside class="glass as-side"><button class="btn go" type="button" id="asNew">+ New chat</button><div class="as-list" id="asList">${asListHtml()}</div></aside>
     <section class="glass as-main">
-      <div class="as-head"><b>${esc(AS.chat ? AS.chat.title : 'New chat')}</b>
+      <div class="as-head">${AS.chat ? `<button type="button" class="as-title" data-as-ren="${esc(AS.chat.id)}" title="Click to rename this chat"><b>${esc(AS.chat.title)}</b><span aria-hidden="true">✎</span></button>` : '<b>New chat</b>'}
         <label class="as-model">Model <select id="asProvider">${AS_MODELS.map(([v, t]) => `<option value="${v}" ${p === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${asModelNote()}</div>
       <div class="as-msgs" id="asMsgs">${asMessagesHtml()}</div>
       <div class="as-att" id="asAtt">${asAttHtml()}</div>
@@ -192,7 +219,7 @@ async function asSend(text) {
     // the chat exists on the server from this moment: it stays in the list even if you switch away
     const wasNew = !AS.chatId; AS.chat = d.chat; AS.chatId = d.chat.id; setPref('ff-as-chat', AS.chatId);
     if (wasNew) asSetProv(p, d.chat.id);
-    AS.live[AS.chatId] = AS.live[AS.chatId] || { text: '', progress: 'starting…' };
+    AS.live[AS.chatId] = AS.live[AS.chatId] || { text: '', progress: 'starting…', started: Date.now() };
     const i = AS.chats.findIndex((c) => c.id === AS.chatId);
     const row = { id: d.chat.id, title: d.chat.title, updated: Date.now(), busy: true, provider: d.chat.provider };
     if (i >= 0) AS.chats.splice(i, 1); AS.chats.unshift(row);
@@ -226,6 +253,8 @@ window.onAgentEvent = async (d) => {
   if (!d || !d.chatId) return;
   if (d.kind === 'progress' || d.kind === 'token') {
     const l = (AS.live[d.chatId] = AS.live[d.chatId] || { text: '', progress: '' });
+    l.started = l.started || Date.now();
+    if (d.kind === 'progress' && d.text && d.text !== l.progress && !/^(looking up|reading your message|thinking|starting)|is thinking|empty answer/i.test(d.text)) l.steps = (l.steps || 0) + 1;
     if (d.kind === 'progress') l.progress = d.text; else l.text += d.text;
     if (view !== 'assistant') return;
     if (!AS.chats.find((c) => c.id === d.chatId && c.busy)) { const c = AS.chats.find((x) => x.id === d.chatId); if (c) { c.busy = true; asRenderList(); } }
@@ -341,3 +370,31 @@ function asSetProv(v, chatId) {
   const m = asProvMap(); m[id] = v;
   const keep = Object.keys(m).slice(-200); setPref('ff-as-chat-prov', JSON.stringify(Object.fromEntries(keep.map((k) => [k, m[k]]))));
 }
+
+/* ---------- rename a chat: ✎ in the list, or click the title at the top; Enter saves, Esc cancels ---------- */
+function asStartRename(id, anchor) {
+  const chat = AS.chats.find((c) => c.id === id) || (AS.chat && AS.chat.id === id ? AS.chat : null); if (!chat || !anchor) return;
+  const input = document.createElement('input'); input.className = 'search as-ren-input'; input.value = chat.title; input.maxLength = 80; input.setAttribute('aria-label', 'New chat name');
+  anchor.replaceWith(input); input.focus(); input.select();
+  let done = false;
+  const finish = async (save) => {
+    if (done) return; done = true;
+    const t = input.value.replace(/\s+/g, ' ').trim();
+    if (save && t && t !== chat.title) {
+      try {
+        const r = await api('/api/agent/chat/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, title: t }) });
+        const d = await r.json(); if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+        chat.title = d.title; const row = AS.chats.find((c) => c.id === id); if (row) row.title = d.title; if (AS.chat && AS.chat.id === id) AS.chat.title = d.title;
+      } catch (e) { toast(`Could not rename: ${e.message}`); }
+    }
+    renderAssistant();
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } });
+  input.addEventListener('blur', () => finish(true));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-as-ren]'); if (!b || !e.target.closest('#assistantView')) return;
+  e.preventDefault(); e.stopPropagation();
+  // in the list: edit in place of the chat's title text; at the top: edit in place of the title button
+  asStartRename(b.dataset.asRen, b.classList.contains('as-title') ? b : (b.closest('.as-item') && b.closest('.as-item').querySelector('[data-as-open] b')));
+}, true);

@@ -275,6 +275,15 @@ function startRun(script, options) {
     current = null;
     broadcast('finished', record);
     qa.onRunFinished(record).catch(() => {}); // a QA Lab test case: its run is recorded on the case
+    // run result email (when switched on): flow, Passed / Failed, steps, failure + screenshot, a link back to this run
+    if (script !== SETUP.name) {
+      const sm = record.summary || {}; const shot0 = ((sm.media && sm.media.shots) || [])[0];
+      const shotFile = shot0 ? path.join(__dirname, shot0) : ((sm.screenshots || []).find((x) => /\.png$/i.test(x)) || '');
+      const card = (readJson(FLOWS_FILE, {}).flows || {})[script] || {};
+      notifyEmail.onRunFinished(record, { title: (record.options && record.options.label) || card.t || script, url: `http://localhost:${PORT}/dashboard/index.html#run=${id}`, shotFile })
+        .then((r) => { if (/^sent/.test(r)) broadcast('notify-email', { ok: true, text: `Run email ${r}` }); })
+        .catch((e) => broadcast('notify-email', { ok: false, text: `Run email not sent: ${e.message}` }));
+    }
     // team edition: report the run to the admin's dashboard (queued if the admin cannot be reached now)
     if (edition.isTeam && script !== SETUP.name) {
       const s = record.summary || {}; const shot = ((s.media && s.media.shots) || [])[0];
@@ -806,6 +815,7 @@ const slugOf = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').
 // ---- editions + team sync (dashboard/edition.js, dashboard/team-sync.js)
 const edition = require('./edition');
 const teamSync = require('./team-sync');
+const notifyEmail = require('./notify-email'); // run result emails (Settings -> General -> Notifications)
 // ---- QA Lab (bug sheets -> test cases -> runs -> report): dashboard/qa-server.js + agent/qa/*.mts
 // (admin edition only - the team edition does not contain this code; without it /api/qa answers 404)
 const qaAvailable = !edition.isTeam && fs.existsSync(path.join(__dirname, 'qa-server.js')) && fs.existsSync(path.join(ROOT, 'agent', 'qa'));
@@ -938,6 +948,7 @@ async function handleAgent(p, req, res, url) {
   }
   if (p === '/api/agent/chat' && req.method === 'GET') { const c = agent.getChat(url.searchParams.get('id') || ''); return c ? send(res, 200, c) : send(res, 404, { error: 'No such chat' }); }
   if (p === '/api/agent/chat' && req.method === 'DELETE') { agent.deleteChat(url.searchParams.get('id') || ''); return send(res, 200, { ok: true }); }
+  if (p === '/api/agent/chat/rename' && req.method === 'POST') { const b = await readBody(req); const c = agent.renameChat(String(b.id || ''), String(b.title || '')); return c ? send(res, 200, { ok: true, title: c.title }) : send(res, 400, { error: 'No such chat, or an empty name' }); }
   if (p === '/api/agent/chat' && req.method === 'POST') {
     const b = await readBody(req);
     const attach = (Array.isArray(b.files) ? b.files : []).map(String).filter((x) => /^f[\w]+$/.test(x)).slice(0, 8);
@@ -985,6 +996,10 @@ const server = http.createServer((req, res) => {
     return;
   }
   // admin edition: Team sync settings (receiver on its own port, token, shared folder) + the live team data
+  // run result emails
+  if (p === '/api/notify-email' && req.method === 'GET') return send(res, 200, notifyEmail.publicSettings());
+  if (p === '/api/notify-email' && req.method === 'POST') { readBody(req).then((b) => send(res, 200, notifyEmail.saveSettings(b))).catch((e) => send(res, 400, { error: e.message })); return; }
+  if (p === '/api/notify-email/test' && req.method === 'POST') { notifyEmail.sendTest().then((n) => send(res, 200, { ok: true, text: `Test email sent (${n} recipient${n === 1 ? '' : 's'})` })).catch((e) => send(res, 400, { ok: false, error: e.message })); return; }
   if (!edition.isTeam && p === '/api/team-sync' && req.method === 'GET') { const s = teamSync.settings(); return send(res, 200, { ...s, running: !!teamReceiverState.running, lan: teamSync.lanAddresses() }); }
   if (!edition.isTeam && p === '/api/team-sync' && req.method === 'POST') {
     readBody(req).then((b) => {

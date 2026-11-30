@@ -1345,3 +1345,21 @@ body[data-view="teamlive"] #teamliveView { display: flex; flex-direction: column
 #settingsView[data-stab="accounts"] section[data-stab="accounts"], #settingsView[data-stab="products"] section[data-stab="products"],
 #settingsView[data-stab="team"] section[data-stab="team"], #settingsView[data-stab="ai"] section[data-stab="ai"],
 #settingsView[data-stab="data"] section[data-stab="data"] { display: block; }
+
+/* BugHunter: progress bar while it answers */
+.as-pbar { height: 4px; border-radius: 4px; background: var(--surface-3, rgba(255,255,255,.08)); overflow: hidden; margin: 8px 0 4px; width: min(420px, 100%); }
+.as-pbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--sky, #7CC4FF), var(--accent, #3DDC97)); transition: width .9s ease; position: relative; }
+.as-pbar i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: asShine 1.4s linear infinite; }
+@keyframes asShine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.as-pmeta { display: flex; justify-content: space-between; gap: 12px; width: min(420px, 100%); font-size: 11.5px; color: var(--muted); }
+.as-pmeta span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#asLive { width: min(440px, 92%); }
+
+/* BugHunter: rename a chat (✎ in the list, click the title) */
+.as-ren { border: 0; background: transparent; color: var(--faint); cursor: pointer; padding: 0 4px; visibility: hidden; font-size: 13px; }
+.as-item:hover .as-ren { visibility: visible; } .as-ren:hover { color: var(--sky); }
+.as-title { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 2px 6px; margin-left: -6px; border-radius: 6px; display: inline-flex; align-items: center; gap: 8px; max-width: 60%; }
+.as-title b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-title span { color: var(--muted); font-size: 12px; opacity: 0; transition: opacity .15s; }
+.as-title:hover { background: var(--surface-3, rgba(255,255,255,.06)); } .as-title:hover span { opacity: 1; }
+.as-ren-input { height: 30px; padding: 4px 8px; font-size: 13px; width: 100%; max-width: 320px; }

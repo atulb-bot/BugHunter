@@ -19,6 +19,7 @@ import { REPORTS_DIR } from '../lib/env.mts';
 import { ollamaModel, geminiGenerate, hasGeminiKey, GEMINI_MODEL, loadClaudeSdk } from '../lib/llm.mts';
 import { TOOL_DEFS, runTool, type Host, type Action } from './tools.mts';
 import { guideFor } from '../lib/guides.mts';
+import { withEnglishHints } from '../lib/hinglish.mts';
 import { fileMeta, fileText, fileBase64, filePath, transcribe, type ChatFile } from './files.mts';
 import { claudeCodeVersion, CC_MODEL, runClaudeCode, readMarkers, APPLY_PROMPT, gitSnapshot, changedSince } from './claudecode.mts';
 import { learnedText } from '../qa/learn.mts';
@@ -92,8 +93,12 @@ Rules:
   (layout, cut-off / overlapping text, misalignment, wrong values or currency, error messages, missing buttons) - only what is
   really visible. Then offer what fits: test cases for that screen (the team's format: preconditions, steps, expected result,
   priority; ask_choices first when the account / setup is unclear), an existing flow to run (propose_run), or a new test.
-- VOICE NOTES arrive as transcripts, often in Hindi or Hinglish, with an English translation. Work from the meaning; answer in
-  English (in simple Hindi only if the person typed in Hindi). If the transcript says it could not understand the audio, say so.`;
+- LANGUAGE: the person may write in English, Hindi (Devanagari) or Hinglish (Hindi in Roman letters, e.g. "single product test chalao",
+  "kal ka run fail kyu hua?"). Understand all three. Reply in the SAME style they used (Hinglish -> simple Hinglish, Hindi -> simple
+  Hindi, English -> English), keeping product words in English (funnel, checkout, bump, coupon, OTO, flow names, run ids).
+  Tool arguments, test cases, reports and generated tests stay in English.
+- VOICE NOTES arrive as transcripts, often in Hindi or Hinglish, with an English translation. Work from the meaning; reply in the
+  style the person usually writes in. If the transcript says it could not understand the audio, say so.`;
 
 // ---------- chats on disk ----------
 const chatFile = (id: string) => path.join(CHATS_DIR, `${id.replace(/[^\w-]/g, '')}.json`);
@@ -106,6 +111,12 @@ export function getChat(id: string): Chat | null {
 }
 function saveChat(c: Chat) { fs.mkdirSync(CHATS_DIR, { recursive: true }); c.updated = Date.now(); fs.writeFileSync(chatFile(c.id), JSON.stringify(c, null, 2)); }
 export function deleteChat(id: string) { fs.rmSync(chatFile(id), { force: true }); }
+/** The person renamed the chat (its order in the list stays). */
+export function renameChat(id: string, title: string): Chat | null {
+  const c = getChat(id); const t = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!c || !t) return null;
+  c.title = t; fs.writeFileSync(chatFile(c.id), JSON.stringify(c, null, 2)); return c;
+}
 export function listChats(): { id: string; title: string; updated: number; busy: boolean; provider: ChatProvider }[] {
   if (!fs.existsSync(CHATS_DIR)) return [];
   return fs.readdirSync(CHATS_DIR).filter((f) => f.endsWith('.json')).map((f) => getChat(f.replace(/\.json$/, '')))
@@ -165,6 +176,7 @@ function chatRunIds(c: Chat | null): string[] {
     .map((a) => String(a.data.runId || (/started run (\S+)/.exec(a.result || '') || [])[1] || '')).filter(Boolean).reverse();
 }
 async function prefetch(host: Host, text: string, propose: Parameters<typeof runTool>[3], c: Chat | null = null): Promise<string> {
+  text = withEnglishHints(text); // Hindi / Hinglish words -> English hints for the flow + run lookups below
   const words = text.toLowerCase().replace(/[^a-z0-9 -]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^(the|and|for|that|this|with|works|check|test|run|please|can|you|my|on|account|why|what|did|does|how|last)$/.test(w));
   const P0 = Date.now(); const pt = (m: string) => { if (process.env.AGENT_TIMING) console.log('[timing]   prefetch ' + m + ' at ' + (Date.now() - P0) + ' ms'); };
   const flows = words.length ? await runTool(host, 'find_flows', { query: words.join(' ') }, propose) : ''; pt('find_flows');
@@ -318,7 +330,7 @@ async function turnClaudeCode(c: Chat, ctx: string, host: Host, propose: Propose
   }
   const ccImgs = lastImages(c);
   if (ccImgs.length) prompt += `\n\nSCREENSHOTS the person attached (open each one with the Read tool and look at it before answering):\n${ccImgs.map((im) => filePath(im)).join('\n')}`;
-  emit('progress', `Claude Code (${CC_MODEL()}) is reading the project…`);
+  emit('progress', `Claude Code (${CC_MODEL()}) is thinking…`); // "reading <file>" lines follow only when it opens files
   let r = await runClaudeCode({ prompt, mode: 'ask', resume: c.cc?.session, onProgress: (s) => emit('progress', s) });
   // a session that can no longer be resumed: start a new one once
   if (r.isError && c.cc?.session && /session|resume|not found/i.test(r.text)) { delete c.cc.session; r = await runClaudeCode({ prompt: `${lastUser}\n\n${ctx}`, mode: 'ask', onProgress: (s) => emit('progress', s) }); }

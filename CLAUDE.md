@@ -99,7 +99,7 @@ Read `COMMANDS.md` for every script and what it does.
 - **Every buyer in affiliate tests is a brand-new browser** with an empty storageState
   (`browser.newContext({ storageState: { cookies: [], origins: [] } })`), or it inherits the saved session.
 - **Never commit or share personal files:** my-details.json, affiliate-accounts.json, product-setup.json, whitelabel-account.json,
-  mcp-accounts.json, edition.json, dashboard/team-sync.json, dashboard/team-data/, dashboard/outbox/, dist/, dashboard/.auth/, dashboard/runs/, dashboard/bugs/, qa-data/, state/, created_accounts.csv, and the wallpaper
+  mcp-accounts.json, notify-email.json, edition.json, dashboard/team-sync.json, dashboard/team-data/, dashboard/outbox/, dist/, dashboard/.auth/, dashboard/runs/, dashboard/bugs/, qa-data/, state/, created_accounts.csv, and the wallpaper
   videos in dashboard/wallpapers/.
 
 ## How to check a change

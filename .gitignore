@@ -38,3 +38,5 @@ dashboard/team-sync.json
 dashboard/team-data/
 dashboard/outbox/
 dashboard/bugs/
+# run result emails: mail account + app password (Settings -> Notifications)
+notify-email.json
