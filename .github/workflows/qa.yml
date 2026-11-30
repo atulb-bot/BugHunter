@@ -31,7 +31,9 @@ jobs:
           [ -f config/test-credentials.ts ] || printf "export const TEST_CREDENTIALS = { email: process.env.TEST_ACCOUNT_EMAIL || '', password: process.env.TEST_ACCOUNT_PASSWORD || '' };\n" > config/test-credentials.ts
       - name: Type check (agent layer)
         run: npx tsc -p agent/tsconfig.json
-      - name: QA Lab tests (ingestion, safety, readiness, reports)
+      - name: Browser for the dropdown helper tests (local HTML pages only)
+        run: npx playwright install --with-deps chromium
+      - name: QA Lab tests (ingestion, safety, readiness, reports, dropdown helper)
         run: npm run qa:test
       - name: Every Playwright test loads
         run: npx playwright test --list

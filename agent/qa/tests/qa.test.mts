@@ -13,6 +13,8 @@ import path from 'node:path';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'bh-qa-'));
 process.env.QA_DATA_DIR = TMP; process.env.QA_MAX_FILE_MB = '1'; process.env.AGENT_LLM = 'off';
+// a dummy login, so the readiness rules give the same answer on every computer (CI has no saved Test-account login)
+process.env.FLEXI_EMAIL = 'qa-ci@example.com'; process.env.FLEXI_PASSWORD = 'not-a-real-password';
 const ExcelJS = (await import('exceljs')).default;
 const JSZip = (await import('jszip')).default;
 const ingest = await import('../ingest.mts');

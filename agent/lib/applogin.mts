@@ -22,6 +22,8 @@ export function appUrlFor(profile: Profile): string {
 }
 /** The login this profile uses (same order as loginAccount()). */
 export function loginFor(profile: Profile): { email: string; password: string } | null {
+  // the same override the test runs use (utils/account-profile.ts): CI, one-off runs
+  if (process.env.FLEXI_EMAIL && process.env.FLEXI_PASSWORD) return { email: process.env.FLEXI_EMAIL, password: process.env.FLEXI_PASSWORD };
   if (profile === 'whitelabel') { const w = readJson('whitelabel-account.json'); return w.email && w.password ? { email: String(w.email), password: String(w.password) } : null; }
   if (profile === 'test') { const v = (readJson('affiliate-accounts.json').vendor || {}) as Record<string, string>; if (v.email && v.password) return { email: v.email, password: v.password }; }
   const m = readJson('my-details.json'); return m.loginEmail && m.loginPassword ? { email: String(m.loginEmail), password: String(m.loginPassword) } : null;
