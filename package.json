@@ -142,7 +142,8 @@
     "team:publish": "node scripts/publish-team.mjs",
     "qa:toolsuite": "node agent/qa/toolsuite.mts",
     "funnel:products-only": "playwright test tests/products-only.spec.ts --headed",
-    "funnel:pages-baseline": "playwright test tests/flexifunnels.spec.ts --headed"
+    "funnel:pages-baseline": "playwright test tests/flexifunnels.spec.ts --headed",
+    "qa:pagecheck": "node agent/qa/pagecheck.mts"
   },
   "keywords": [
     "playwright",

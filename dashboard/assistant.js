@@ -124,7 +124,7 @@ function asMessagesHtml() {
 }
 function asModelNote() {
   const i = AS.info; if (!i) return '';
-  const p = pref('ff-as-provider', 'auto'), eff = p === 'auto' ? i.defaultProvider : p;
+  const p = asProv(), eff = p === 'auto' ? i.defaultProvider : p;
   if (eff === 'claude' && !i.claude) return '<span class="as-warn">Claude needs ANTHROPIC_API_KEY in .env (paid)</span>';
   if (eff === 'gemini' && !i.gemini) return '<span class="as-warn">Gemini needs GEMINI_API_KEY in .env (free key: aistudio.google.com)</span>';
   if (eff === 'ollama' && !i.ollama) return '<span class="as-warn">Ollama is not running on this PC</span>';
@@ -140,7 +140,7 @@ function renderAssistant() {
   const box = $('assistantView'); if (!box) return;
   if (API === null) { box.innerHTML = '<section class="glass panel"><h3>Flexi BugHunter</h3><p class="muted">Start the dashboard server (npm run dashboard) to use Flexi BugHunter.</p></section>'; return; }
   if (!AS.booted) { AS.booted = true; asBoot(); }
-  const p = pref('ff-as-provider', 'auto'), busy = asBusy(AS.chat && AS.chat.id);
+  const p = asProv(), busy = asBusy(AS.chat && AS.chat.id);
   const draft = $('asText') ? $('asText').value : '';
   box.innerHTML = `<div class="as-wrap">
     <aside class="glass as-side"><button class="btn go" type="button" id="asNew">+ New chat</button><div class="as-list" id="asList">${asListHtml()}</div></aside>
@@ -186,11 +186,12 @@ async function asSend(text) {
   if ((!text && !ready.length) || AS.sending || asBusy(AS.chat && AS.chat.id)) return;
   AS.sending = true;
   try {
-    const p = pref('ff-as-provider', 'auto');
+    const p = asProv();
     const r = await api('/api/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: AS.chat ? AS.chat.id : null, text, files: ready.map((x) => x.id), provider: p === 'auto' ? undefined : p }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
     // the chat exists on the server from this moment: it stays in the list even if you switch away
-    AS.chat = d.chat; AS.chatId = d.chat.id; setPref('ff-as-chat', AS.chatId);
+    const wasNew = !AS.chatId; AS.chat = d.chat; AS.chatId = d.chat.id; setPref('ff-as-chat', AS.chatId);
+    if (wasNew) asSetProv(p, d.chat.id);
     AS.live[AS.chatId] = AS.live[AS.chatId] || { text: '', progress: 'starting…' };
     const i = AS.chats.findIndex((c) => c.id === AS.chatId);
     const row = { id: d.chat.id, title: d.chat.title, updated: Date.now(), busy: true, provider: d.chat.provider };
@@ -256,7 +257,7 @@ document.addEventListener('click', async (e) => {
 });
 document.addEventListener('submit', (e) => { if (e.target.id !== 'asForm') return; e.preventDefault(); asSend($('asText').value); });
 document.addEventListener('keydown', (e) => { if (e.target.id === 'asText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); asSend(e.target.value); } });
-document.addEventListener('change', (e) => { if (e.target.id === 'asProvider') { setPref('ff-as-provider', e.target.value); renderAssistant(); } });
+document.addEventListener('change', (e) => { if (e.target.id === 'asProvider') { asSetProv(e.target.value); renderAssistant(); } });
 
 /* ---------- attachments: screenshots (the model looks at the UI) + voice notes in Hindi / English ---------- */
 AS.pending = AS.pending || []; AS.fmeta = AS.fmeta || {}; AS.rec = AS.rec || null;
@@ -326,3 +327,17 @@ document.addEventListener('paste', (e) => {
 document.addEventListener('dragover', (e) => { if (view === 'assistant' && e.target.closest && e.target.closest('.as-main')) { e.preventDefault(); e.target.closest('.as-main').classList.add('drop'); } });
 document.addEventListener('dragleave', (e) => { const m = e.target.closest && e.target.closest('.as-main'); if (m && !m.contains(e.relatedTarget)) m.classList.remove('drop'); });
 document.addEventListener('drop', (e) => { const m = e.target.closest && e.target.closest('.as-main'); if (!m || view !== 'assistant') return; e.preventDefault(); m.classList.remove('drop'); [...(e.dataTransfer && e.dataTransfer.files || [])].forEach((x) => asUpload(x)); });
+
+/* ---------- the model is chosen PER CHAT: each chat keeps its own (a new chat starts with the last one used) ---------- */
+function asProvMap() { try { return JSON.parse(pref('ff-as-chat-prov', '{}')) || {}; } catch { return {}; } }
+function asProv() {
+  if (!AS.chat) return pref('ff-as-provider', 'auto');
+  const m = asProvMap(); if (m[AS.chat.id]) return m[AS.chat.id];
+  return AS_MODELS.some(([v]) => v === AS.chat.provider) ? AS.chat.provider : pref('ff-as-provider', 'auto'); // older chats: the model they last used
+}
+function asSetProv(v, chatId) {
+  setPref('ff-as-provider', v); // the default for the next new chat
+  const id = chatId || (AS.chat && AS.chat.id); if (!id) return;
+  const m = asProvMap(); m[id] = v;
+  const keep = Object.keys(m).slice(-200); setPref('ff-as-chat-prov', JSON.stringify(Object.fromEntries(keep.map((k) => [k, m[k]]))));
+}

@@ -20,7 +20,7 @@ import { guideFor } from '../lib/guides.mts';
 export function redact(s: string): string {
   return String(s || '')
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]')
-    .replace(/\b(pass(word)?|pwd|token|secret|api[_ -]?key|otp|cvv|card number)\s*[:=]\s*\S+/gi, '$1: [hidden]')
+    .replace(/\b(pass(word|phrase|code)?|pwd|pin|token|secret|api[_ -]?key|otp|cvv|card number)\s*[:=]\s*\S+/gi, '$1: [hidden]')
     .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/g, '[token]')
     .replace(/\b(sk|pk|rk)_(live|test)_[\w]{8,}\b/g, '[key]')
     .replace(/\b(?:\d[ -]?){13,19}\b/g, '[number]')

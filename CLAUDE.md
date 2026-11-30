@@ -56,6 +56,10 @@ Read `COMMANDS.md` for every script and what it does.
   (# / Tool name / Area / Read or write / Description / Status / Note / Dev Explanation). Tester = Claude Code (this PC) via the
   ONLY allowed command `agent/qa/toolsuite-call.mts`, else Gemini; guards in code (QA BH names, @example.com, change/delete only
   ids this run created, MCP_WRITE_ACCOUNTS). Data qa-data/toolsuite/.
+  **Live page check** (`agent/qa/pagecheck.mts`, BugHunter tool `page_check`, `npm run qa:pagecheck -- --url <u> [--ticket f]`): read-only
+  speed / caching / Meta Pixel investigation of published pages (first-visit + 8 ad-style visits with fresh fbclid, headers incl.
+  cf-cache-status / cookies / server-timing, <head> size, inline CSS, blocking scripts, pixel position, 3 fresh-browser runs) ->
+  report in the team format (Reported by / Issue / Observation / testing side / escalate). Public URLs only; ticket redacted.
   **Learning** (`agent/qa/learn.mts`): a profile learned from approved / edited / rejected cases, BugHunter choices, runs,
   bug sheets and product knowledge, added to every AI prompt; rebuilt automatically (server.js `scheduleLearn`), product
   knowledge re-discovered when older than N days (QA Lab -> Report & knowledge). No model is re-trained.
