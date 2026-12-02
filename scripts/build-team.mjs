@@ -26,7 +26,7 @@ const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'))
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'agent', 'agent-reports', 'qa-data', 'qa-demo', 'generated', '.github', '.claude', 'state', 'test-results', 'playwright-report', 'blob-report', 'scripts']);
 const SKIP_PATHS = [
   'dashboard/assistant.js', 'dashboard/qa.js', 'dashboard/qa-support.js', 'dashboard/qa-server.js', 'dashboard/.auth', 'dashboard/runs', 'dashboard/bugs', 'dashboard/team',
-  'dashboard/team-data', 'dashboard/team-sync.json', 'dashboard/outbox', 'dashboard/wallpapers', 'tests/saved', 'tests/imported', 'CLAUDE.md', 'COMMANDS.md',
+  'dashboard/team-data', 'dashboard/team-sync.json', 'dashboard/subscriptions.json', 'WhiteLabel_Audit', 'dashboard/outbox', 'dashboard/wallpapers', 'tests/saved', 'tests/imported', 'CLAUDE.md', 'COMMANDS.md',
   'my-details.json', 'affiliate-accounts.json', 'product-setup.json', 'whitelabel-account.json', 'mcp-accounts.json', 'notify-email.json', 'edition.json', 'created_accounts.csv', '.env',
 ];
 const skip = (rel) => { const r = rel.replace(/\\/g, '/'); return SKIP_DIRS.has(r.split('/')[0]) || SKIP_PATHS.some((s) => r === s || r.startsWith(`${s}/`)) || /\.(log|tmp)$/.test(r); };

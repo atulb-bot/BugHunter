@@ -4,6 +4,7 @@ import { PopupHandler } from '../utils/popup-handler';
 import { setManualCurrencyPrices, chooseCurrencyMode, chooseAutoCurrencies, CurrencyMode } from '../utils/currency-ui';
 import { APP_URL } from '../utils/account-profile';
 import { softFail } from '../utils/soft';
+import { atLeastMinCharge } from '../utils/min-charge';
 
 export interface BumpSpec {
   name: string;
@@ -84,6 +85,8 @@ export class BumpsPage {
     await p.getByRole('button', { name: 'Next: Pricing' }).click({ timeout: 10000 });
     const price = p.getByRole('spinbutton', { name: 'Price' }).or(p.getByRole('textbox', { name: /^Price$/ })).first();
     await expect(price).toBeVisible({ timeout: 15000 });
+    // with a free trial the first payment is only the bumps: each must clear the card gateway minimum by itself
+    b = { ...b, price: atLeastMinCharge(b.price, process.env.PRODUCT_BASE_CURRENCY || 'INR', `Bump "${b.name}" price`) };
     await price.fill(b.price, { timeout: 8000 });
     // "Sell in other currencies" of the bump: the same option as its product (only for multi-currency products)
     if (b.currencyMode && b.currencyMode !== 'manual' && (process.env.PRODUCT_BASE_CURRENCY || 'INR').toUpperCase() !== 'USD') {

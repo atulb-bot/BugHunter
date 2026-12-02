@@ -7,7 +7,6 @@ playwright/.cache/
 .env
 
 # Protect credentials from source control
-config/test-credentials.ts
 # Personal details (each team member keeps their own)
 my-details.json
 state/
@@ -40,3 +39,5 @@ dashboard/outbox/
 dashboard/bugs/
 # run result emails: mail account + app password (Settings -> Notifications)
 notify-email.json
+dashboard/subscriptions.json
+WhiteLabel_Audit/

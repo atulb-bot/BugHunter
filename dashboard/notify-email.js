@@ -130,4 +130,4 @@ async function sendTest() {
   return sendMail(runEmail(rec, { title: 'Test email - Single product (Stripe)', url: 'http://localhost:4178/dashboard/index.html' }));
 }
 
-module.exports = { settings, publicSettings, saveSettings, onRunFinished, sendTest, runEmail };
+module.exports = { settings, publicSettings, saveSettings, onRunFinished, sendTest, runEmail, sendMail };

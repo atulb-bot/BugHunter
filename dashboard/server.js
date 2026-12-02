@@ -156,7 +156,7 @@ function startRun(script, options) {
     if (card && card.preset && card.preset.base) { options = { ...card.preset.options, ...Object.fromEntries(Object.entries(options || {}).filter(([, v]) => v !== '' && v !== undefined && v !== null)) }; runScript = card.preset.base; }
   } catch {}
   const id = new Date().toISOString().replace(/[:.]/g, '-');
-  const env = { ...process.env, FORCE_COLOR: '0', PW_CDP_PORT: String(CDP_PORT) };
+  const env = { ...process.env, FORCE_COLOR: '0', PW_CDP_PORT: String(CDP_PORT), DASHBOARD_RUN_ID: id };
   if (options.closeWhenDone) env.KEEP_OPEN = '0';
   // Run options from the page: products by ID, project name, FE page link
   const clean = (v) => String(v || '').replace(/["'`\r\n]/g, '').trim().slice(0, 200);
@@ -815,6 +815,8 @@ const slugOf = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').
 // ---- editions + team sync (dashboard/edition.js, dashboard/team-sync.js)
 const edition = require('./edition');
 const teamSync = require('./team-sync');
+const wlAudit = require('./wl-audit-server'); // Results -> White label audit (read-only view of WhiteLabel_Audit/)
+const subsServer = require('./subs-server'); // Subscriptions tab: subscriptions to check later + reminders
 const notifyEmail = require('./notify-email'); // run result emails (Settings -> General -> Notifications)
 // ---- QA Lab (bug sheets -> test cases -> runs -> report): dashboard/qa-server.js + agent/qa/*.mts
 // (admin edition only - the team edition does not contain this code; without it /api/qa answers 404)
@@ -996,6 +998,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   // admin edition: Team sync settings (receiver on its own port, token, shared folder) + the live team data
+  // subscriptions to watch (renewal day, emails, grace) + their reminders - dashboard/subs-server.js
+  if (p.startsWith('/api/wl-audit')) { if (!wlAudit.handle(req, res, p, url, send)) send(res, 404, { error: 'not found' }); return; }
+  if (p.startsWith('/api/subs')) { subsServer.handle(req, res, p, send).then((done) => { if (!done) send(res, 404, { error: 'not found' }); }).catch((e) => send(res, 500, { error: e.message })); return; }
   // run result emails
   if (p === '/api/notify-email' && req.method === 'GET') return send(res, 200, notifyEmail.publicSettings());
   if (p === '/api/notify-email' && req.method === 'POST') { readBody(req).then((b) => send(res, 200, notifyEmail.saveSettings(b))).catch((e) => send(res, 400, { error: e.message })); return; }
@@ -1274,10 +1279,11 @@ const server = http.createServer((req, res) => {
       const url = (v) => String(v || '').trim().slice(0, 1000);
       for (const v of [b.webhookUrl, ...Object.values(b.webhooks || {})]) if (url(v) && !/^https?:\/\/\S+$/.test(url(v))) return send(res, 400, { error: 'Every webhook URL must start with http:// or https://' });
       const clean = { enabled: b.enabled !== false, bumps: b.bumps !== false, bumpPrice: String(b.bumpPrice || '1').replace(/[^\d.]/g, '') || '1', rules: b.rules !== false,
-        webhookUrl: url(b.webhookUrl), webhooks: { purchase: url((b.webhooks || {}).purchase), cartAbandon: url((b.webhooks || {}).cartAbandon), optin: url((b.webhooks || {}).optin) },
+        webhookUrl: url(b.webhookUrl), webhooks: { purchase: url((b.webhooks || {}).purchase), cartAbandon: url((b.webhooks || {}).cartAbandon), optin: url((b.webhooks || {}).optin), subscription: url((b.webhooks || {}).subscription) },
+        sheetUrl: url(b.sheetUrl),
         gatewayAccounts: Object.fromEntries(['stripe', 'cashfree', 'razorpay', 'paddle'].map((k) => [k, String((b.gatewayAccounts || {})[k] || '').trim().slice(0, 80)])), // empty = gateway not used
         onUserAccount: b.onUserAccount !== false,
-        membershipWebhooks: b.membershipWebhooks || {}, triggers: { purchase: !!(b.triggers || {}).purchase, cartAbandon: !!(b.triggers || {}).cartAbandon, optin: !!(b.triggers || {}).optin },
+        membershipWebhooks: b.membershipWebhooks || {}, triggers: { purchase: !!(b.triggers || {}).purchase, cartAbandon: !!(b.triggers || {}).cartAbandon, optin: !!(b.triggers || {}).optin, subscription: (b.triggers || {}).subscription !== false },
         cartAbandonment: b.cartAbandonment !== false,
         // membership courses: lessons per module (0 = each flow's own) + their video URLs, used in turn
         lessons: { count: Math.max(0, Math.min(50, parseInt((b.lessons || {}).count, 10) || 0)), urls: ((b.lessons || {}).urls || []).map(url).filter(Boolean).slice(0, 50) } };
@@ -1505,6 +1511,7 @@ server.on('error', (err) => {
   throw err;
 });
 server.listen(PORT, '127.0.0.1', () => {
+  try { subsServer.startReminders({ notifyEmail, broadcast, port: PORT }); } catch (e) { console.log('subscription reminders off:', e.message); }
   // warm up BugHunter and the QA Lab in the background: the first message / click then answers at once
   setTimeout(() => { if (!edition.isTeam) { loadAgent().then((a) => a.providerInfo && a.providerInfo()).catch(() => {}); if (qa.warm) qa.warm().catch(() => {}); } }, 1500);
   const link = `http://localhost:${PORT}`;

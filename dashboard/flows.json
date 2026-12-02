@@ -18,7 +18,9 @@
   "affiliate",
   "purchase",
   "wl",
-  "saved"
+  "saved",
+  "quiz",
+  "blog"
  ],
  "hidden": [
   "funnel:for",
@@ -2322,12 +2324,288 @@
    "tags": [
     "Creates a project"
    ]
+  },
+  "single:subscription-manual": {
+   "t": "Subscription: manual renewal, 2 days + free trial",
+   "short": "Manual-renewal subscription",
+   "d": "New project + FE Sales / FE Checkout / Thank You, a product with a SUBSCRIPTION price: Renewal \"Manual renewal (customer pays each cycle)\" with the \"not an autopay\" acknowledgement, INR 100 every 2 days, 2-day free trial, grace period 7 days (Stripe account from Settings). Checks the notice, the acknowledgement, the billing preview and the Summary, then a new customer starts the subscription (Thank You) and the product's Subscriptions list must show the buyer. Test account.",
+   "s": [
+    "Log in",
+    "Create the project",
+    "Create the 3 pages",
+    "Subscription product (manual renewal, 2 days, 2-day trial) + pages",
+    "Wire + publish FE Sales",
+    "Publish checkout + Thank You",
+    "New customer starts the subscription -> Thank You",
+    "Subscriber listed on the product"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Test account",
+    "New feature"
+   ],
+   "profile": "test"
+  },
+  "single:subscription-manual-no-trial": {
+   "t": "Subscription: manual renewal, 2 days, NO free trial",
+   "short": "Manual-renewal subscription, no trial",
+   "d": "Same as the manual-renewal subscription but WITHOUT a free trial: INR 100 every 2 days, grace period 7 days, Free trial switch OFF (checked). The Summary must show the price and no trial; a new customer pays the first INR 100 (plus bumps) at checkout with the Stripe test card -> Thank You, and the product's Subscriptions list must show the buyer as active. Test account.",
+   "s": [
+    "Log in",
+    "Create the project",
+    "Create the 3 pages",
+    "Subscription product (manual renewal, 2 days, no trial) + pages",
+    "Wire + publish FE Sales",
+    "Publish checkout + Thank You",
+    "New customer pays the first cycle -> Thank You",
+    "Subscriber listed (active) on the product"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Test account",
+    "New feature"
+   ],
+   "profile": "test"
+  },
+  "single:subscription-full-manual": {
+   "t": "Subscription: FULL test, manual renewal",
+   "short": "Full subscription test (manual)",
+   "d": "FULL subscription test on one product (manual renewal, INR 100 every 2 days, no trial, grace 7 days). The product's Set Rules send the purchase and EVERY subscription event (renewed, payment fails, cancelled, paused, resumed, expires) to the Subscription events URL (your Google Sheet's Apps Script, Settings -> Product setup). Two new buyers subscribe. Checks the Subscriptions list (status, Started, Next Payment = today + 2 days), the subscriber page, then on buyer B: PAUSE (resume in 5 days), RESUME, EXTEND billing 3 days (next payment +3), PAY THE RENEWAL from the payment link (2 cycles billed), CANCEL - each with its row in the sheet. Buyer A is left alone and goes to Results -> Subscriptions with reminders for the renewal day, emails and the grace period. Test account.",
+   "s": [
+    "Log in",
+    "Create the project",
+    "Create the 3 pages",
+    "Subscription product + webhook rules + pages",
+    "Wire + publish FE Sales",
+    "Publish checkout + Thank You",
+    "Buyer A subscribes",
+    "Buyer B subscribes",
+    "List: status + dates + purchase rows in the sheet",
+    "Buyer B subscriber page",
+    "Pause -> sheet",
+    "Resume -> sheet",
+    "Extend 3 days",
+    "Pay renewal from link -> sheet",
+    "Cancel -> sheet",
+    "Buyer A -> Subscriptions tab (reminders)"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Test account",
+    "Webhooks",
+    "New feature"
+   ],
+   "profile": "test"
+  },
+  "single:subscription-full-auto": {
+   "t": "Subscription: FULL test, automatic renewal",
+   "short": "Full subscription test (auto)",
+   "d": "FULL subscription test on one product (auto renewal, INR 100 every 2 days, no trial). The product's Set Rules send the purchase and EVERY subscription event (renewed, payment fails, cancelled, paused, resumed, expires) to the Subscription events URL (your Google Sheet's Apps Script, Settings -> Product setup). Two new buyers subscribe. Checks the Subscriptions list (status, Started, Next Payment = today + 2 days), the subscriber page, then on buyer B: PAUSE (resume in 5 days), RESUME, EXTEND billing 3 days (next payment +3), CANCEL - each with its row in the sheet. Buyer A is left alone and goes to Results -> Subscriptions with reminders for the renewal day, emails and the automatic charge. Test account.",
+   "s": [
+    "Log in",
+    "Create the project",
+    "Create the 3 pages",
+    "Subscription product + webhook rules + pages",
+    "Wire + publish FE Sales",
+    "Publish checkout + Thank You",
+    "Buyer A subscribes",
+    "Buyer B subscribes",
+    "List: status + dates + purchase rows in the sheet",
+    "Buyer B subscriber page",
+    "Pause -> sheet",
+    "Resume -> sheet",
+    "Extend 3 days",
+    "Auto: no payment link",
+    "Cancel -> sheet",
+    "Buyer A -> Subscriptions tab (reminders)"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Test account",
+    "Webhooks",
+    "New feature"
+   ],
+   "profile": "test"
+  },
+  "membership:subscription-manual": {
+   "t": "Membership course: subscription, manual renewal",
+   "short": "Course subscription (manual)",
+   "d": "FlexiMembership has no subscription options yet, so: the course is built in FlexiMembership (one-time USD price, Stripe, module + lesson, group, landing pages), then its product is edited in the MAIN dashboard: Payment & Pricing -> Add Price -> Subscription (manual renewal, USD 5 every 2 days, grace 7 days), made Preferred, plus webhook rules for every subscription event -> your sheet. Two new buyers enroll and log in to the member area. Then on the product's Subscriptions: status + dates; buyer B PAUSE (member access must be removed), RESUME (access back), EXTEND 3 days, PAY THE RENEWAL from the payment link, CANCEL - each with its row in the sheet. Buyer A goes to Results -> Subscriptions with reminders. Test account.",
+   "s": [
+    "Log in",
+    "FlexiMembership: course + landing pages",
+    "Main dashboard: subscription price + rules",
+    "Buyer A enrolls + member area",
+    "Buyer B enrolls + member area",
+    "Subscriptions list + sheet",
+    "Pause -> no access",
+    "Resume -> access back",
+    "Extend 3 days",
+    "Pay renewal from link",
+    "Cancel",
+    "Buyer A -> Subscriptions tab"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Test account",
+    "Membership",
+    "Webhooks",
+    "New feature"
+   ],
+   "profile": "test"
+  },
+  "membership:subscription-auto": {
+   "t": "Membership course: subscription, auto renewal",
+   "short": "Course subscription (auto)",
+   "d": "FlexiMembership has no subscription options yet, so: the course is built in FlexiMembership (one-time USD price, Stripe, module + lesson, group, landing pages), then its product is edited in the MAIN dashboard: Payment & Pricing -> Add Price -> Subscription (auto renewal, USD 5 every 2 days), made Preferred, plus webhook rules for every subscription event -> your sheet. Two new buyers enroll and log in to the member area. Then on the product's Subscriptions: status + dates; buyer B PAUSE (member access must be removed), RESUME (access back), EXTEND 3 days, CANCEL - each with its row in the sheet. Buyer A goes to Results -> Subscriptions with reminders. Test account.",
+   "s": [
+    "Log in",
+    "FlexiMembership: course + landing pages",
+    "Main dashboard: subscription price + rules",
+    "Buyer A enrolls + member area",
+    "Buyer B enrolls + member area",
+    "Subscriptions list + sheet",
+    "Pause -> no access",
+    "Resume -> access back",
+    "Extend 3 days",
+    "Auto: no payment link",
+    "Cancel",
+    "Buyer A -> Subscriptions tab"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Test account",
+    "Membership",
+    "Webhooks",
+    "New feature"
+   ],
+   "profile": "test"
+  },
+  "quiz:full": {
+   "t": "Flexi Quiz Funnel: full test",
+   "short": "Quiz funnel full test",
+   "d": "New quiz with different details every run: edit + add questions, results (title, description, after-result action, tags), design preset / font / progress, scoring with score, start screen, share buttons, leads webhook (your sheet) + tags -> Save draft -> Publish -> Share link, embed and popup code -> two NEW visitors (desktop + mobile) take it -> result + score -> quiz card counters, Responses list both visitors, Analytics, webhook rows in the sheet. Test account.",
+   "s": [
+    "Log in",
+    "Create quiz",
+    "Questions",
+    "Results",
+    "Settings",
+    "Leads + Save draft",
+    "Publish + Share",
+    "2 visitors take it",
+    "Card / Responses / Analytics / sheet"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "Quiz",
+    "Webhooks"
+   ],
+   "profile": "test"
+  },
+  "quiz:personality": {
+   "t": "Flexi Quiz Funnel: personality quiz (categories) + redirect",
+   "short": "Quiz funnel personality",
+   "d": "Same full quiz test with \"Categories: the top category wins (personality quiz)\" scoring and result 1 sending visitors to a URL.",
+   "s": [
+    "Log in",
+    "Create quiz",
+    "Questions",
+    "Results (URL)",
+    "Settings (categories)",
+    "Leads",
+    "Publish + Share",
+    "2 visitors",
+    "Responses / Analytics"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "Quiz"
+   ],
+   "profile": "test"
+  },
+  "blog:full": {
+   "t": "Flexi Blogs: full test + live SEO and performance",
+   "short": "Blog full test",
+   "d": "Apps -> Flexi Blogs -> new blog with different details every run (name, address, design category / template, onboarding business details) -> settings (tagline, about) -> post 1 published (intro, H2, bullet list, excerpt, category, tags, focus keyphrase, SEO checklist) -> post 2 kept as draft -> posts list + every section (content plan, categories, research, improve posts, results, readers, calendar, media, pages, integrations, webhooks, publishing) -> LIVE blog: home lists post 1 not the draft, post page H1 / H2 / list / meta description / canonical / robots / Open Graph / JSON-LD, sitemap, RSS -> performance for fresh desktop + mobile visitors (server time, first paint, load, KB, requests, cache, images without alt, render-blocking scripts). Test account.",
+   "s": [
+    "Log in",
+    "Launch Flexi Blogs",
+    "New blog + design",
+    "Settings",
+    "Post 1 published",
+    "Post 2 draft",
+    "Posts + every section",
+    "Live blog SEO",
+    "Performance desktop + mobile"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "Blog",
+    "Performance"
+   ],
+   "profile": "test"
+  },
+  "single:subscription-manual-multicurrency": {
+   "t": "Subscription: manual renewal + multi-currency (USD, EUR)",
+   "short": "Manual-renewal subscription, multi-currency",
+   "d": "Same as the manual-renewal subscription (INR 100 every 2 days, 2-day free trial, grace 7 days), plus \"Sell in other currencies\": manual prices USD 1 and EUR 1, each accepted with the Stripe account from Settings. The buyer switches the checkout to USD and starts the subscription; the product's Subscriptions list must show the buyer. Test account.",
+   "s": [
+    "Log in",
+    "Create the project",
+    "Create the 3 pages",
+    "Subscription product + USD / EUR prices + pages",
+    "Wire + publish FE Sales",
+    "Publish checkout + Thank You",
+    "New customer pays in USD -> Thank You",
+    "Subscriber listed on the product"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Test account",
+    "Multi-currency",
+    "New feature"
+   ],
+   "profile": "test"
+  },
+  "wl:audit": {
+   "t": "White label: full branding audit (every screen, app, editor, email screen)",
+   "short": "Full white-label audit",
+   "d": "Read-only end-to-end audit of the client white-label experience: logged-out website (login, forgot / reset password, signup, 404), a real login, every dashboard page type + header menus, every app on the Apps page (also the ones that open their own site), the page editor and its panels, published pages as a visitor, email templates / settings, 4 screen sizes, Firefox + WebKit, log out / log in. Finds any FlexiFunnels name, logo, favicon, domain link, redirect, banner or promotion the client can see; writes bug reports in the team format + summaries to WhiteLabel_Audit/ (Results -> White label audit). Saves, publishes, deletes, buys and sends nothing.",
+   "s": [
+    "Logged-out website",
+    "Real login",
+    "Every dashboard page + menus",
+    "Every app",
+    "Editor + published pages",
+    "Email screens",
+    "4 screen sizes",
+    "Firefox + WebKit",
+    "Log out / log in",
+    "Bug reports + summaries"
+   ],
+   "tags": [
+    "Read-only",
+    "White label",
+    "Audit"
+   ]
   }
  },
  "whitelabel": {
   "_about": "The White label module: the flows run on the client white-label app (Settings -> White label). Only these show in its tab; the main suite keeps every flow.",
   "flows": [
    "wl:access",
+   "wl:audit",
    "funnel:regular",
    "funnel:oneclick",
    "split:funnel-fe",
@@ -2344,7 +2622,8 @@
    "split:single": "Split testing",
    "app:flexiproof": "FlexiProof",
    "app:flexiviral": "FlexiViral",
-   "membership:quick": "FlexiMembership"
+   "membership:quick": "FlexiMembership",
+   "wl:audit": "Full branding audit"
   }
  }
 }

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { atLeastMinCharge } from '../utils/min-charge';
 import { TestContext } from '../utils/test-context';
 import { generateAlphaNumericId, generateProjectName, generateCustomerEmail } from '../utils/test-data';
 import { ProjectsPage } from '../pages/ProjectsPage';
@@ -36,7 +37,7 @@ test('Affiliate - complete flow: product, affiliates, customer A1 -> A2, commiss
   const ctx = new TestContext('regular');
   const base = FlowReporter.keep('base', () => generateAlphaNumericId(6));
   const projectName = FlowReporter.keep('projectName', () => generateProjectName('QA') + ` ${base} Affiliate Project`);
-  const price = cfg.price || '1';
+  const price = atLeastMinCharge(cfg.price || '1', 'INR', 'Affiliate product price'); // Stripe refuses tiny amounts
   const product: ProductConfig = { key: 'FE', productName: `QA ${base} Affiliate FE`, salesPageName: 'FE Sales', checkoutPageName: 'FE Checkout', price };
   ctx.customerEmail = FlowReporter.keep('customerEmail', () => generateCustomerEmail());
   const flow = new FlowReporter('Affiliate - complete flow', 9 + types.length, { Project: projectName, Product: product.productName, Vendor: cfg.vendor.email, Affiliates: `${A1.name}, ${A2.name}` });

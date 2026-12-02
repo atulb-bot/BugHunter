@@ -11,6 +11,7 @@ import { seen } from '../utils/wait';
 import { copiedValue } from './MemberAreaPage';
 import { AppsPage } from './AppsPage';
 import { softFail } from '../utils/soft';
+import { atLeastMinCharge } from '../utils/min-charge';
 
 export type PricingInterval = 'weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
 
@@ -325,7 +326,13 @@ export class MembershipPage {
     if (!submit) throw new Error('"Create Community" button not found.');
     await this.closeOpenList(tab, 'dropdown list'); // a list left open blocks "Create Community"
     await submit.click({ timeout: 8000 });
-    if (!(await nameBox.waitFor({ state: 'hidden', timeout: 30000 }).then(() => true).catch(() => false))) {
+    let closed = await nameBox.waitFor({ state: 'hidden', timeout: 30000 }).then(() => true).catch(() => false);
+    // the app can take over 30 s to save (its button says "Saving…"): keep waiting while it does (up to 2 more minutes)
+    for (let i = 0; !closed && i < 8 && (await tab.getByRole('button', { name: /Saving/i }).first().isVisible().catch(() => false)); i++) {
+      if (i === 0) Logger.info('MEMBERSHIP', 'Community is still saving ("Saving…") - waiting');
+      closed = await nameBox.waitFor({ state: 'hidden', timeout: 15000 }).then(() => true).catch(() => false);
+    }
+    if (!closed) {
       await this.dumpDiagnostics(tab, 'community-create');
       if (!(await waitForManualStep(tab, `Finish creating community "${c.name}"`, 'The community form is still open - fix what it asks for and press "Create Community".', async () => !(await nameBox.isVisible().catch(() => false))))) {
         throw new Error(`Community "${c.name}" was not created (the form stayed open).`);
@@ -645,8 +652,9 @@ export class MembershipPage {
     await tab.waitForTimeout(1200);
     const price = tab.getByRole('spinbutton', { name: /price|amount/i }).or(tab.getByRole('spinbutton')).first();
     await price.waitFor({ state: 'visible', timeout: 10000 });
-    await price.fill(config.price || '99');
-    Logger.info('MEMBERSHIP', `Price: ${config.price || '99'}`);
+    const amount = atLeastMinCharge(config.price || '99', config.currency || 'USD', 'Course price', config.gatewayName || (config.currency === 'INR' ? process.env.MEMBERSHIP_GATEWAY || 'razorpay' : 'stripe'));
+    await price.fill(amount);
+    Logger.info('MEMBERSHIP', `Price: ${amount}`);
     if (config.pricingType === 'subscription') {
       const intervalLabel: Record<PricingInterval, RegExp> = { weekly: /week/i, monthly: /month/i, quarterly: /quarter|3 months/i, half_yearly: /6 months|half|semi/i, yearly: /year|annual/i };
       const want = intervalLabel[config.interval ?? 'monthly'];

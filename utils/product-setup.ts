@@ -13,12 +13,14 @@ export interface ProductSetup {
   rules: boolean;
   webhookUrl: string;          // default webhook (Google Sheets / Pabbly / Zapier) for events without their own URL
   /** a different URL per event (empty = use webhookUrl) */
-  webhooks: { purchase: string; cartAbandon: string; optin: string };
+  webhooks: { purchase: string; cartAbandon: string; optin: string; subscription?: string };
+  /** the Google Sheet the webhooks write to (view link; readable by anyone with the link) - subscription tests read it to check events */
+  sheetUrl?: string;
   /** which ACCOUNT to use per gateway (by its exact name on Payment Integrations); empty = that gateway is not used */
   gatewayAccounts: { stripe: string; razorpay: string; cashfree: string; paddle: string };
   /** for later: membership events (product purchase, manual access given, monthly subscription...) */
   membershipWebhooks?: Record<string, string>;
-  triggers: { purchase: boolean; cartAbandon: boolean; optin: boolean };
+  triggers: { purchase: boolean; cartAbandon: boolean; optin: boolean; subscription?: boolean };
   cartAbandonment: boolean;
   /** membership courses: lessons per module (0 = what the flow asks for) and their video URLs (used in turn) */
   lessons: { count: number; urls: string[] };
@@ -39,6 +41,6 @@ export function loadProductSetup(): ProductSetup {
 }
 
 /** The webhook URL for one event: its own URL, or the default one. */
-export function webhookFor(s: ProductSetup, event: 'purchase' | 'cartAbandon' | 'optin'): string {
+export function webhookFor(s: ProductSetup, event: 'purchase' | 'cartAbandon' | 'optin' | 'subscription'): string {
   return (s.webhooks && s.webhooks[event]) || s.webhookUrl || '';
 }

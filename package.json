@@ -48,6 +48,11 @@
     "membership:existing-add-community": "playwright test tests/membership-recipes.spec.ts -g \"recipe existing-add-community:\" --headed",
     "membership:member-area": "playwright test tests/membership-recipes.spec.ts -g \"recipe member-area:\" --headed",
     "membership:existing-member-area": "playwright test tests/membership-recipes.spec.ts -g \"recipe existing-member-area:\" --headed",
+    "membership:subscription-manual": "cross-env SUB_RENEWAL=manual playwright test tests/membership-subscription.spec.ts --headed",
+    "membership:subscription-auto": "cross-env SUB_RENEWAL=auto playwright test tests/membership-subscription.spec.ts --headed",
+    "quiz:full": "playwright test tests/quiz-funnel.spec.ts --headed",
+    "quiz:personality": "cross-env QUIZ_SCORING=categories QUIZ_AFTER=url playwright test tests/quiz-funnel.spec.ts --headed",
+    "blog:full": "playwright test tests/flexi-blog.spec.ts --headed",
     "membership-inr:all": "playwright test tests/membership-billing-frequencies-inr.spec.ts --headed",
     "membership-inr:weekly": "playwright test tests/membership-billing-frequencies-inr.spec.ts -g \"Weekly\" --headed",
     "membership-inr:monthly": "playwright test tests/membership-billing-frequencies-inr.spec.ts -g \"Monthly\" --headed",
@@ -84,6 +89,7 @@
     "optin:email": "playwright test tests/email-optin.spec.ts --headed",
     "split:optin": "playwright test tests/split-test-optin.spec.ts --headed",
     "split:single": "playwright test tests/split-test-single-product.spec.ts --headed",
+    "wl:audit": "cross-env FF_ACCOUNT=whitelabel playwright test tests/whitelabel-audit.spec.ts",
     "wl:access": "playwright test tests/whitelabel-access.spec.ts --headed",
     "app:flexiproof": "playwright test tests/flexiproof.spec.ts --headed",
     "app:flexiviral": "playwright test tests/flexiviral.spec.ts --headed",
@@ -143,7 +149,12 @@
     "qa:toolsuite": "node agent/qa/toolsuite.mts",
     "funnel:products-only": "playwright test tests/products-only.spec.ts --headed",
     "funnel:pages-baseline": "playwright test tests/flexifunnels.spec.ts --headed",
-    "qa:pagecheck": "node agent/qa/pagecheck.mts"
+    "qa:pagecheck": "node agent/qa/pagecheck.mts",
+    "single:subscription-manual": "playwright test tests/subscription-manual-renewal.spec.ts --headed",
+    "single:subscription-manual-no-trial": "cross-env SUB_TRIAL_DAYS=0 playwright test tests/subscription-manual-renewal.spec.ts --headed",
+    "single:subscription-full-manual": "cross-env SUB_RENEWAL=manual playwright test tests/subscription-full.spec.ts --headed",
+    "single:subscription-full-auto": "cross-env SUB_RENEWAL=auto playwright test tests/subscription-full.spec.ts --headed",
+    "single:subscription-manual-multicurrency": "cross-env SUB_CURRENCIES=USD:1,EUR:1 CHECKOUT_CURRENCY=USD playwright test tests/subscription-manual-renewal.spec.ts --headed"
   },
   "keywords": [
     "playwright",

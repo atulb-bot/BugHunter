@@ -13,7 +13,11 @@ import { SELECTORS } from '../config/selectors';
 import { APP_URL } from '../utils/account-profile';
 import { seen } from '../utils/wait';
 import { pickOption, DropdownError } from '../utils/dropdown';
+
+/** A subscription price (Payment & Pricing -> Subscription). frequency = the option text: "2 Days", "Weekly", "Monthly"... */
+export interface SubscriptionSpec { renewal: 'manual' | 'auto'; frequency: string; trialDays?: number; graceDays?: number; otherCurrencies?: { code: string; price: string }[] }
 import { softFail } from '../utils/soft';
+import { atLeastMinCharge } from '../utils/min-charge';
 
 export interface ProductConfig {
   key: 'FE' | 'OTO1' | 'DS1' | 'OTO2' | 'DS2';
@@ -55,7 +59,9 @@ export class ProductsPage {
    * @param opts.currency        the product's currency, e.g. 'INR' (General settings -> Search -> "INR (₹)")
    * @param opts.otherCurrencies "Sell in other currencies" -> Manual -> e.g. [{ code: 'USD', price: '1' }, { code: 'EUR', price: '1' }]
    */
-  public async createProduct(productName: string, price: string, opts: { currency?: string; otherCurrencies?: { code: string; price: string }[]; currencyMode?: CurrencyMode; autoCurrencies?: string[] } = {}): Promise<void> {
+  public async createProduct(productName: string, price: string, opts: { currency?: string; otherCurrencies?: { code: string; price: string }[]; currencyMode?: CurrencyMode; autoCurrencies?: string[]; subscription?: SubscriptionSpec } = {}): Promise<void> {
+    // a price below the card gateway minimum (e.g. INR 2 with Stripe) never loads the card form -> raised; 50 / 100 stay
+    price = atLeastMinCharge(price, opts.currency || 'INR', `Product "${productName}" price`);
     this.context.recordStep(`Create Product: ${productName}`);
     this.context.productName = productName;
     Logger.info('PRODUCT', `Creating product: "${productName}" @ price ${price}`);
@@ -149,6 +155,8 @@ export class ProductsPage {
     if (await addPriceBtn.isVisible().catch(() => false)) {
       await addPriceBtn.click();
       await Helpers.stepDelay(this.page);
+      // a SUBSCRIPTION price: its own steps (Configure Details -> Summary -> Finish Setup), then the product is done
+      if (opts.subscription) { await this.configureSubscription(price, opts.subscription); Logger.info('PRODUCT', `✅ Product "${productName}" created with a subscription price + gateway.`); return; }
       // new pricing screen: choose the type first (recorded: "Most Popular 💰 One-Time")
       const oneTime = this.page.getByRole('button', { name: /One-Time/i }).first();
       if (await seen(oneTime, 8000)) { await oneTime.click(); Logger.info('PRODUCT', 'Pricing type: One-Time'); await Helpers.stepDelay(this.page); }
@@ -192,6 +200,146 @@ export class ProductsPage {
     await this.page.waitForLoadState('domcontentloaded');
     await PopupHandler.dismissKnownPopups(this.page);
     Logger.info('PRODUCT', `✅ Product "${productName}" created with pricing + gateway.`);
+  }
+
+  /** What the subscription price step showed (for the run's checks / report). */
+  public lastSubscription: { preview: string; summary: string; renewal: string; frequency: string; trialDays?: number } | null = null;
+
+  /**
+   * An EXISTING product (e.g. the product a FlexiMembership course creates): Payment & Pricing -> Product Pricings ->
+   * Add Price -> Subscription (same steps as a new product) -> back on the pricing list, "Make Preferred" on the new
+   * plan so the checkout offers it first. (FlexiMembership's own screens do not have these options yet.)
+   */
+  async addSubscriptionPrice(productId: string, price: string, spec: SubscriptionSpec, makePreferred = true) {
+    const p = this.page; const main = p.locator('main');
+    await p.goto(`${APP_URL}/products/edit/${productId}?section=price`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await PopupHandler.dismissKnownPopups(p);
+    const list = main.getByRole('button', { name: /Product Pricings/ });
+    await expect(list, 'The product has no "Product Pricings" (is it a paid product?)').toBeVisible({ timeout: 30000 });
+    await list.click(); await p.waitForTimeout(1500);
+    await main.getByRole('button', { name: /^\s*Add Price\s*$/ }).click({ timeout: 15000 });
+    await Helpers.stepDelay(p);
+    await this.configureSubscription(price, spec);
+    Logger.info('PRODUCT', `Subscription price added to product #${productId}: ${this.lastSubscription?.summary || ''}`);
+    if (!makePreferred) return;
+    // the pricing list: the new plan's row ("<name> <price> / Every 2 days ... Type: Subscription") -> Make Preferred
+    await p.goto(`${APP_URL}/products/edit/${productId}?section=price`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    if (await seen(list, 20000)) { await list.click(); await p.waitForTimeout(1500); }
+    // the plan's row: the nearest box around its text that has buttons (Make Preferred / Webhook Setup / icons - not every product shows all)
+    const row = main.getByText(new RegExp(`(^|\\s)${price}\\s*/\\s*Every`, 'i')).last()
+      .locator('xpath=ancestor::*[.//button][1]');
+    const pref = row.getByRole('button', { name: 'Make Preferred' });
+    if (await seen(pref, 10000)) { await pref.click({ timeout: 8000 }); await p.waitForTimeout(2500); Logger.info('PRODUCT', 'New subscription plan set as Preferred'); }
+    else Logger.info('PRODUCT', 'The new plan shows no "Make Preferred" (already preferred, or the row was not found)');
+    // the badge reads "PREFERRED" (capitals); the plan is preferred once its "Make Preferred" button is gone
+    const isPref = /\bpreferred\b/i.test(((await row.innerText({ timeout: 5000 }).catch(() => '')) || '').replace(/Make Preferred/gi, '')) && !(await pref.isVisible().catch(() => false));
+    console.log(`>>> CHECK ${isPref ? '✅' : '⚠️'} The subscription plan is the Preferred price on the product`);
+  }
+
+  /** An EXISTING subscription product: Set Rules -> one webhook rule per subscription event (Settings "Subscription events URL"). */
+  async addSubscriptionRules(productId: string) {
+    const p = this.page;
+    const cfg = loadProductSetup();
+    if (!this.lastSubscription) this.lastSubscription = { preview: '', summary: '', renewal: '', frequency: '', trialDays: 0 };
+    await p.goto(`${APP_URL}/products/edit/${productId}?section=setrules`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await PopupHandler.dismissKnownPopups(p);
+    await p.waitForTimeout(4000);
+    // only the subscription events (+ purchase): no cart-abandonment / opt-in rules on an existing product
+    await this.setRules({ ...cfg, triggers: { ...cfg.triggers, cartAbandon: false, optin: false, purchase: true, subscription: true } });
+    await this.closeStrayDialogs();
+  }
+  /**
+   * Payment & Pricing -> Subscription -> Configure Details (recorded 2026-11-30 on the Test account):
+   *   Renewal (Automatic renewal (autopay) | Manual renewal (customer pays each cycle) -> the "not an autopay subscription"
+   *   notice + its "I have read this" box, and "Grace period (days)") -> Recurring price -> Billing frequency (2 Days /
+   *   Weekly / Monthly / Quarterly / 6 Months / Yearly) -> Free trial (switch + "Trial length in days") -> Billing preview
+   *   -> Save & Continue -> Summary ("2 days free trial, then INR 2 / ...") -> Finish Setup.
+   */
+  private async configureSubscription(price: string, spec: SubscriptionSpec) {
+    const p = this.page; const main = p.locator('main');
+    // the pricing-model card itself (a plain /Subscription/ also matches the sidebar's "Subscriptions" and existing plan rows)
+    const sub = main.getByRole('button', { name: /Subscription\s+Recurring payments/i }).first();
+    await expect(sub, 'The "Subscription" pricing model is not offered (does the connected gateway support subscriptions?)').toBeVisible({ timeout: 15000 });
+    await sub.click(); Logger.info('PRODUCT', 'Pricing type: Subscription');
+    await main.getByRole('button', { name: SELECTORS.products.saveAndContinueBtn }).first().click({ timeout: 10000 });
+    await expect(main.getByRole('heading', { name: 'Subscription Pricing' }), 'The Subscription Pricing step did not open').toBeVisible({ timeout: 20000 });
+    const log = (m: string) => Logger.info('PRODUCT', m);
+    // Renewal
+    const renewalText = spec.renewal === 'manual' ? 'Manual renewal (customer pays each cycle)' : 'Automatic renewal (autopay)';
+    await pickOption(p, main.getByRole('button', { name: 'Renewal' }), { option: renewalText, what: 'Renewal', waitMs: 8000, log });
+    if (spec.renewal === 'manual') {
+      const notice = main.getByText('This is not an autopay subscription.');
+      const noticeOk = await seen(notice, 8000);
+      console.log(`>>> CHECK ${noticeOk ? '✅' : '❌'} Manual renewal shows the "This is not an autopay subscription." notice`);
+      expect(noticeOk, 'Manual renewal did not show its "not an autopay subscription" notice').toBe(true);
+      const ack = main.getByRole('checkbox', { name: /I have read this/ });
+      await main.getByText(/^I have read this/).first().click({ timeout: 10000 });
+      if (!(await ack.isChecked().catch(() => false))) await ack.click({ force: true, timeout: 5000 }).catch(softFail('configureSubscription ack checkbox'));
+      const acked = await ack.isChecked().catch(() => false);
+      console.log(`>>> CHECK ${acked ? '✅' : '❌'} "I have read this" acknowledgement ticked`);
+      expect(acked, 'The manual-renewal acknowledgement could not be ticked').toBe(true);
+    }
+    // Billing frequency, then the price (its label follows the frequency, e.g. "Monthly price in INR")
+    await pickOption(p, main.getByRole('button', { name: 'Billing frequency' }), { option: spec.frequency, what: 'Billing frequency', waitMs: 8000, log });
+    const priceBox = main.getByRole('textbox', { name: /price in [A-Z]{3}/i }).first();
+    await expect(priceBox, 'The recurring price field is missing').toBeVisible({ timeout: 10000 });
+    await priceBox.fill(price); log(`Recurring price: ${price}`);
+    if (spec.renewal === 'manual' && spec.graceDays !== undefined) {
+      const grace = main.getByRole('textbox', { name: 'Grace period in days' });
+      if (await seen(grace, 6000)) { await grace.fill(String(spec.graceDays)); log(`Grace period: ${spec.graceDays} day(s)`); }
+      else console.log('>>> CHECK ⚠️ "Grace period (days)" field not shown for manual renewal');
+    }
+    if (spec.trialDays) {
+      const sw = main.getByRole('switch', { name: 'Free trial' });
+      await expect(sw, 'The "Free trial" switch is missing').toBeVisible({ timeout: 10000 });
+      if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click();
+      const days = main.getByRole('textbox', { name: 'Trial length in days' });
+      await expect(days, 'The trial length field did not appear').toBeVisible({ timeout: 8000 });
+      await days.fill(String(spec.trialDays)); log(`Free trial: ${spec.trialDays} day(s)`);
+    } else {
+      // NO trial: the switch must be off (the first payment is then taken at purchase)
+      const sw = main.getByRole('switch', { name: 'Free trial' });
+      if ((await seen(sw, 5000)) && (await sw.getAttribute('aria-checked')) === 'true') await sw.click();
+      const off = !(await seen(sw, 2000)) || (await sw.getAttribute('aria-checked')) !== 'true';
+      console.log(`>>> CHECK ${off ? '✅' : '❌'} Free trial is OFF`);
+      expect(off, 'The "Free trial" switch could not be turned off').toBe(true);
+    }
+    // other currencies (always manual prices for a subscription): one row each + "Accept <code> with" the named gateway
+    if (spec.otherCurrencies?.length) { await this.sellInOtherCurrencies(spec.otherCurrencies, 'manual', [], { noMode: true }); log(`Other currencies: ${spec.otherCurrencies.map((c) => `${c.code} ${c.price}`).join(', ')}`); }
+    await p.waitForTimeout(800); // the billing preview re-renders after typing
+    const preview = ((await main.getByText(/until cancell|free trial, then|\/ (every|monthly|weekly|yearly)/i).first().innerText({ timeout: 5000 }).catch(() => '')) || '').trim();
+    log(`Billing preview: ${preview || '(none)'}`);
+    // Save & Continue -> Summary
+    await main.getByRole('button', { name: SELECTORS.products.saveAndContinueBtn }).last().click({ timeout: 10000 });
+    const review = main.getByRole('heading', { name: 'Review Your Configuration' });
+    if (!(await seen(review, 15000))) {
+      const err = ((await main.getByText(/please|required|must|invalid/i).first().innerText({ timeout: 2000 }).catch(() => '')) || '').trim();
+      throw new Error(`The subscription price was not accepted${err ? `: ${err}` : ''}`);
+    }
+    const summary = ((await main.getByText(/free trial, then|until cancell|\/ ?(every|monthly|weekly|yearly)/i).first().innerText({ timeout: 5000 }).catch(() => '')) || '').trim();
+    log(`Summary: ${summary}`);
+    const wantTrial = spec.trialDays ? new RegExp(`${spec.trialDays} days? free trial`, 'i') : null;
+    const okSummary = !!summary && summary.includes(price) && (wantTrial ? wantTrial.test(summary) : !/free trial/i.test(summary));
+    console.log(`>>> CHECK ${okSummary ? '✅' : '❌'} Summary shows the price${spec.trialDays ? ` and the ${spec.trialDays}-day free trial` : ' and NO free trial'}: "${summary}"`);
+    if (/\b[a-z]+_[a-z0-9_]+\b/.test(summary)) console.log(`>>> CHECK ⚠️ Summary shows a raw value ("${summary.match(/\b[a-z]+_[a-z0-9_]+\b/)![0]}") instead of words - UI text issue`);
+    this.lastSubscription = { preview, summary, renewal: renewalText, frequency: spec.frequency, trialDays: spec.trialDays || 0 };
+    // Finish Setup saves the price (autopay: the plan is created on the gateway first, which can take a while). Do not move
+    // on until the Summary closes - one more click if it is still there, and the app's own error if it shows one
+    const finish = main.getByRole('button', { name: SELECTORS.products.finishSetupBtn });
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await finish.click({ timeout: 10000 }).catch(softFail('configureSubscription Finish Setup'));
+      if (await review.waitFor({ state: 'hidden', timeout: 45000 }).then(() => true).catch(() => false)) break;
+      const err = ((await p.getByText(/error|failed|could not|unable|invalid|not support/i).first().innerText({ timeout: 2000 }).catch(() => '')) || '').trim();
+      if (err) Logger.warn('PRODUCT', `Finish Setup: the app says "${err.slice(0, 200)}"`);
+      if (attempt === 2) {
+        await Helpers.captureDiagnosticScreenshot(p, 'subscription-finish-setup-stuck').catch(() => {});
+        throw new Error(`"Finish Setup" did not save the subscription price (still on "Review Your Configuration")${err ? `: ${err.slice(0, 160)}` : ''}`);
+      }
+      Logger.warn('PRODUCT', 'Finish Setup: still on the Summary after 45 s - clicking it again');
+    }
+    await Helpers.stepDelay(this.page);
+    await this.page.waitForLoadState('domcontentloaded');
+    await PopupHandler.dismissKnownPopups(this.page);
   }
 
   /**
@@ -676,6 +824,7 @@ export class ProductsPage {
     await Helpers.stepDelay(this.page);
     // the rest of the wizard: bumps -> rules (webhook) -> cart abandonment (Settings -> Product setup)
     await this.completeProductSetup(productName).catch((e) => Logger.warn('PRODUCT', `Product setup: ${String((e as Error).message).split('\n')[0]} - carrying on`));
+    await this.closeStrayDialogs(); // a setup pop-up left open (e.g. a failed rule) would block "Next"
     await this.clickIfVisible('Next');
     await Helpers.stepDelay(this.page);
     await this.clickIfVisible('Back to My Products');
@@ -785,9 +934,12 @@ export class ProductsPage {
     if (!isTestAccount() && (cfg as any).onUserAccount === false) { Logger.info('PRODUCT', 'Product setup skipped on the User account (Settings -> Product setup)'); return; }
     const p = this.page;
     const res: string[] = [];
-    if (cfg.bumps && (await this.openSection('Bump'))) { await this.capped('Bump', 4 * 60000, () => this.createBumps(cfg)); await this.nextInPane(); res.push('bumps ✓'); await Helpers.captureDiagnosticScreenshot(p, `setup-bump-${productName}`).catch(() => {}); }
-    const anyUrl = !!(cfg.webhookUrl || cfg.webhooks.purchase || cfg.webhooks.cartAbandon || cfg.webhooks.optin);
-    if (cfg.rules && anyUrl && (await this.openSection('Set Rules'))) { await this.capped('Set Rules', 4 * 60000, () => this.setRules(cfg)); await this.nextInPane(); res.push('rules ✓'); await Helpers.captureDiagnosticScreenshot(p, `setup-rules-${productName}`).catch(() => {}); }
+    // an AUTOPAY subscription (Stripe bills it as a recurring plan): the app lists no one-time bumps for it -> no bumps
+    const autopay = !!this.lastSubscription && /automatic/i.test(this.lastSubscription.renewal);
+    if (cfg.bumps && autopay) Logger.info('PRODUCT', 'Bumps skipped: automatic-renewal (autopay) subscription - the app offers no one-time bumps on it');
+    if (cfg.bumps && !autopay && (await this.openSection('Bump'))) { await this.capped('Bump', 4 * 60000, () => this.createBumps(cfg)); await this.nextInPane(); res.push('bumps ✓'); await Helpers.captureDiagnosticScreenshot(p, `setup-bump-${productName}`).catch(() => {}); }
+    const anyUrl = !!(cfg.webhookUrl || cfg.webhooks.purchase || cfg.webhooks.cartAbandon || cfg.webhooks.optin || (this.lastSubscription && cfg.webhooks.subscription));
+    if (cfg.rules && anyUrl && (await this.openSection('Set Rules'))) { await this.capped('Set Rules', 4 * 60000, () => this.setRules(cfg)); await this.closeStrayDialogs(); await this.nextInPane(); res.push('rules ✓'); await Helpers.captureDiagnosticScreenshot(p, `setup-rules-${productName}`).catch(() => {}); }
     else if (cfg.rules && !anyUrl) Logger.warn('PRODUCT', 'Rules skipped: no webhook URL set (Settings -> Product setup)');
     if (cfg.cartAbandonment && (await this.openSection('Email'))) { await this.capped('Email', 60000, () => this.activateCartAbandonment()); await this.nextInPane(); res.push('cart abandonment ✓'); await Helpers.captureDiagnosticScreenshot(p, `setup-email-${productName}`).catch(() => {}); }
     Logger.info('PRODUCT', `Product setup for "${productName}": ${res.join(', ') || 'nothing done'}`);
@@ -891,7 +1043,10 @@ export class ProductsPage {
       // without a bump the wizard will not go on ("Select at least one bump offer, or turn bump offers off"):
       // turn bump offers OFF for this product and carry on (the run's bumps belong on the FE checkout) - ask only if that fails
       let off = false;
-      if (await enable.isVisible().catch(() => false)) { await enable.uncheck({ timeout: 8000 }).catch(softFail('ProductsPage.ts:894 uncheck { timeout: 8000 }')); await p.waitForTimeout(800); off = !(await enable.isChecked().catch(() => true)); }
+      if (await enable.isVisible().catch(() => false)) {
+        await enable.uncheck({ timeout: 8000 }).catch(softFail('ProductsPage.ts:894 uncheck { timeout: 8000 }')); await p.waitForTimeout(800);
+        // a switch that ignores uncheck(): click it once while it still reads as on
+        if (await enable.isChecked().catch(() => false)) { await enable.click({ force: true, timeout: 8000 }).catch(softFail('bump offers switch click')); await p.waitForTimeout(800); } off = !(await enable.isChecked().catch(() => true)); }
       if (off) Logger.warn('PRODUCT', `None of this run's bumps (${ProductsPage.runBumps.join(', ')}) could be attached here - bump offers turned OFF for this product.`);
       else await waitForManualStep(p, 'Select a bump offer', `Under "Select bump offers", tick ${ProductsPage.runBumps.map((n) => `"${n}"`).join(' and ')} (or turn bump offers off), then press Continue.`, async () => (await selectedCount()) > 0 || !(await enable.isChecked().catch(() => true)));
     }
@@ -907,11 +1062,23 @@ export class ProductsPage {
   private async setRules(cfg: ProductSetup) {
     const p = this.page;
     const events: [boolean, RegExp, string, string][] = [[cfg.triggers.purchase, /purchased/i, 'Product purchased', webhookFor(cfg, 'purchase')],
-      [cfg.triggers.cartAbandon, /abandon/i, 'Cart abandonment', webhookFor(cfg, 'cartAbandon')], [cfg.triggers.optin, /opts? ?-?in|optin|subscri|lead|sign ?up|form submit/i, 'Opt-in', webhookFor(cfg, 'optin')]];
+      [cfg.triggers.cartAbandon, /abandon/i, 'Cart abandonment', webhookFor(cfg, 'cartAbandon')], [cfg.triggers.optin, /^(?!.*subscription).*(opts? ?-?in|optin|subscri|lead|sign ?up|form submit)/i, 'Opt-in', webhookFor(cfg, 'optin')]];
+    // a SUBSCRIPTION product: purchase + every subscription event -> the subscription URL (e.g. the Google Sheet's Apps Script),
+    // so the subscription tests can read each event back from the sheet
+    const subUrl = (cfg.webhooks && cfg.webhooks.subscription) || '';
+    if (this.lastSubscription && subUrl && cfg.triggers.subscription !== false) {
+      events[0][3] = subUrl;
+      const subEvents: [RegExp, string][] = [[/^\s*subscription is renewed\s*$/i, 'Subscription renewed'], [/^\s*subscription payment fails\s*$/i, 'Subscription payment fails'],
+        [/^\s*subscription is cancelled\s*$/i, 'Subscription cancelled'], [/^\s*subscription is paused\s*$/i, 'Subscription paused'],
+        [/^\s*subscription is resumed\s*$/i, 'Subscription resumed'], [/^\s*subscription expires or completes\s*$/i, 'Subscription expires']];
+      if (this.lastSubscription.trialDays) subEvents.push([/^\s*free trial converts to paid\s*$/i, 'Trial converts'], [/^\s*free trial is ending\s*$/i, 'Trial ending']);
+      for (const [re, label] of subEvents) events.push([true, re, label, subUrl]);
+    }
     for (const [on, when, label, url] of events) {
       if (!on) continue;
       if (!url) { Logger.warn('PRODUCT', `Rules: no webhook URL for "${label}" - skipped`); continue; }
-      const add = this.pane().getByRole('button', { name: /Set Product Rules|Add (a )?rule|New rule/i }).first();
+      // the wizard's panel, or (a product's edit page, no wizard "Next") the main area
+      const add = this.pane().getByRole('button', { name: /Set Product Rules|Add (a )?rule|New rule/i }).or(p.locator('main').getByRole('button', { name: /Set Product Rules|Add (a )?rule|New rule/i })).first();
       if (!(await this.seen(add, 6000))) { Logger.warn('PRODUCT', 'Rules: no "Set Product Rules" button'); return; }
       await add.click({ timeout: 8000 }).catch(softFail('ProductsPage.ts:916 click { timeout: 8000 }'));
       const title = p.getByText(/Create automation rule|Set rules to your product/i).last();
@@ -936,6 +1103,20 @@ export class ProductsPage {
       const closed = await title.waitFor({ state: 'hidden', timeout: 10000 }).then(() => true).catch(() => false);
       Logger.info('PRODUCT', closed ? `Rule saved: ${label} -> ${url}` : `Rule "${label}": the pop-up did not close (check the fields)`);
       if (!closed) await closeIt();
+    }
+  }
+
+  /** Closes any pop-up left open over the wizard (a rule / bump dialog after an error): its Close / Cancel button, else Escape. */
+  private async closeStrayDialogs() {
+    const p = this.page;
+    for (let i = 0; i < 3; i++) {
+      const dlg = p.locator('[role="dialog"], [id^="headlessui-dialog-panel"]').filter({ visible: true }).last();
+      if (!(await seen(dlg, 800))) return;
+      const btn = dlg.getByRole('button', { name: /^\s*(Close|Cancel)\s*$/i }).last();
+      if (await btn.isVisible().catch(() => false)) await btn.click({ timeout: 5000 }).catch(softFail('closeStrayDialogs Close'));
+      else await p.keyboard.press('Escape').catch(() => { /* nothing to close */ });
+      await p.waitForTimeout(700);
+      Logger.info('PRODUCT', 'Closed a pop-up that was left open');
     }
   }
 
@@ -1008,7 +1189,7 @@ export class ProductsPage {
    *   auto-visitor : nothing else to pick (each visitor sees their local currency)
    * The bump step later uses the same option (and the same currencies).
    */
-  private async sellInOtherCurrencies(list: { code: string; price: string }[], mode: CurrencyMode = 'manual', autoCodes: string[] = []) {
+  private async sellInOtherCurrencies(list: { code: string; price: string }[], mode: CurrencyMode = 'manual', autoCodes: string[] = [], o: { noMode?: boolean } = {}) {
     const p = this.page;
     const sw = p.getByRole('switch', { name: /Sell in other currencies/i });
     await sw.waitFor({ state: 'visible', timeout: 15000 });
@@ -1021,7 +1202,7 @@ export class ProductsPage {
       mode = 'manual';
       if (!list.length) list = [{ code: 'USD', price: '1' }, { code: 'EUR', price: '1' }].filter((c) => c.code !== base);
     }
-    await chooseCurrencyMode(p, mode);
+    if (!o.noMode) await chooseCurrencyMode(p, mode); // a SUBSCRIPTION has no mode choice: its other currencies are always manual prices
     if (mode === 'manual') {
       // the first currency row is usually pre-added (e.g. "UAE Dirham (AED)") - it is changed, not left as AED
       await this.acceptBaseCurrency('INR'); // INR pricing: SB Cashfree + SB Razorpay (when the screen has "Accept INR with")

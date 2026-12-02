@@ -280,15 +280,20 @@ export class AffiliateVendor {
       .or(row.locator('[title="Approve" i], [aria-label="Approve" i], .bg-emerald-500')).first();
     await tick.waitFor({ state: 'visible', timeout: 10000 });
     await tick.click({ timeout: 10000 });
-    const dlg = p.getByRole('dialog').filter({ hasText: /Approve or deny this affiliate|Approve Affiliate and Products/i }).first()
-      .or(p.locator('div').filter({ hasText: /^(Approve or deny this affiliate|Approve Affiliate and Products)/ }).first());
-    await dlg.first().waitFor({ state: 'visible', timeout: 15000 });
+    // wait for the dialog's heading: a div/.or() match can resolve to Headless UI's hidden portal wrapper
+    const dlg = p.getByRole('heading', { name: /Approve or deny this affiliate|Approve Affiliate and Products/i }).first();
+    await dlg.waitFor({ state: 'visible', timeout: 15000 });
     const cb = p.getByRole('checkbox', { name: new RegExp(this.cfg.productName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first();
     if (await cb.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false) && !(await cb.isChecked().catch(() => true))) await cb.check();
     const approveBtn = p.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true })
       .or(p.getByRole('button', { name: /^\s*Approve\s*$/ })).last();
     await approveBtn.click({ timeout: 10000 });
-    await expect(p.getByText(/Approve or deny this affiliate|Approve Affiliate and Products/i), 'The approve dialog did not close').toHaveCount(0, { timeout: 20000 });
+    // the dialog can stay open after Approve ("No products to show" + Close): close it ourselves
+    const heading = p.getByRole('heading', { name: /Approve or deny this affiliate|Approve Affiliate and Products/i });
+    const closed = await heading.first().waitFor({ state: 'hidden', timeout: 8000 }).then(() => true).catch(() => false);
+    if (!closed) await p.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click({ timeout: 10000 })
+      .catch(softFail('AffiliatePage.ts approve: Close after Approve'));
+    await expect(heading, 'The approve dialog did not close').toHaveCount(0, { timeout: 20000 });
     await p.waitForTimeout(1500);
     const after = await this.findRow(aff);
     expect(after.waiting, `${aff.name} still shows "waiting" after Approve (${after.text})`).toBe(false);

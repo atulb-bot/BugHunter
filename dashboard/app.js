@@ -267,6 +267,7 @@ const GROUPS = [
   { id: 'single', title: 'Single product', test: (n) => n.startsWith('single:') },
   { id: 'optin', title: 'Email opt-in', test: (n) => n.startsWith('optin:') },
   { id: 'split', title: 'Split test', test: (n) => n.startsWith('split:') },
+  { id: 'quizblog', title: 'Quiz & Blog', test: (n) => n.startsWith('quiz:') || n.startsWith('blog:'), intro: 'Flexi Quiz Funnel and Flexi Blogs: build a quiz / blog with different details every run, publish, visitors take the quiz, SEO and speed of the live blog. Test account.' },
   { id: 'trial', title: 'Free trial', test: (n) => n.startsWith('trial:') },
   { id: 'apps', title: 'Apps', test: (n) => n.startsWith('app:'), intro: 'Flexi apps (FlexiProof, FlexiViral): each opens Apps from the dashboard and launches the app. Steps are added as selectors are ready.' },
   { id: 'combo', title: 'Combined flows', test: (n) => n.startsWith('combo:'), intro: 'Several features in one run, e.g. a single product with a split test and FlexiProof.' },
@@ -447,6 +448,7 @@ function listen() {
   es.addEventListener('screen', (e) => { const d = JSON.parse(e.data); if (!running || running.id !== d.id) return;
     (running.screens = running.screens || []).push(d.screen); if (view === 'dashboard') renderDash(); });
   es.addEventListener('schedule', (e) => { const d = JSON.parse(e.data); toast(`⏰ Schedule "${d.name}" started: ${d.count} flow(s)`); desktopNotify('⏰ Scheduled run started', `${d.name}: ${d.count} flow(s)`, 'ok'); });
+  es.addEventListener('subs-due', (e) => { if (typeof subsOnDue === 'function') subsOnDue(JSON.parse(e.data)); });
   es.addEventListener('queue', (e) => { const d = JSON.parse(e.data); queueItems = d.items || []; if (d.error) toast(d.error); syncQuick(); renderRunBar(); });
   es.addEventListener('summary', (e) => { const d = JSON.parse(e.data); if (running && running.id === d.id) {
       running.summary = d.summary;
@@ -1146,6 +1148,8 @@ const VIEWS = {
   reports: ['Reports', 'Daily reports, pass rates and the most common failures'],
   scripts: ['Custom Scripts', 'Import, write and run your own scenarios'],
   bugs: ['Bug Sheet', 'Bugs found while testing: steps, screenshots, open / closed, PDF'],
+  wlaudit: ['White label audit', 'The latest white-label branding audit: verdict, every bug with evidence, apps, domains, emails, banners'],
+  subs: ['Subscriptions', 'Subscriptions to check later: renewal day, emails, pause / resume, grace period - with reminders'],
   schedules: ['Schedules', 'Run flows automatically at a set time (e.g. a nightly regression)'],
   shift: ['Shift Report', 'End of shift: your runs and bugs as a report file for your team lead'],
   team: ['Team Dashboard', 'Import your team\'s shift reports and see the team\'s analysis'],
@@ -1162,12 +1166,12 @@ const NAV = [
   { id: 'run', views: ['run', 'dashboard', 'scripts', 'schedules'] },
   { id: 'assistant', views: ['assistant'] },
   { id: 'qa', views: ['qa', 'qacases', 'qasuites', 'qasupport', 'qareport'] },
-  { id: 'results', views: ['results', 'reports'] },
+  { id: 'results', views: ['results', 'reports', 'subs', 'wlaudit'] },
   { id: 'bugs', views: ['bugs'] },
   { id: 'team', views: ['shift', 'team'] },
   { id: 'settings', views: ['settings'] },
 ];
-const SUBNAV = { run: 'Run a flow', dashboard: 'Overview', scripts: 'Custom scripts', schedules: 'Schedules', results: 'Runs', reports: 'Reports', qa: 'Bugs', qacases: 'Test cases', qasuites: 'Suites', qasupport: 'Support & MCP', qareport: 'Report & knowledge', shift: 'My shift', team: 'Team dashboard' };
+const SUBNAV = { run: 'Run a flow', dashboard: 'Overview', scripts: 'Custom scripts', schedules: 'Schedules', results: 'Runs', reports: 'Reports', subs: 'Subscriptions', wlaudit: 'White label audit', qa: 'Bugs', qacases: 'Test cases', qasuites: 'Suites', qasupport: 'Support & MCP', qareport: 'Report & knowledge', shift: 'My shift', team: 'Team dashboard' };
 const sectionOf = (v) => NAV.find((g) => g.views.includes(v)) || NAV[0];
 function renderSubnav() {
   const g = sectionOf(view), el = $('subnav'); if (!el) return;
@@ -1198,6 +1202,8 @@ function setView(v) {
   if (view === 'team') { renderTeam(); loadTeam().then(renderTeam); }
   if (view === 'scripts') { loadImported().then(renderScripts); renderScripts(); }
   if (view === 'bugs') { renderBugs(); loadBugs().then(renderBugs); }
+  if (view === 'subs' && typeof renderSubs === 'function') { renderSubs(); loadSubs().then(renderSubs); }
+  if (view === 'wlaudit' && typeof renderWlAudit === 'function') { renderWlAudit(); loadWlAudit().then(renderWlAudit); }
   window.scrollTo({ top: 0 });
 }
 document.addEventListener('click', (e) => {
@@ -1534,10 +1540,12 @@ function renderSettings() {
       <div class="setrow"><div><b>Product purchase URL</b><small>Google Sheets / Pabbly / Zapier webhook for purchases.</small></div><input type="text" id="psUrlP" class="search" style="width:340px" placeholder="https://hooks.zapier.com/hooks/catch/..."></div>
       <div class="setrow"><div><b>Cart abandonment URL</b><small>A different URL for abandoned carts (empty = the default below).</small></div><input type="text" id="psUrlC" class="search" style="width:340px" placeholder="https://connect.pabbly.com/workflow/sendwebhookdata/..."></div>
       <div class="setrow"><div><b>Opt-in URL</b><small>For opt-ins (empty = the default below).</small></div><input type="text" id="psUrlO" class="search" style="width:340px" placeholder="https://script.google.com/macros/s/.../exec"></div>
+      <div class="setrow"><div><b>Subscription events URL</b><small>Subscription products: one rule per event (renewed, payment fails, cancelled, paused, resumed, expires, trial events) sends here - e.g. your Google Sheet's Apps Script /exec URL.</small></div><input type="text" id="psUrlS" class="search" style="width:340px" placeholder="https://script.google.com/macros/s/.../exec"></div>
+      <div class="setrow"><div><b>Sheet link (checks)</b><small>The Google Sheet those webhooks write to (Share: anyone with the link can view). The subscription tests read it to confirm each event arrived.</small></div><input type="text" id="psSheet" class="search" style="width:340px" placeholder="https://docs.google.com/spreadsheets/d/.../edit?gid=..."></div>
       <div class="setrow"><div><b>Default URL</b><small>Used for any event above that has no URL of its own.</small></div><input type="text" id="psUrl" class="search" style="width:340px" placeholder="https://..."></div>
       <div class="setrow"><div><b>Rules</b><small>One webhook rule per event.</small></div><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <label class="check" style="margin:0"><input type="checkbox" id="psPurchase"> Product purchase</label><label class="check" style="margin:0"><input type="checkbox" id="psCart"> Cart abandonment</label>
-        <label class="check" style="margin:0"><input type="checkbox" id="psOptin"> Opt-ins</label>${tog('psRules', true)}</span></div>
+        <label class="check" style="margin:0"><input type="checkbox" id="psOptin"> Opt-ins</label><label class="check" style="margin:0"><input type="checkbox" id="psSubEv"> Subscription events</label>${tog('psRules', true)}</span></div>
       <div class="setrow"><div><b>Cart abandonment</b><small>Turned on in the last step of the wizard.</small></div>${tog('psCartOn', true)}</div>
       <div class="setrow" style="display:block"><div><b>Gateway accounts</b><small>Type the account name (as shown on Payment Integrations) of each gateway the tests should use. <b>Leave a box empty and that gateway is not used.</b></small></div>
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px">
@@ -1620,16 +1628,16 @@ function renderSettings() {
   if (API !== null) api('/api/product-setup').then((r) => r.json()).then((d) => {
     const t = d.triggers || { purchase: true, cartAbandon: true, optin: true };
     $('psOn').checked = d.enabled !== false; $('psUser').checked = d.onUserAccount !== false; $('psBumps').checked = d.bumps !== false; $('psRules').checked = d.rules !== false; $('psCartOn').checked = d.cartAbandonment !== false;
-    $('psPrice').value = d.bumpPrice || '1'; $('psUrl').value = d.webhookUrl || ''; const w = d.webhooks || {}; $('psUrlP').value = w.purchase || ''; $('psUrlC').value = w.cartAbandon || ''; $('psUrlO').value = w.optin || ''; $('psPurchase').checked = t.purchase !== false; $('psCart').checked = t.cartAbandon !== false; $('psOptin').checked = t.optin !== false;
+    $('psPrice').value = d.bumpPrice || '1'; $('psUrl').value = d.webhookUrl || ''; const w = d.webhooks || {}; $('psUrlP').value = w.purchase || ''; $('psUrlC').value = w.cartAbandon || ''; $('psUrlO').value = w.optin || ''; $('psPurchase').checked = t.purchase !== false; $('psCart').checked = t.cartAbandon !== false; $('psOptin').checked = t.optin !== false; $('psUrlS').value = w.subscription || ''; $('psSheet').value = d.sheetUrl || ''; $('psSubEv').checked = t.subscription !== false;
     const ls = d.lessons || {}; $('psLessons').value = ls.count || ''; $('psLessonUrls').value = (ls.urls || []).join('\n');
     const g = d.gatewayAccounts || { stripe: 'Atul_testing', cashfree: 'SB Cashfree' }; $('psGs').value = g.stripe || ''; $('psGr').value = g.razorpay || ''; $('psGc').value = g.cashfree || ''; $('psGp').value = g.paddle || '';
     $('psNote').textContent = d.webhookUrl || w.purchase || w.cartAbandon || w.optin ? '' : 'No webhook URL yet - rules are skipped until you add one.';
   }).catch(() => {});
   $('psSave').onclick = async () => {
     const body = { onUserAccount: $('psUser').checked, enabled: $('psOn').checked, bumps: $('psBumps').checked, bumpPrice: $('psPrice').value, rules: $('psRules').checked, webhookUrl: $('psUrl').value.trim(),
-      webhooks: { purchase: $('psUrlP').value.trim(), cartAbandon: $('psUrlC').value.trim(), optin: $('psUrlO').value.trim() },
+      webhooks: { purchase: $('psUrlP').value.trim(), cartAbandon: $('psUrlC').value.trim(), optin: $('psUrlO').value.trim(), subscription: $('psUrlS').value.trim() }, sheetUrl: $('psSheet').value.trim(),
       gatewayAccounts: { stripe: $('psGs').value.trim(), cashfree: $('psGc').value.trim(), razorpay: $('psGr').value.trim(), paddle: $('psGp').value.trim() }, // empty = not used
-      triggers: { purchase: $('psPurchase').checked, cartAbandon: $('psCart').checked, optin: $('psOptin').checked }, cartAbandonment: $('psCartOn').checked,
+      triggers: { purchase: $('psPurchase').checked, cartAbandon: $('psCart').checked, optin: $('psOptin').checked, subscription: $('psSubEv').checked }, cartAbandonment: $('psCartOn').checked,
       lessons: { count: Math.max(0, parseInt($('psLessons').value, 10) || 0), urls: $('psLessonUrls').value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) } };
     const bad = body.lessons.urls.find((u) => !/^https?:\/\/\S+$/.test(u));
     if (bad) { toast(`Lesson video URL must start with http:// or https:// - "${bad.slice(0, 60)}"`); return; }

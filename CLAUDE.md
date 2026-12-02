@@ -60,6 +60,10 @@ Read `COMMANDS.md` for every script and what it does.
   speed / caching / Meta Pixel investigation of published pages (first-visit + 8 ad-style visits with fresh fbclid, headers incl.
   cf-cache-status / cookies / server-timing, <head> size, inline CSS, blocking scripts, pixel position, 3 fresh-browser runs) ->
   report in the team format (Reported by / Issue / Observation / testing side / escalate). Public URLs only; ticket redacted.
+  **Crawler / verification check** (`agent/qa/crawlcheck.mts`, `page_check` field `find` / CLI `--find "<text or phone>"`, or phone numbers
+  picked from a verification / Google Ads ticket): raw HTML as Chrome / Googlebot / AdsBot-Google, the text without JavaScript, tel: /
+  WhatsApp links, visible or hidden on desktop + mobile, robots.txt / X-Robots-Tag / meta robots (noindex), domain root. Phone numbers go
+  to the model masked (last 4 digits).
   **Learning** (`agent/qa/learn.mts`): a profile learned from approved / edited / rejected cases, BugHunter choices, runs,
   bug sheets and product knowledge, added to every AI prompt; rebuilt automatically (server.js `scheduleLearn`), product
   knowledge re-discovered when older than N days (QA Lab -> Report & knowledge). No model is re-trained.
@@ -87,6 +91,11 @@ Read `COMMANDS.md` for every script and what it does.
   a gateway is used **only if its account name is filled in**; empty = never searched or switched on.
   Defaults if never saved: Stripe "Atul_testing" + Cashfree "SB Cashfree". Find providers by exact
   account name or gateway logo — **never "the first one"**.
+- **Minimum charge (Stripe / Paddle):** "amount must convert to at least 50 cents" - below it the Stripe card form never loads.
+  `utils/min-charge.ts` raises any price a test types (product, subscription, bump, other-currency row, course) that is below
+  the minimum (INR 50, USD/EUR 0.50, ...) when a card gateway can charge it; prices at/above it (50, 100, USD 1) are never changed,
+  INR via Cashfree / Razorpay keeps ₹1. With a free trial the first payment is only the bumps, so bumps must clear it too.
+  `MIN_CHARGE=off` disables it for one run.
 - **Multi-currency:** automatic conversion ("Automatic: choose currencies" / "visitor's currency") only
   when the product's main price is **USD**; an INR product uses **Manual** (USD + EUR prices).
   Per currency: INR → Cashfree / Razorpay; USD / EUR → Stripe / Paddle (whichever are named).
@@ -99,7 +108,7 @@ Read `COMMANDS.md` for every script and what it does.
 - **Every buyer in affiliate tests is a brand-new browser** with an empty storageState
   (`browser.newContext({ storageState: { cookies: [], origins: [] } })`), or it inherits the saved session.
 - **Never commit or share personal files:** my-details.json, affiliate-accounts.json, product-setup.json, whitelabel-account.json,
-  mcp-accounts.json, notify-email.json, edition.json, dashboard/team-sync.json, dashboard/team-data/, dashboard/outbox/, dist/, dashboard/.auth/, dashboard/runs/, dashboard/bugs/, qa-data/, state/, created_accounts.csv, and the wallpaper
+  mcp-accounts.json, notify-email.json, edition.json, dashboard/team-sync.json, dashboard/subscriptions.json, WhiteLabel_Audit/, dashboard/team-data/, dashboard/outbox/, dist/, dashboard/.auth/, dashboard/runs/, dashboard/bugs/, qa-data/, state/, created_accounts.csv, and the wallpaper
   videos in dashboard/wallpapers/.
 
 ## How to check a change

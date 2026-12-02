@@ -63,7 +63,7 @@
   .btn.stopall { border-color: rgba(255,107,107,.55); color: var(--fail); background: transparent; padding: 7px 14px; }
   .btn.primary { background: var(--sky); border-color: var(--sky); color: #0E1631; padding: 7px 16px; }
   .view { display: none; padding: 0 28px 40px; flex-direction: column; gap: 18px; }
-  body[data-view="dashboard"] #dashView, body[data-view="cases"] #casesView, body[data-view="results"] #resultsView, body[data-view="settings"] #settingsView, body[data-view="scripts"] #scriptsView, body[data-view="bugs"] #bugsView, body[data-view="shift"] #shiftView, body[data-view="team"] #teamView, body[data-view="schedules"] #schedView { display: flex; animation: rise .4s var(--ease); }
+  body[data-view="dashboard"] #dashView, body[data-view="cases"] #casesView, body[data-view="results"] #resultsView, body[data-view="settings"] #settingsView, body[data-view="scripts"] #scriptsView, body[data-view="bugs"] #bugsView, body[data-view="shift"] #shiftView, body[data-view="team"] #teamView, body[data-view="schedules"] #schedView, body[data-view="subs"] #subsView, body[data-view="wlaudit"] #wlauditView { display: flex; animation: rise .4s var(--ease); }
   body:not([data-view="run"]) .grid { display: none !important; }
   body:not([data-view="run"]) #burger { display: none; }
 
@@ -1363,3 +1363,8 @@ body[data-view="teamlive"] #teamliveView { display: flex; flex-direction: column
 .as-title span { color: var(--muted); font-size: 12px; opacity: 0; transition: opacity .15s; }
 .as-title:hover { background: var(--surface-3, rgba(255,255,255,.06)); } .as-title:hover span { opacity: 1; }
 .as-ren-input { height: 30px; padding: 4px 8px; font-size: 13px; width: 100%; max-width: 320px; }
+
+/* white label audit report tables */
+.wla-t { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.wla-t th, .wla-t td { border: 1px solid var(--edge); padding: 5px 8px; text-align: left; vertical-align: top; }
+.wla-t th { background: rgba(127,127,127,.08); }

@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { atLeastMinCharge } from './min-charge';
 import * as path from 'path';
 import { Browser, BrowserContext, Page, expect } from '@playwright/test';
 import { Logger } from './logger';
@@ -51,7 +52,7 @@ export async function ensureAffiliateProduct(browser: Browser, cfg: AffiliateCon
       const ctx = new TestContext('regular');
       const base = FlowReporter.keep('affBase', () => generateAlphaNumericId(6));
       const projectName = FlowReporter.keep('affProject', () => generateProjectName('QA') + ` ${base} Affiliate Project`);
-      const price = cfg.price || '1';
+      const price = atLeastMinCharge(cfg.price || '1', 'INR', 'Affiliate product price'); // Stripe refuses tiny amounts
       const product: ProductConfig = { key: 'FE', productName: `QA ${base} Affiliate FE`, salesPageName: 'FE Sales', checkoutPageName: 'FE Checkout', price };
       flow.bind(ctx as any);
       const projects = new ProjectsPage(page, ctx), products = new ProductsPage(page, ctx), pages = new FunnelPage(page, ctx), builder = new FunnelBuilderPage(page, ctx);

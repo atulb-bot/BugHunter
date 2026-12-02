@@ -422,7 +422,12 @@ export class PaymentPage {
     const THANKS = /thank\s*you|thanks\b|order\s*(is\s*)?confirmed|congratulations|purchase\s*(is\s*)?complete|payment\s*(was\s*)?successful|welcome\s*aboard|you('|’)re\s*in\b/i;
     const started = Date.now();
     let quietSince = 0;
+    // the Thank You page's own published address (when the test knows it): that page can carry a template button
+    // like "Click Here to Get Access", which would otherwise look like an upsell offer
+    const tyUrl = String((this.context as any).thankYouUrl || '');
+    const samePage = (a: string, b: string) => { try { const x = new URL(a), y = new URL(b); return x.host === y.host && x.pathname.replace(/\/$/, '') === y.pathname.replace(/\/$/, ''); } catch { return false; } };
     while (Date.now() - started < 30000) {
+      if (tyUrl && samePage(livePage.url(), tyUrl)) return 'thank-you';
       if (await checkoutFormBox(livePage).isVisible().catch(() => false)) return 'checkout';
       const offer =
         (await livePage.getByRole('link', { name: /click here to get access/i }).first().isVisible().catch(() => false)) ||

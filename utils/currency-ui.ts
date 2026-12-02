@@ -3,6 +3,7 @@ import { Logger } from './logger';
 import { waitForManualStep } from './manual-assist';
 import { seen } from './wait';
 import { softFail } from './soft';
+import { currenciesAtLeastMin } from './min-charge';
 
 /**
  * Other-currency prices (product price AND bump pricing). Each currency is a ROW holding a currency dropdown
@@ -79,6 +80,7 @@ export async function setManualCurrencyPrices(p: Page, list: { code: string; pri
     return;
   }
   const sec = currencySection(p);
+  list = currenciesAtLeastMin(list, 'Other-currency price'); // below the card gateway minimum -> raised; others unchanged
   for (const [i, c] of list.entries()) {
     const code = c.code.toUpperCase();
     try {

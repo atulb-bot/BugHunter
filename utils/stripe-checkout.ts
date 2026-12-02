@@ -37,15 +37,31 @@ export function newBuyer(): Buyer {
  */
 export async function payOnStripeCheckout(page: Page, buyer: Buyer, card = TEST_CARD): Promise<void> {
   const start = page.url();
+  for (let attempt = 1; ; attempt++) {
   try {
     await payOnStripeCheckoutSteps(page, buyer, card);
+    return;
   } catch (err) {
+    // Stripe's own script (js.stripe.com) never downloaded - a network problem on this PC, not the app: reload the
+    // checkout and try again (up to 3 times) before asking for a manual step
+    // (the script itself, or only its card frame - both come from js.stripe.com)
+    const noStripe = /did not load/i.test(String(err instanceof Error ? err.message : err));
+    if (noStripe && attempt <= 3) {
+      const scriptOk = await page.evaluate(() => typeof (window as any).Stripe !== 'undefined').catch(() => false);
+      Logger.warn('CHECKOUT', `Stripe's ${scriptOk ? 'card frame' : 'script'} (js.stripe.com) did not load - network problem on this PC; reloading the checkout (try ${attempt}/3)`);
+      await page.waitForTimeout(5000 * attempt);
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => { /* retried below */ });
+      await page.waitForTimeout(3000);
+      continue;
+    }
     Logger.warn('CHECKOUT', `Checkout failed: ${String(err instanceof Error ? err.message : err).split('\n')[0]}`);
     const why = String(err instanceof Error ? err.message : err).split('\n')[0].slice(0, 160);
     const done = await waitForManualStep(page, 'Finish this checkout by hand',
       `The test stopped at: ${why}. Fill the form, choose Stripe, card ${card.number} / ${card.expiry} / ${card.cvc}, then Complete Order.`,
       async () => page.url() !== start && !(await checkoutFormBox(page).isVisible().catch(() => false)));
     if (!done) throw err;
+    return;
+  }
   }
 }
 
@@ -175,6 +191,8 @@ async function fillStripeCard(page: Page, card: typeof TEST_CARD) {
   const start = Date.now(), end = start + 90000;
   let number: Locator | null = null, reselected = false;
   while (Date.now() < end && !(number = await find(fields[0]))) {
+    // Stripe's script itself is missing (blocked / reset download): waiting the full 90 s will not help
+    if (Date.now() - start > 15000 && !(await page.evaluate(() => typeof (window as any).Stripe !== 'undefined').catch(() => true))) break;
     if (!reselected && Date.now() - start > 30000) {
       // Stripe's card frame sometimes never starts: choose Stripe again once
       reselected = true;
@@ -321,7 +339,17 @@ export async function fillBuyerDetails(page: Page, buyer: Buyer, opts: { waitMs?
     // the form is ready when its name or email box shows
     const end = Date.now() + waitMs;
     let ready = false;
-    while (Date.now() < end && !(ready = !!((await detailBox(page, DETAIL_FIELDS[0])) || (await detailBox(page, DETAIL_FIELDS[2]))))) await page.waitForTimeout(500);
+    // a renewal checkout (subscription "Payment link", ?renew=) shows the buyer's details READ-ONLY and already filled in
+    const prefilled = async () => {
+      const box = page.getByRole('textbox', { name: DETAIL_FIELDS[2].name }).or(page.locator(DETAIL_FIELDS[2].css)).first();
+      return (await box.isVisible().catch(() => false)) && !(await box.isEditable().catch(() => true)) && !!(await box.inputValue().catch(() => ''));
+    };
+    let locked = false;
+    while (Date.now() < end && !(ready = !!((await detailBox(page, DETAIL_FIELDS[0])) || (await detailBox(page, DETAIL_FIELDS[2]))))) {
+      if (Date.now() > end - waitMs + 3000 && (locked = await prefilled())) break;
+      await page.waitForTimeout(500);
+    }
+    if (!ready && locked) { if (!opts.quiet) Logger.info('CHECKOUT', 'Buyer details are pre-filled and locked (renewal checkout) - nothing to type'); return; }
     if (!ready) throw new Error('The checkout form (name / email boxes) did not show within 45s.');
     await page.waitForTimeout(1000); // let the form finish loading - typing earlier was sometimes wiped
   }
