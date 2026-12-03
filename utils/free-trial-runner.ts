@@ -1,4 +1,5 @@
-import { Page, test } from '@playwright/test';
+import { Page, test, expect } from '@playwright/test';
+import { isAppUrl } from './account-profile';
 import { clearFinishSignal, waitForFinishOr } from './finish-signal';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -93,6 +94,8 @@ export async function runFreeTrialFlow(page: Page, config: TestFlowConfig) {
 
   // 7. Onboarding cleanup and dashboard check
   await freeTrialPage.finishOnboarding();
+  expect(page.url(), 'The new trial account must end inside the app (not login / register)').not.toMatch(/new-login|\/login|register|signup/i);
+  expect(isAppUrl(page.url()), `The new trial account must end on the app (${page.url()})`).toBeTruthy();
 
   // 8. Single test -> keep the browser open at the dashboard. Full run -> close and continue.
   await keepBrowserOpenIfSingleRun(page);
@@ -108,7 +111,7 @@ export async function runFreeTrialFlow(page: Page, config: TestFlowConfig) {
 export async function keepBrowserOpenIfSingleRun(page: Page) {
   const override = process.env.KEEP_OPEN;
   const single = process.env.FF_TOTAL_TESTS === '1';
-  const keepOpen = override === '1' ? true : override === '0' ? false : single;
+  const keepOpen = override === '1' ? true : override === '0' ? false : single && process.env.HEADLESS !== '1'; // headless: never wait for a window nobody sees
   if (!keepOpen) return;
 
   console.log('\n=============================================================');
@@ -117,7 +120,8 @@ export async function keepBrowserOpenIfSingleRun(page: Page) {
   console.log('>>> Or press "Finish run" on the dashboard / run: npm run finish');
   console.log('=============================================================\n');
 
-  test.setTimeout(0); // no time limit while you look around
+  // headed: no time limit while you look around. Headless: nobody can close a window you can't see -> at most 30 min
+  test.setTimeout(process.env.HEADLESS === '1' ? 30 * 60 * 1000 : 0);
   clearFinishSignal();
   let closed = false;
   page.once('close', () => (closed = true));

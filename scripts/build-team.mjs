@@ -20,6 +20,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true) : undefined; };
 const OUT = path.resolve(ROOT, String(arg('out') || 'dist/team-edition'));
+// the build DELETES its output folder first: it must be a folder inside dist/ (never the repo, a parent or anything else)
+{ const DIST = path.join(ROOT, 'dist'); const rel = path.relative(DIST, OUT);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || fs.existsSync(path.join(OUT, '.git'))) { console.error(`build-team: --out must be a folder inside dist/ (got ${OUT}) - nothing was built or deleted (a git clone such as dist/team-repo is refused too).`); process.exit(1); } }
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 
 // ---------- what never goes to the team ----------

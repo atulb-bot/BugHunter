@@ -1,4 +1,5 @@
 import { Locator, Page, expect } from '@playwright/test';
+import { seen } from '../utils/wait';
 import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { waitForManualStep } from '../utils/manual-assist';
@@ -20,7 +21,7 @@ export class FlexiProofPage {
     return new FlexiProofPage(app);
   }
 
-  private async visible(l: Locator, ms: number) { return l.waitFor({ state: 'visible', timeout: ms }).then(() => true).catch(() => false); }
+  private visible(l: Locator, ms: number) { return seen(l, ms); } // the shared bounded check (utils/wait.ts)
 
   /** Creates the campaign for `project`; pages = those whose names contain one of `pageNames` (all pages when empty). */
   async createCampaign(name: string, project: string, pageNames: string[] = []) {

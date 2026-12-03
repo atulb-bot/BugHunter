@@ -29,7 +29,12 @@ export function claudeCodeVersion(): string | null {
 const SAFE_BASH = ['Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(npx tsc:*)', 'Bash(npx playwright test --list:*)'];
 const READ_TOOLS = ['Read', 'Grep', 'Glob', ...SAFE_BASH];
 const EDIT_TOOLS = [...READ_TOOLS, 'Edit', 'Write', 'MultiEdit'];
-const NEVER = ['Edit(tests/imported/**)', 'Write(tests/imported/**)', 'MultiEdit(tests/imported/**)', 'Bash(git commit:*)', 'Bash(git push:*)', 'Bash(git reset:*)', 'Bash(git checkout:*)', 'WebFetch', 'WebSearch'];
+/** personal / secret files (CLAUDE.md "never commit or share"): Claude Code may not read, search or change them in any mode.
+ *  Read(...) deny rules also apply to Grep and Glob. */
+const PRIVATE = ['./my-details.json', './affiliate-accounts.json', './product-setup.json', './whitelabel-account.json', './mcp-accounts.json', './notify-email.json',
+  './edition.json', './.env', './.env.*', './dashboard/.auth/**', './dashboard/team-sync.json', './dashboard/subscriptions.json', './qa-data/**', './state/**', './created_accounts.csv'];
+const PRIVATE_DENY = PRIVATE.flatMap((p) => [`Read(${p})`, `Edit(${p})`, `Write(${p})`]);
+const NEVER = ['Edit(tests/imported/**)', 'Write(tests/imported/**)', 'MultiEdit(tests/imported/**)', 'Bash(git commit:*)', 'Bash(git push:*)', 'Bash(git reset:*)', 'Bash(git checkout:*)', 'WebFetch', 'WebSearch', ...PRIVATE_DENY];
 // anything else (npm run, npx playwright test without --list = a live run) is not on the allowed list, so headless Claude Code refuses it
 
 export const BRIDGE_RULES = `You are running INSIDE "Flexi BugHunter", the chat of this project's QA dashboard (the person types in a web page,

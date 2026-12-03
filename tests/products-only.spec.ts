@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { expectListed, expectPagesInProject } from '../utils/checks';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { Logger } from '../utils/logger';
 import { TestContext } from '../utils/test-context';
@@ -74,6 +75,10 @@ test.describe('FlexiFunnels Products Only', () => {
       Logger.info('FLOW', `[${i + 1}/${products.length}] ✅ "${prod.productName}" configured.`);
       await productsPage.openProducts(); // back to list before next product
     }
+
+    // every product is really on Products, every page in the project
+    await expectListed(page, '/products', products.map((p) => p.productName));
+    await expectPagesInProject(page, testContext.projectUrl, FunnelPage.FUNNEL_PAGES.map((p) => p.name));
 
     // 4. Persist state so funnel-only.spec.ts (or a re-run of this spec) can
     // pick up this exact project/products without recreating them.

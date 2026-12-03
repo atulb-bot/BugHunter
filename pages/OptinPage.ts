@@ -1,4 +1,5 @@
 import { FrameLocator, Locator, Page, expect } from '@playwright/test';
+import { seen } from '../utils/wait';
 import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
@@ -35,9 +36,7 @@ export class OptinPage {
   private frame(): FrameLocator {
     return this.page.locator('iframe:not([name="fc_widget"])').first().contentFrame();
   }
-  private async visible(l: Locator, ms: number) {
-    return l.waitFor({ state: 'visible', timeout: ms }).then(() => true).catch(() => false);
-  }
+  private visible(l: Locator, ms: number) { return seen(l, ms); } // the shared bounded check (utils/wait.ts)
 
   // ------------------------------------------------------------------ 1. project
   /** Create Project WITHOUT picking a project type (the default creates the two opt-in pages). */

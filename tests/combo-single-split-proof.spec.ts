@@ -49,7 +49,7 @@ test('Single product + split test + FlexiProof', async ({ page, browser }) => {
   await flow.step('FlexiProof campaign on the project (all pages)', async () => { const fp = await FlexiProofPage.open(page); await fp.createCampaign(`Proof ${base}`, projectName); });
   await flow.step('Republish the pages + checkout (widget goes live)', async () => {
     await page.bringToFront();
-    for (const n of ['FE Sales', VARIANT, 'FE Checkout', 'Thank You']) await (builder as any).publishExistingPage(n);
+    for (const n of ['FE Sales', VARIANT, 'FE Checkout', 'Thank You']) await builder.publishExistingPage(n);
   });
   const widget: Record<string, string> = {};
   await flow.step('Widget check: FE Sales, Variant, Checkout', async () => {

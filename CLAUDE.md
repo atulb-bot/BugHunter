@@ -1,4 +1,7 @@
-# FlexiFunnels automation — project guide for Claude Code
+# BugHunter — project guide for Claude Code
+
+BugHunter = the test-automation project for the FlexiFunnels app (FlexiFunnels is the app UNDER TEST: keep its name in URLs,
+page objects and tests; "BugHunter" is this project and its dashboard).
 
 Playwright + TypeScript tests for the FlexiFunnels app (https://app.flexifunnels.com), plus a local
 dashboard (`npm run dashboard` → http://localhost:4178) to run them, watch them live and report bugs.

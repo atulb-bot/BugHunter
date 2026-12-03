@@ -30,6 +30,9 @@ function cdpArgs(): string[] {
   return [...KEEP_RUNNING, `--remote-debugging-port=${Number(process.env.PW_CDP_PORT) + Number(process.env.TEST_PARALLEL_INDEX || 0)}`, '--remote-allow-origins=*'];
 }
 
+// headless runs nobody watches: no per-action pause (faster); headed keeps 150ms so the run is watchable. SLOW_MO=n overrides
+const SLOW_MO = process.env.SLOW_MO !== undefined ? Number(process.env.SLOW_MO) || 0 : process.env.HEADLESS === '1' ? 0 : 150;
+
 export default defineConfig({
   testDir: './tests',
   timeout: 180000,
@@ -47,7 +50,7 @@ export default defineConfig({
     // Every click / fill / page load without its own timeout gives up after this, instead of blocking for the
     // whole test timeout (which specs raise to 12-180 min). 2 minutes: the app's own pop-ups / loaders can cover a
     // button for well over 30s (30s made the funnel builds fail). Manual steps (waitForManualStep) are not affected.
-    actionTimeout: 120000,
+    actionTimeout: Number(process.env.ACTION_TIMEOUT_MS) || 120000, // ACTION_TIMEOUT_MS to try a shorter one
     navigationTimeout: 120000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -64,7 +67,7 @@ export default defineConfig({
     // the run is happening. This removes the need to remember `--headed`.
     headless: process.env.HEADLESS === '1', // dashboard "Mode: Headless" sets HEADLESS=1; default shows the browser
     launchOptions: {
-      slowMo: 150, // small per-action pause so the run is actually watchable, not just a flash
+      slowMo: SLOW_MO, // small per-action pause so the run is actually watchable, not just a flash
     },
   },
   // Browsers. Only Chromium runs unless BROWSERS says otherwise, so every existing command behaves as before.
@@ -72,15 +75,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, launchOptions: { slowMo: 150, args: cdpArgs() } },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, launchOptions: { slowMo: SLOW_MO, args: cdpArgs() } },
     },
     {
       name: 'firefox',
-      use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 }, launchOptions: { slowMo: 150 } },
+      use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 }, launchOptions: { slowMo: SLOW_MO } },
     },
     {
       name: 'edge', // the Microsoft Edge installed on this computer
-      use: { ...devices['Desktop Edge'], channel: 'msedge', viewport: { width: 1440, height: 900 }, launchOptions: { slowMo: 150, args: cdpArgs() } },
+      use: { ...devices['Desktop Edge'], channel: 'msedge', viewport: { width: 1440, height: 900 }, launchOptions: { slowMo: SLOW_MO, args: cdpArgs() } },
     },
   ].filter((p) => wantedBrowsers().includes(p.name)),
 });

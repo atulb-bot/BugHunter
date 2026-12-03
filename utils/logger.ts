@@ -7,7 +7,22 @@ export class Logger {
     return message
       .replace(/([a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+)/g, '***@***.com')
       .replace(/(password["']?\s*[:=]\s*["']?)([^"'&\s]+)/gi, '$1******')
-      .replace(/\b(?:\d[ -]*?){13,16}\b/g, '************4242');
+      // only real card numbers (Luhn-valid): 13-digit timestamps / ids in URLs and names stay readable
+      .replace(/\b(?:\d[ -]*?){13,16}\b/g, (m) => (Logger.luhn(m.replace(/\D/g, '')) ? '************4242' : m));
+  }
+
+  private static luhn(d: string): boolean {
+    if (d.length < 13 || d.length > 19) return false;
+    let sum = 0;
+    for (let i = 0; i < d.length; i++) { let n = Number(d[d.length - 1 - i]); if (i % 2) { n *= 2; if (n > 9) n -= 9; } sum += n; }
+    return sum % 10 === 0;
+  }
+
+  /** An email for console output: first letter + the "+tag" (enough to find the order), domain hidden. a***+x7k2@***.com */
+  public static maskEmail(email: string): string {
+    const m = String(email || '').match(/^([^@+]*)(\+[^@]*)?@(.+)$/);
+    if (!m) return email ? '***' : '';
+    return `${m[1].slice(0, 1)}***${m[2] || ''}@***.${m[3].split('.').pop()}`;
   }
 
   public static info(tag: string, message: string): void {

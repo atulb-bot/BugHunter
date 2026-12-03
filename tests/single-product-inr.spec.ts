@@ -1,4 +1,6 @@
 import { test } from '@playwright/test';
+import { useEnv } from '../utils/scoped-env';
+import { expectThankYouUrl, expectCheckoutCurrency } from '../utils/checks';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { Logger } from '../utils/logger';
 import { TestContext } from '../utils/test-context';
@@ -15,7 +17,7 @@ import { payWithGateway } from '../utils/stripe-checkout';
 
 /** INR single product (₹1): the product uses Cashfree or Razorpay; you pay in its window.  SINGLE_GATEWAY=cashfree | razorpay */
 const GATEWAY: 'cashfree' | 'razorpay' = process.env.SINGLE_GATEWAY === 'razorpay' ? 'razorpay' : 'cashfree';
-process.env.PRODUCT_GATEWAY = GATEWAY;
+useEnv({ PRODUCT_GATEWAY: GATEWAY }); // only for this file's test
 
 /**
  * Single-product, no-funnel run: login -> create project -> create ONLY the
@@ -112,13 +114,15 @@ test.describe('FlexiFunnels Single Product (No Funnel)', () => {
     const cta = liveSalesPage.getByRole('link', { name: /click here to get access/i }).or(liveSalesPage.getByRole('button', { name: /click here to get access/i })).first();
     await cta.waitFor({ state: 'visible', timeout: 30000 }); await cta.click();
     const thankYouUrl = await payWithGateway(liveSalesPage, { name: `${testContext.customerEmail.split('@')[0]}`, email: testContext.customerEmail }, GATEWAY);
+    expectThankYouUrl(thankYouUrl, `${GATEWAY} purchase`);
+    expectCheckoutCurrency('INR');
 
     console.log('\n' + '#'.repeat(64));
     console.log('>>> ✅ INR SINGLE PRODUCT (₹1) FLOW COMPLETED SUCCESSFULLY');
     console.log(`    Project: ${projectName}`);
     console.log(`    Product: ${product.productName} (₹${product.price}, ${GATEWAY})`);
     console.log(`    Pages: ${process.env.PAGE_MODE === 'template' ? 'templates' : 'blank (built by the script)'}`);
-    console.log(`    Buyer: ${testContext.customerEmail}`);
+    console.log(`    Buyer: ${Logger.maskEmail(testContext.customerEmail)}`);
     console.log(`    Thank-you URL: ${thankYouUrl}`);
     console.log('#'.repeat(64) + '\n');
 

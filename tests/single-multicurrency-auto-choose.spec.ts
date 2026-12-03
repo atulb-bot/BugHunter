@@ -2,10 +2,10 @@
  * MULTI-CURRENCY, Automatic: choose currencies (EUR, INR): the single product flow; the product is USD 1 (automatic conversion needs a USD product).
  * Bumps follow the visitor's currency.   npm run single:multicurrency-auto-choose
  */
-process.env.PRODUCT_MULTICURRENCY = '1';
 // the buyer pays in this currency on the checkout ("Pay in INR | USD | EUR"); dashboard: Pay in
-if (!process.env.CHECKOUT_CURRENCY && 'EUR') process.env.CHECKOUT_CURRENCY = 'EUR';
 import { test } from '@playwright/test';
+import { useEnv } from '../utils/scoped-env';
+import { expectThankYouUrl, expectCheckoutCurrency } from '../utils/checks';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { Logger } from '../utils/logger';
 import { TestContext } from '../utils/test-context';
@@ -37,6 +37,9 @@ import { FlowReporter } from '../utils/flow-reporter';
  * ⚠️ This hits the live payment gateway in TEST MODE and charges a test
  * amount per README — never point this at a production gateway.
  */
+// only for this file's test (top-level writes leaked into every other spec in a full run)
+useEnv({ PRODUCT_MULTICURRENCY: '1', CHECKOUT_CURRENCY: process.env.CHECKOUT_CURRENCY || 'EUR' });
+
 test.describe('FlexiFunnels Single Product (No Funnel)', () => {
   test('Multi-currency Automatic: choose currencies (EUR, INR): single product USD 1 -> live purchase', async ({ page }) => {
     // Much shorter than the full 5-product journey: 1 product's wizard
@@ -125,8 +128,11 @@ test.describe('FlexiFunnels Single Product (No Funnel)', () => {
     let liveSalesPage = page;
     const thankYouUrl = await flow.step('Buy on the live sales page -> Thank You', async () => {
       liveSalesPage = await funnelBuilderPage.openPublishedUrl(product.salesPageName);
-      return paymentPage.completeFunnelPurchase(liveSalesPage, 'accept');
+      const url = await paymentPage.completeFunnelPurchase(liveSalesPage, 'accept');
+      expectCheckoutCurrency(process.env.CHECKOUT_CURRENCY || '');
+      return url;
     });
+    expectThankYouUrl(thankYouUrl);
     flow.completed({ 'Thank-you URL': String(thankYouUrl) });
 
     console.log('\n' + '#'.repeat(64));
@@ -134,7 +140,7 @@ test.describe('FlexiFunnels Single Product (No Funnel)', () => {
     console.log(`    Project: ${projectName}`);
     console.log(`    Product: ${product.productName} ($${product.price})`);
     console.log(`    Pages: ${process.env.PAGE_MODE === 'template' ? 'templates' : 'blank (built by the script)'}`);
-    console.log(`    Buyer: ${testContext.customerEmail}`);
+    console.log(`    Buyer: ${Logger.maskEmail(testContext.customerEmail)}`);
     console.log(`    Thank-you URL: ${thankYouUrl}`);
     console.log('#'.repeat(64) + '\n');
 

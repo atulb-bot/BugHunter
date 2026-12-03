@@ -1,4 +1,5 @@
 import { Locator, Page, expect } from '@playwright/test';
+import { seen } from '../utils/wait';
 import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { waitForManualStep } from '../utils/manual-assist';
@@ -23,14 +24,19 @@ export class FlexiViralPage {
   constructor(public app: Page) {}
 
   static async open(main: Page): Promise<FlexiViralPage> {
+    // ONLY through Apps -> Launch: the app signs in by an SSO hand-off from the main account. Never open the app's address
+    // directly (no session there, and a white-label account has its own app domain, e.g. viral.<client domain>).
     const app = await new AppsPage(main).launchApp('FlexiViral');
     await app.waitForLoadState('domcontentloaded').catch(() => {});
-    if (!/flexiviral/i.test(app.url())) await app.goto('https://flexiviral.flexifunnels.com/dashboard', { waitUntil: 'domcontentloaded' }).catch(softFail('FlexiViralPage.ts:28 goto "https://flexiviral.flexifunnels.com/das'));
+    if (/\/apps(\?|$)/.test(new URL(app.url()).pathname + new URL(app.url()).search)) {
+      throw new Error('Apps -> FlexiViral -> Launch did not open the app (still on the Apps page) - it must be opened by the SSO launch, not by its address.');
+    }
+    Logger.info('FLEXIVIRAL', `Opened by the Apps launch (SSO): ${app.url()}`);
     await PopupHandler.closeFreshChatNotifications(app);
     return new FlexiViralPage(app);
   }
 
-  private async visible(l: Locator, ms: number) { return l.waitFor({ state: 'visible', timeout: ms }).then(() => true).catch(() => false); }
+  private visible(l: Locator, ms: number) { return seen(l, ms); } // the shared bounded check (utils/wait.ts)
 
   async createContest(name: string) {
     const p = this.app;

@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { expectPagesInProject } from '../utils/checks';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { Logger } from '../utils/logger';
 import { TestContext } from '../utils/test-context';
@@ -32,6 +33,9 @@ test.describe('FlexiFunnels Working Pages Baseline', () => {
 
     // 3. Working Pages Flow (Sequential 11 Pages with random templates)
     await funnelPage.createAllFunnelPages();
+
+    // 4. Every page is really in the project
+    await expectPagesInProject(page, context.projectUrl, FunnelPage.FUNNEL_PAGES.map((p) => p.name));
 
     Logger.info('FINISH', '🎉 Verified Working Pages Flow completed with 100% success!');
   });

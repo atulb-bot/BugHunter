@@ -159,7 +159,33 @@ function typeCheck(file: string): Check {
   const errs = (r.stdout || '').split(/\r?\n/).filter((l) => l.includes(path.basename(file)) && /error TS/.test(l));
   return errs.length ? { ok: false, what: `TypeScript errors:\n${errs.map((e) => `    ${e.replace(/^.*?\(/, '(')}`).join('\n')}` } : { ok: true, what: 'TypeScript: compiles' };
 }
+/** AI-written code is EXECUTED by `playwright test --list` (it imports the spec): refuse code that could do harm on this PC first. */
+function unsafeCode(code: string): string[] {
+  const why: string[] = [];
+  const bad: [RegExp, string][] = [
+    [/child_process|\bworker_threads\b|['"`](node:)?(vm|net|dgram|cluster)['"`]/, 'imports a process / VM / network module'],
+    [/\brequire\s*\(/, 'uses require()'],
+    // import('@playwright/test').Type and the project's own files (./ ../) are fine
+    [/\bimport\s*\(\s*(?!['"`](\.\.?\/|@playwright\/test['"`]))/, 'uses a dynamic import() of a package'],
+    [/\b(fs|fsp|promises)\s*\.\s*(write\w*|append\w*|unlink\w*|rm\w*|rename\w*|copy\w*|cp\w*|mkdir\w*|chmod\w*|chown\w*|symlink\w*|link\w*|truncate\w*|createWriteStream|open\w*)\s*\(/, 'writes / deletes files (fs.)'],
+    [/(?<![.\w])(writeFileSync|writeFile|appendFileSync|appendFile|unlinkSync|unlink|rmSync|rmdirSync|renameSync|copyFileSync|createWriteStream)\s*\(/, 'writes / deletes files'],
+    [/process\.env(\.\w+|\[[^\]]+\])\s*(=(?!=)|\+=|\|\|=|\?\?=)|delete\s+process\.env|Object\.assign\(\s*process\.env/, 'changes process.env'],
+    [/\beval\s*\(/, 'uses eval()'],
+    [/\bnew\s+Function\b|(?<![.\w])Function\s*\(/, 'builds code with new Function'],
+    [/(?<![.\w])(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)\s*\(|\.\s*(execSync|execFile\w*|spawn\w*|fork)\s*\(/, 'starts a process (exec / spawn)'],
+    [/process\.(binding|dlopen|mainModule|kill|exit)\b/, 'uses low-level process functions'],
+  ];
+  for (const [re, w] of bad) if (re.test(code)) why.push(w);
+  // fetch() only to the app (APP_URL or a flexifunnels.com address)
+  for (const m of code.matchAll(/\bfetch\s*\(\s*([^,)]*)/g)) {
+    const arg = m[1].trim();
+    if (!/APP_URL/.test(arg) && !/^['"`]https?:\/\/([\w-]+\.)*flexifunnels\.com([/:'"`?]|$)/i.test(arg)) { why.push(`fetch() to an address that is not the app (${arg.slice(0, 60) || '?'})`); break; }
+  }
+  return why;
+}
 function listCheck(file: string): Check {
+  const unsafe = unsafeCode(fs.readFileSync(file, 'utf8'));
+  if (unsafe.length) return { ok: false, what: `Playwright load NOT tried - the code is not allowed to run here: ${unsafe.join('; ')}. Use the page objects and helpers instead.` };
   const r = spawnSync(process.execPath, [path.join(ROOT, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', '-c', 'generated/playwright.config.ts', '--list', path.relative(ROOT, file).replace(/\\/g, '/')], { cwd: ROOT, encoding: 'utf8' });
   const out = `${r.stdout}\n${r.stderr}`;
   const n = Number((out.match(/Total:\s*(\d+)\s*test/) || [])[1] || 0);

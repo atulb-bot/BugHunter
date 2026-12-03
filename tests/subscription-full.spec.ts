@@ -96,7 +96,7 @@ test.describe('Subscription - full test', () => {
       return { sales: await read(product.salesPageName), thankYou: await read('Thank You') };
     });
     const liveUrl = urls.sales;
-    (ctx as any).thankYouUrl = urls.thankYou; // the purchase ends on this page (it may carry a template button that looks like an offer)
+    ctx.thankYouUrl = urls.thankYou; // the purchase ends on this page (it may carry a template button that looks like an offer)
     Logger.info('FLOW', `Live: sales ${urls.sales} · Thank You ${urls.thankYou}`);
 
     const sheetBefore = sheetUrl ? await sheetRowCount(sheetUrl) : 0;

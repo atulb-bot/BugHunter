@@ -1,4 +1,4 @@
-# FlexiFunnels Playwright + TypeScript Automation Framework
+# BugHunter Playwright + TypeScript Automation Framework
 
 A production-grade, dynamic QA automation framework engineered for **[FlexiFunnels](https://app.flexifunnels.com)**.
 

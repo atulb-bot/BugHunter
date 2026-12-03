@@ -423,7 +423,11 @@ async function stopOrFinish() {
     await api('/api/finish', { method: 'POST' }).catch(() => {});
     toast('Finishing: the test closes its browser and is saved as passed');
   } else {
-    await api('/api/stop', { method: 'POST' }).catch(() => {});
+    // Stop = only this run (the queue goes on with the next flow); with flows queued, ask whether to clear them too
+    const n = queueItems.length;
+    const all = n > 0 && confirm(`${n} more flow${n === 1 ? ' is' : 's are'} queued.\n\nOK = Stop all (this run AND the queue)\nCancel = stop only this run (the queue goes on)`);
+    await api(`/api/stop${all ? '?all=1' : ''}`, { method: 'POST' }).catch(() => {});
+    if (n && !all) toast('Stopped this run - the next queued flow starts shortly');
   }
 }
 function setConn() {
@@ -484,8 +488,27 @@ function listen() {
   es.addEventListener('notify-email', (e) => { try { const d = JSON.parse(e.data); toast(d.text); } catch { /* bad event */ } });
   es.addEventListener('team-sync', (e) => { if (window.onTeamSync) window.onTeamSync(JSON.parse(e.data)); });
   es.addEventListener('flows-changed', async () => { await loadFlows(); try { scripts = await (await api('/api/scripts')).json(); } catch {} renderSideCats(); renderFlows(); if (boardMode && view === 'run') renderStage(); });
-  es.onerror = () => { $('connText').textContent = 'Reconnecting to the dashboard server…'; };
-  es.onopen = () => { $('connText').textContent = API ? 'Connected to the dashboard server' : 'Ready to run tests'; };
+  let lostConn = false;
+  es.onerror = () => { lostConn = true; $('connText').textContent = 'Reconnecting to the dashboard server…'; };
+  es.onopen = () => { $('connText').textContent = API ? 'Connected to the dashboard server' : 'Ready to run tests'; if (lostConn) { lostConn = false; resyncState(); } };
+}
+/** After the event stream reconnects: events sent while it was down are lost, so re-read runs / queue / the current run. */
+async function resyncState() {
+  try {
+    const health = await (await api('/api/health')).json();
+    ready = health.ready !== false; queueItems = health.queue || [];
+    runs = await (await api('/api/runs')).json();
+    const was = running;
+    if (health.running) {
+      if (!was || was.id !== health.running.id) { running = { ...health.running, status: 'running' }; viewing = running; dashRun = running; startTick(); }
+      else Object.assign(running, { summary: health.running.summary, screens: health.running.screens || running.screens });
+    } else if (was) {
+      running = null; stopTick();
+      try { const rec = await (await api(`/api/runs/${encodeURIComponent(was.id)}`)).json(); if (rec && rec.id) { if (viewing && viewing.id === rec.id) viewing = rec; dashRun = rec; } } catch {}
+    }
+    renderFlows(); renderStage(); renderLive(); setConn(); renderStats(); renderSideCats(); syncQuick(); renderRunBar();
+    if (view === 'dashboard') renderDash();
+  } catch { /* the next reconnect tries again */ }
 }
 
 /* ============================================================ library */
@@ -1142,7 +1165,7 @@ function downloadCsv(rows) {
 
 /* ============================================================ views (sidebar) */
 const VIEWS = {
-  dashboard: ['Automation Dashboard', 'Run, monitor and analyze your Playwright tests in real time'],
+  dashboard: ['BugHunter Dashboard', 'Run, monitor and analyze your Playwright tests in real time'],
   run: ['Run a flow', 'Pick a flow, start it and watch it run. Tick several to queue them'],
   results: ['Test Results', 'Every run, newest first'],
   reports: ['Reports', 'Daily reports, pass rates and the most common failures'],
@@ -2152,10 +2175,12 @@ applyLook();
 (function favicon() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   let link = document.querySelector('link[rel="icon"]'); if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
-  let t = 0;
+  let t = 0, lastSt = '';
   const draw = () => {
-    t += 1;
     const st = running ? (running.summary && running.summary.manual ? 'wait' : 'run') : (runs[0] && runs[0].status === 'passed' ? 'ok' : runs[0] && /failed|stopped/.test(runs[0].status) ? 'bad' : 'idle');
+    // animated only while a run is active; otherwise redrawn only when the state changes
+    if (st !== 'run' && st !== 'wait' && st === lastSt) return;
+    lastSt = st; t += 3; // ~500 ms ticks: 3 steps per frame keeps the old speed
     g.clearRect(0, 0, 64, 64);
     g.fillStyle = '#141A33'; g.beginPath(); g.roundRect ? g.roundRect(2, 2, 60, 60, 16) : g.rect(2, 2, 60, 60); g.fill();
     const rings = [[26, 14, '#3A4A86'], [18, 9.5, '#7CC4FF'], [10, 5.2, '#3DDC97']];
@@ -2167,7 +2192,7 @@ applyLook();
     if (dot) { const pulse = st === 'run' || st === 'wait' ? 1 + 0.25 * Math.sin(t / 3) : 1; g.fillStyle = dot; g.beginPath(); g.arc(50, 14, 9 * pulse, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#141A33'; g.lineWidth = 3; g.stroke(); }
     link.href = c.toDataURL('image/png');
   };
-  draw(); setInterval(draw, 160);
+  draw(); setInterval(draw, 500);
 })();
 
 /* ============================================================ desktop notifications + sound */

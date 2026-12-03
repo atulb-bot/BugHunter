@@ -1,6 +1,6 @@
 ---
 feature: Affiliate
-keywords: affiliat|commission|payout|refund window|cookie|hard.?cod|last click|first referral|last referral|customer mapping|map(ped|ping)? customer|signup url|sign-up url|buyers can promote|revoke access|custom commission|special (rate|commission)|second.?tier|kyc|referral|\bai=\d|\bpi=\d|pay by bank|mark as paid
+keywords: affiliat|commission|referral|payouts?\b|partner links?|\bjv\b|joint venture|second.?tier|customer mapping|map(ped|ping)? customers?|buyers can promote|\bai=\d|\bpi=\d
 ---
 <!--
 FEATURE GUIDE - read by BugHunter (agent/lib/guides.mts) for every AI step whose text matches the keywords above.

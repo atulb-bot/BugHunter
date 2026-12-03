@@ -27,10 +27,16 @@ const safe = (s) => String(s || 'unknown').toLowerCase().replace(/[^a-z0-9._-]+/
 const redactLine = (l) => String(l).replace(/(password|passwd|pwd|token|secret|api[_-]?key)\s*[:=]\s*\S+/gi, '$1: [hidden]').replace(/fill\('[^']*'\)/g, (m) => (/@/.test(m) ? m : "fill('[hidden]')"));
 
 // ------------------------------------------------------------------ admin: settings + receiver
+// shared-token checks: constant-time compare, and a token must be long enough to be a secret (randomBytes(18) = 24 chars).
+// Plain HTTP: the token and data travel unencrypted - outside the office network put the receiver behind HTTPS
+// (a tunnel such as Cloudflare Tunnel / ngrok, or a reverse proxy) and give the team that https:// address.
+const MIN_TOKEN = 24;
+const tokenOk = (given, want) => { const a = Buffer.from(String(given || '')), b = Buffer.from(String(want || '')); return b.length >= MIN_TOKEN && a.length === b.length && crypto.timingSafeEqual(a, b); };
+const MAX_BODY = 3e6;
 function settings() { return { enabled: false, port: 4179, token: '', folder: '', ...readJson(SETTINGS, {}) }; }
 function saveSettings(patch) {
   const next = { ...settings(), ...patch };
-  if (!next.token) next.token = crypto.randomBytes(18).toString('base64url');
+  if (!next.token || String(next.token).length < MIN_TOKEN) next.token = crypto.randomBytes(18).toString('base64url');
   fs.writeFileSync(SETTINGS, JSON.stringify(next, null, 2)); return next;
 }
 function lanAddresses() { return Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address); }
@@ -60,17 +66,17 @@ let receiver = null, folderTimer = null;
 function startReceiver(onIngest) {
   stopReceiver();
   const s = settings(); if (!s.enabled) return { running: false };
-  if (!s.token) saveSettings({});
+  if (!s.token || String(s.token).length < MIN_TOKEN) saveSettings({ token: '' }); // missing / too short = a new random token
   const token = settings().token;
   receiver = http.createServer((req, res) => {
     const done = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (req.method === 'GET' && req.url === '/health') return done(200, { ok: true, service: 'flexi-qa team receiver' });
     if (req.method !== 'POST' || req.url !== '/ingest') return done(404, { error: 'not found' });
     const auth = String(req.headers.authorization || '');
-    const given = Buffer.from(auth.replace(/^Bearer\s+/i, '')), want = Buffer.from(token);
-    if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return done(401, { error: 'bad token' });
+    if (!tokenOk(auth.replace(/^Bearer\s+/i, ''), token)) return done(401, { error: 'bad token' });
+    if (Number(req.headers['content-length'] || 0) > MAX_BODY) { done(413, { error: 'too large' }); return req.destroy(); }
     const chunks = []; let n = 0;
-    req.on('data', (c) => { n += c.length; if (n > 3e6) { done(413, { error: 'too large' }); req.destroy(); } else chunks.push(c); });
+    req.on('data', (c) => { n += c.length; if (n > MAX_BODY) { done(413, { error: 'too large' }); req.destroy(); } else chunks.push(c); });
     req.on('end', () => {
       if (res.writableEnded) return;
       try { const env = JSON.parse(Buffer.concat(chunks).toString('utf8')); ingest(env); done(200, { ok: true }); onIngest && onIngest(env); }
@@ -89,7 +95,7 @@ function importFolder(onIngest) {
   let n = 0; const done = path.join(s.folder, 'imported'); fs.mkdirSync(done, { recursive: true });
   for (const f of fs.readdirSync(s.folder).filter((x) => x.endsWith('.json'))) {
     const p = path.join(s.folder, f);
-    try { const env = JSON.parse(fs.readFileSync(p, 'utf8')); if (env.token !== s.token) continue; delete env.token; ingest(env); fs.renameSync(p, path.join(done, f)); n++; onIngest && onIngest(env); } catch { /* half-written file: next minute */ }
+    try { const env = JSON.parse(fs.readFileSync(p, 'utf8')); if (!tokenOk(env.token, s.token)) continue; delete env.token; ingest(env); fs.renameSync(p, path.join(done, f)); n++; onIngest && onIngest(env); } catch { /* half-written file: next minute */ }
   }
   return n;
 }

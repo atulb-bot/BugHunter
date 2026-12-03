@@ -1,5 +1,5 @@
 /**
- * FlexiFunnels test dashboard - local server (no extra packages needed).
+ * BugHunter dashboard - local server (no extra packages needed).
  *   npm run dashboard   ->   http://localhost:4178
  * Runs the npm test scripts from package.json, streams their output to the page,
  * and saves every run (summary + full log) in dashboard/runs/ so the page can also be
@@ -35,9 +35,18 @@ const stripAnsi = (s) => s.replace(/\x1B\[[0-9;?]*[ -/]*[@-~]/g, '');
 // echoed back per request (see the request handler) instead of '*', which let any website start runs on this PC.
 const CORS = { 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' };
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+// only the dashboard's own origin may call the API (not other local apps / dev servers on another port)
+const OWN_ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]);
 // never served as static files: saved logins (dashboard/.auth and any other dot-folder) and the personal files
-const PRIVATE_FILE = /^(my-details|affiliate-accounts|product-setup)\.json$/i;
+// (CLAUDE.md "Never commit or share"); team / outbox data folders are read only through their own API routes
+const PRIVATE_FILE = /^(my-details|affiliate-accounts|product-setup|whitelabel-account|mcp-accounts|notify-email|edition|team-sync|subscriptions|schedules)\.json$|^\.env(\..*)?$|^created_accounts\.csv$/i;
+const PRIVATE_DIR = /^dashboard[\\/](team-data|outbox|team)([\\/]|$)/i;
+/** Writes JSON atomically: a temp file in the same folder, then rename (a crash mid-write never leaves half a file). */
+function writeJsonAtomic(file, data, text) {
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${Date.now()}.tmp`);
+  try { fs.writeFileSync(tmp, text !== undefined ? text : JSON.stringify(data, null, 2)); fs.renameSync(tmp, file); }
+  catch (e) { try { fs.rmSync(tmp, { force: true }); } catch {} throw e; }
+}
 const send = (res, code, body, type = 'application/json') => {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...CORS });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
@@ -62,10 +71,27 @@ const loadIndex = () => {
   const list = readJson(indexFile, []);
   let changed = false;
   for (const r of list) if (r && !r.profile) { r.profile = profileFromLog(r.id, r.script); changed = true; }
-  if (changed) { try { fs.writeFileSync(indexFile, JSON.stringify(list.slice(0, 200), null, 2)); } catch {} }
+  if (changed) { try { writeJsonAtomic(indexFile, list.slice(0, 200)); } catch {} }
   return list;
 };
-const saveIndex = (list) => fs.writeFileSync(indexFile, JSON.stringify(list.slice(0, 200), null, 2));
+const saveIndex = (list) => writeJsonAtomic(indexFile, list.slice(0, 200));
+
+// keep the newest RUNS_KEEP runs (default 300): older <id>.json / <id>.log (+ their -screens / -media / -report folders) are
+// removed; index.json, LATEST-FAILURE.md and README.txt are never touched
+const RUNS_KEEP = Math.max(20, parseInt(process.env.RUNS_KEEP, 10) || 300);
+function pruneRuns() {
+  try {
+    const ids = [...new Set(fs.readdirSync(RUNS).map((f) => (f.match(/^(\d{4}-\d{2}-\d{2}T[\w-]+?Z)(\.json|\.log|-screens|-media|-report)$/) || [])[1]).filter(Boolean))].sort().reverse();
+    const drop = new Set(ids.slice(RUNS_KEEP).filter((id) => !(current && current.id === id)));
+    if (!drop.size) return;
+    for (const f of fs.readdirSync(RUNS)) {
+      const m = f.match(/^(\d{4}-\d{2}-\d{2}T[\w-]+?Z)(\.json|\.log|-screens|-media|-report)$/);
+      if (m && drop.has(m[1])) fs.rmSync(path.join(RUNS, f), { recursive: true, force: true });
+    }
+    const list = readJson(indexFile, []); const kept = list.filter((r) => r && !drop.has(r.id));
+    if (kept.length !== list.length) writeJsonAtomic(indexFile, kept.slice(0, 200));
+  } catch (e) { console.warn(`runs cleanup: ${e.message}`); }
+}
 
 // ---------------------------------------------------------------- output parsing
 function newSummary() {
@@ -153,7 +179,7 @@ function startRun(script, options) {
   let runScript = script;
   try {
     const card = (JSON.parse(fs.readFileSync(FLOWS_FILE, 'utf8')).flows || {})[script];
-    if (card && card.preset && card.preset.base) { options = { ...card.preset.options, ...Object.fromEntries(Object.entries(options || {}).filter(([, v]) => v !== '' && v !== undefined && v !== null)) }; runScript = card.preset.base; }
+    if (card && card.preset && card.preset.base) { options = { ...presetOptionsOf(card.preset.options), ...Object.fromEntries(Object.entries(options || {}).filter(([, v]) => v !== '' && v !== undefined && v !== null)) }; runScript = card.preset.base; }
   } catch {}
   const id = new Date().toISOString().replace(/[:.]/g, '-');
   const env = { ...process.env, FORCE_COLOR: '0', PW_CDP_PORT: String(CDP_PORT), DASHBOARD_RUN_ID: id };
@@ -259,7 +285,7 @@ function startRun(script, options) {
                      seconds: Math.round((Date.now() - run.started) / 1000), setupRan: needSetup, summary: s, log: `${id}.log` };
     record.report = archiveReport(id, run.started);
     if (status !== 'passed') s.media = archiveMedia(id, s);
-    fs.writeFileSync(path.join(RUNS, `${id}.json`), JSON.stringify(record, null, 2));
+    writeJsonAtomic(path.join(RUNS, `${id}.json`), record);
     saveIndex([{ id, script, status, started: record.started, seconds: record.seconds, passed: s.passed, failed: s.failed, problem: s.problem,
                  profile: opt.profile || 'user', workers: opt.workers, browsers: opt.browsers, report: record.report || null, ...failureOf(record) }, ...loadIndex()]);
     if (status === 'failed') setTimeout(() => { // the log file is closed by now
@@ -309,7 +335,9 @@ function startRun(script, options) {
         a.runTurn(agentHost, chatId, emit).catch((e) => { emit('progress', `error: ${e.message}`); emit('done'); });
       }
     }).catch(() => {});
-    if (!run.stopped) setTimeout(startNextQueued, 1500); else { queue = []; broadcast('queue', { items: [] }); }
+    // Stop = only this run (the queue goes on); "Stop all" cleared the queue already
+    if (!run.stopAll) setTimeout(startNextQueued, 1500); else { queue = []; broadcast('queue', { items: [] }); }
+    setTimeout(pruneRuns, 3000);
   };
 
   const runStep = (i) => {
@@ -355,7 +383,7 @@ function captureScreen(run, url, title, data) {
   if (run.screenKeys.has(key) || run.screens.length >= MAX_SCREENS) return;
   // wait for the page to settle: keep the 2nd frame seen for a new address
   run.pendingScreen = run.pendingScreen && run.pendingScreen.key === key ? run.pendingScreen : { key, n: 0 };
-  if (++run.pendingScreen.n < 3) return;
+  if (++run.pendingScreen.n < (clients.size ? 3 : 2)) return; // no page open = slower frames (see startLiveView): keep the 2nd
   run.screenKeys.add(key);
   try {
     const dir = path.join(RUNS, `${run.id}-screens`);
@@ -426,7 +454,7 @@ function startLiveView(run) {
           const shot = await call('Page.captureScreenshot', { format: 'jpeg', quality: 55 });
           const url = target ? target.url : '';
           captureScreen(run, url, target ? target.title : '', shot.data);
-          if (!lastFrame || lastFrame.data !== shot.data || lastFrame.url !== url) {
+          if (clients.size && (!lastFrame || lastFrame.data !== shot.data || lastFrame.url !== url)) {
             lastFrame = { id: run.id, data: shot.data, url, title: target ? target.title : '', worker: liveWorker, at: Date.now() };
             broadcast('frame', lastFrame);
           }
@@ -434,7 +462,8 @@ function startLiveView(run) {
       } catch {
         // browser not open yet / between tests - try again shortly
       }
-      await new Promise((r) => setTimeout(r, 700));
+      // nobody is watching (no dashboard page connected): no live frames, only a slow capture for the run's page thumbnails
+      await new Promise((r) => setTimeout(r, clients.size ? 700 : 2000));
     }
     try { if (state.ws) state.ws.close(); } catch {}
   })();
@@ -483,6 +512,19 @@ function reportRows() {
 const runOptions = (b) => ({ closeWhenDone: !!b.closeWhenDone, label: String(b.label || '').slice(0, 120), productId: b.productId, projectName: b.projectName,
   feUrl: b.feUrl, workers: b.workers, browsers: b.browsers, headless: !!b.headless, manualWait: b.manualWait, manualAssist: b.manualAssist, gateway: b.gateway,
   accountEmail: b.accountEmail, accountPassword: b.accountPassword, checkUrl: b.checkUrl, checkVisits: b.checkVisits, checkFollow: b.checkFollow, fpPages: b.fpPages, cleanupConfirm: b.cleanupConfirm, visualUpdate: b.visualUpdate, aiPrompts: b.aiPrompts, inspectProduct: b.inspectProduct, checkoutPage: b.checkoutPage, resume: !!b.resume, purchaseUrl: b.purchaseUrl, purchaseCount: b.purchaseCount, affCookie: b.affCookie, affCookieDuration: b.affCookieDuration, affHardcodeExpiry: b.affHardcodeExpiry, affNew: b.affNew, affProductId: b.affProductId, productGateway: b.productGateway, account: b.account, checkoutCurrency: b.checkoutCurrency, membershipCourse: b.membershipCourse, mockTest: b.mockTest });
+
+// A saved preset (flows.json preset.options) may only carry these run options - each is mapped to its env var by startRun.
+// Never logins / passwords, the DELETE confirmation or resume, and never raw env names (PATH, NODE_OPTIONS, npm_*, ...).
+const PRESET_KEYS = new Set(['productId', 'projectName', 'feUrl', 'workers', 'browsers', 'headless', 'manualWait', 'manualAssist', 'gateway', 'checkUrl', 'checkVisits', 'checkFollow',
+  'fpPages', 'visualUpdate', 'aiPrompts', 'inspectProduct', 'checkoutPage', 'purchaseUrl', 'purchaseCount', 'affCookie', 'affCookieDuration', 'affHardcodeExpiry', 'affNew', 'affProductId',
+  'productGateway', 'account', 'checkoutCurrency', 'membershipCourse', 'mockTest']);
+const presetValueOk = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 300 && !/[\r\n\0]/.test(v))
+  || (Array.isArray(v) && v.length <= 5 && v.every((x) => typeof x === 'string' && /^[a-z]+$/i.test(x)));
+/** Only the allowed preset keys with plain values (unknown keys / bad values are dropped). */
+function presetOptionsOf(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+  return Object.fromEntries(Object.entries(o).filter(([k, v]) => PRESET_KEYS.has(k) && presetValueOk(v)));
+}
 
 // ---------------------------------------------------------------- failure triage
 /** The first failure of a run: { at, reason } (from the flow reporter, else the first error line of its tests). */
@@ -642,7 +684,7 @@ function claudePrompt(rec, logText) {
 // ---------------------------------------------------------------- scheduled runs (dashboard/schedules.json)
 const SCHED_FILE = path.join(__dirname, 'schedules.json');
 const loadSchedules = () => readJson(SCHED_FILE, []);
-const saveSchedules = (l) => fs.writeFileSync(SCHED_FILE, JSON.stringify(l, null, 2));
+const saveSchedules = (l) => writeJsonAtomic(SCHED_FILE, l);
 function checkSchedules() {
   const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, today = now.toDateString();
   const list = loadSchedules(); let changed = false;
@@ -739,13 +781,23 @@ async function ollamaGenerate(input, name, extra) {
   return { code, source: `Ollama (${model})` };
 }
 
-function stopRun() {
-  if (!current) return false;
+/** Kills a child process and everything it started (npm -> playwright -> browsers). sync = wait for it (server exit). */
+function killTree(proc, sync = false) {
+  if (!proc || !proc.pid || proc.exitCode !== null) return;
+  if (isWin) {
+    const args = ['/pid', String(proc.pid), '/T', '/F'];
+    try { if (sync) require('child_process').spawnSync('taskkill', args, { stdio: 'ignore', windowsHide: true, timeout: 10000 }); else spawn('taskkill', args, { stdio: 'ignore', windowsHide: true }).on('error', () => {}); } catch {}
+  } else { try { process.kill(-proc.pid, 'SIGTERM'); } catch { try { proc.kill('SIGTERM'); } catch {} } }
+}
+/** Stops the current run. The queue goes on with the next flow, unless all = true ("Stop all": the queue is cleared too). */
+function stopRun(all = false) {
+  if (all && queue.length) { queue = []; broadcast('queue', { items: [] }); }
+  if (!current) return all;
   current.stopped = true;
+  if (all) current.stopAll = true;
   const proc = current.proc;
   if (!proc || !proc.pid) return true;
-  if (isWin) spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F']);
-  else { try { process.kill(-proc.pid, 'SIGTERM'); } catch { try { proc.kill('SIGTERM'); } catch {} } }
+  killTree(proc);
   return true;
 }
 
@@ -808,7 +860,7 @@ const agentHost = {
 /** Rewrites a JSON file keeping its indentation and line endings. */
 function writeJsonLike(file, obj) {
   const raw = fs.readFileSync(file, 'utf8'); const ind = ((raw.match(/\n( +)"/) || [])[1] || '  ').length; const crlf = /\r\n/.test(raw);
-  let out = JSON.stringify(obj, null, ind) + '\n'; if (crlf) out = out.replace(/\n/g, '\r\n'); fs.writeFileSync(file, out);
+  let out = JSON.stringify(obj, null, ind) + '\n'; if (crlf) out = out.replace(/\n/g, '\r\n'); writeJsonAtomic(file, null, out);
 }
 const slugOf = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'test';
 /** What a card button does. Runs go through the normal start / queue; saves write tests/saved + package.json + flows.json. */
@@ -902,10 +954,11 @@ async function performAgentAction(a, defaults, chatId) {
     } else {
       const base = flows.flows[d.script] || {};
       if (!pkg.scripts[d.script]) throw new Error(`flow ${d.script} is gone`);
-      const presetOptions = { ...(d.fields || {}), ...(d.account ? { account: d.account } : {}) };
+      const presetOptions = presetOptionsOf({ ...(d.fields || {}), ...(d.account ? { account: d.account } : {}) });
       // from a terminal the preset runs the same flow with the same settings (env vars the flow reads)
       const ENV = { account: 'FF_ACCOUNT', projectName: 'QA_PROJECT_NAME', membershipCourse: 'MEMBERSHIP_COURSE', checkUrl: 'CHECK_URL', feUrl: 'FE_URL', productGateway: 'PRODUCT_GATEWAY', checkoutCurrency: 'CHECKOUT_CURRENCY', gateway: 'INR_GATEWAY', purchaseUrl: 'PURCHASE_URL' };
-      const envs = Object.entries(presetOptions).filter(([k, v]) => ENV[k] && v !== '' && v != null).map(([k, v]) => `${ENV[k]}="${String(v).replace(/["\r\n]/g, '')}"`);
+      // values go into a shell command line: keep only plain characters (no quotes, $, %, `, &, |, <, >, ;, ^, !)
+      const envs = Object.entries(presetOptions).filter(([k, v]) => ENV[k] && v !== '' && v != null).map(([k, v]) => `${ENV[k]}="${String(v).replace(/[^\w\s.,:/?=#@+~()[\]{}-]/g, '').trim()}"`);
       pkg.scripts[script] = envs.length ? `cross-env ${envs.join(' ')} npm run ${d.script}` : `npm run ${d.script}`;
       flows.flows[script] = { t: d.name, d: d.description || `${base.t || d.script}, saved with its settings.`, s: base.s || [], tags: [...(base.tags || []), 'Saved preset'],
         ...(base.profile ? { profile: base.profile } : {}), preset: { base: d.script, options: presetOptions },
@@ -971,12 +1024,22 @@ async function handleAgent(p, req, res, url) {
   return send(res, 404, { error: 'Unknown assistant call' });
 }
 
+// one bad request must never take the server down: errors (sync or from an async handler) answer 500 JSON
+const failRequest = (res, e) => {
+  console.error(`[dashboard] request failed: ${e && e.stack ? e.stack : e}`);
+  try { if (!res.headersSent) send(res, 500, { error: String((e && e.message) || e) }); else if (!res.writableEnded) res.end(); } catch {}
+};
 const server = http.createServer((req, res) => {
-  // a request must be addressed to this computer (blocks DNS-rebinding pages) and come from a local page, if from a page at all
+  try { const r = handleRequest(req, res); if (r && typeof r.catch === 'function') r.catch((e) => failRequest(res, e)); }
+  catch (e) { failRequest(res, e); }
+});
+function handleRequest(req, res) {
+  // a request must be addressed to this computer (blocks DNS-rebinding pages) and, if it comes from a page, from the
+  // dashboard's own origin (http://localhost:<PORT> / http://127.0.0.1:<PORT>); no Origin (same-origin GET, curl) is fine
   const origin = String(req.headers.origin || '');
   if (!LOCAL_HOST.test(String(req.headers.host || ''))) return send(res, 403, 'Forbidden: the dashboard only answers on localhost', 'text/plain');
-  if (origin && !LOCAL_ORIGIN.test(origin) && !(origin === 'null' && req.method === 'GET')) return send(res, 403, 'Forbidden: only pages on this computer can use the dashboard', 'text/plain');
-  if (origin && origin !== 'null') res.setHeader('Access-Control-Allow-Origin', origin);
+  if (origin && !OWN_ORIGINS.has(origin.toLowerCase())) return send(res, 403, 'Forbidden: only the dashboard page itself can use the dashboard API', 'text/plain');
+  if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
   const url = new URL(req.url, `http://${req.headers.host}`);
   let p;
   try { p = decodeURIComponent(url.pathname); } catch { return send(res, 400, 'Bad address', 'text/plain'); }
@@ -1039,7 +1102,7 @@ const server = http.createServer((req, res) => {
         for (const k of ['loginEmail', 'testEmail', 'firstName', 'phone', 'city']) next[k] = b[k] !== undefined ? clean(b[k]) : cur[k] || '';
         next.loginPassword = b.loginPassword ? String(b.loginPassword).slice(0, 200) : cur.loginPassword || '';
         if (next.testEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(next.testEmail)) return send(res, 400, { error: 'The test email does not look like an email address.' });
-        fs.writeFileSync(file, JSON.stringify(next, null, 2));
+        writeJsonAtomic(file, next);
         send(res, 200, { ok: true });
       } catch (e) { send(res, 400, { error: e.message }); }
     });
@@ -1069,10 +1132,10 @@ const server = http.createServer((req, res) => {
     const script = String(url.searchParams.get('script') || ''); const f = impFile(script);
     if (!f || !script.startsWith('custom:')) return send(res, 400, { error: 'Unknown script' });
     try { fs.rmSync(f, { force: true }); } catch {}
-    const meta = readJson(IMP_META, {}); delete meta[script]; fs.writeFileSync(IMP_META, JSON.stringify(meta, null, 2));
+    const meta = readJson(IMP_META, {}); delete meta[script]; writeJsonAtomic(IMP_META, meta);
     const pkgFile = path.join(ROOT, 'package.json'), raw = fs.readFileSync(pkgFile, 'utf8'), eol = raw.includes('\r\n') ? '\r\n' : '\n';
     const pkg = JSON.parse(raw); if (pkg.scripts) delete pkg.scripts[script];
-    fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2).replace(/\n/g, eol) + eol);
+    writeJsonAtomic(pkgFile, null, JSON.stringify(pkg, null, 2).replace(/\n/g, eol) + eol);
     return send(res, 200, { ok: true });
   }
   if (p === '/api/imported/rename' && req.method === 'POST') {
@@ -1080,12 +1143,12 @@ const server = http.createServer((req, res) => {
     req.on('end', () => { try { const b = JSON.parse(body || '{}'); const meta = readJson(IMP_META, {});
       if (!meta[b.script]) return send(res, 404, { error: 'Unknown script' });
       meta[b.script].title = String(b.title || '').slice(0, 80) || meta[b.script].title; if (b.notes !== undefined) meta[b.script].notes = String(b.notes).slice(0, 500);
-      fs.writeFileSync(IMP_META, JSON.stringify(meta, null, 2)); send(res, 200, { ok: true }); } catch (e) { send(res, 400, { error: e.message }); } });
+      writeJsonAtomic(IMP_META, meta); send(res, 200, { ok: true }); } catch (e) { send(res, 400, { error: e.message }); } });
     return;
   }
   if (p === '/api/import/check' && req.method === 'POST') {
     let body = ''; req.on('data', (c) => { body += c; if (body.length > 400000) req.destroy(); });
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const b = JSON.parse(body || '{}'), code = String(b.code || '');
         if (!/\bfrom\s+['"]@playwright\/test['"]/.test(code) || !/\btest\s*\(/.test(code))
@@ -1093,10 +1156,18 @@ const server = http.createServer((req, res) => {
         fs.mkdirSync(IMP_DIR, { recursive: true });
         const tmp = path.join(IMP_DIR, `zz-check-${Date.now()}.spec.ts`);
         fs.writeFileSync(tmp, code);
-        const { spawnSync } = require('child_process');
-        const isWin = process.platform === 'win32';
-        const r = spawnSync(isWin ? 'npx.cmd' : 'npx', ['playwright', 'test', path.relative(ROOT, tmp).replace(/\\/g, '/'), '--list', '--reporter=line'],
-          { cwd: ROOT, encoding: 'utf8', timeout: 90000, shell: isWin, env: { ...process.env, FORCE_COLOR: '0' } });
+        // async (spawnSync froze the whole server for up to 90 s); killed with its process tree after 90 s
+        const r = await new Promise((resolve) => {
+          const chunks = { stdout: '', stderr: '' }; let settled = false;
+          const child = spawn(isWin ? 'npx.cmd' : 'npx', ['playwright', 'test', path.relative(ROOT, tmp).replace(/\\/g, '/'), '--list', '--reporter=line'],
+            { cwd: ROOT, shell: isWin, windowsHide: true, env: { ...process.env, FORCE_COLOR: '0' } });
+          const end = (status) => { if (settled) return; settled = true; clearTimeout(timer); resolve({ status, ...chunks }); };
+          const timer = setTimeout(() => { killTree(child); chunks.stderr += '\nThe check took longer than 90 seconds and was stopped.'; end(null); }, 90000);
+          child.stdout.on('data', (c) => { chunks.stdout += c; });
+          child.stderr.on('data', (c) => { chunks.stderr += c; });
+          child.on('error', (e) => { chunks.stderr += `\n${e.message}`; end(null); });
+          child.on('close', (code) => end(code));
+        });
         try { fs.rmSync(tmp, { force: true }); } catch {}
         const out = `${r.stdout || ''}\n${r.stderr || ''}`;
         const tests = out.split(/\r?\n/).filter((l) => /›/.test(l)).map((l) => l.split('›').slice(2).join('›').trim() || l.trim());
@@ -1110,7 +1181,7 @@ const server = http.createServer((req, res) => {
   // ---- bug sheet: dashboard/bugs/bugs.json + screenshots in dashboard/bugs/img/
   const BUGS_DIR = path.join(__dirname, 'bugs'), BUGS = path.join(BUGS_DIR, 'bugs.json'), BUG_IMG = path.join(BUGS_DIR, 'img');
   const loadBugs = () => readJson(BUGS, []);
-  const saveBugs = (list) => { fs.mkdirSync(BUGS_DIR, { recursive: true }); fs.writeFileSync(BUGS, JSON.stringify(list, null, 2)); };
+  const saveBugs = (list) => { fs.mkdirSync(BUGS_DIR, { recursive: true }); writeJsonAtomic(BUGS, list); };
   if (p === '/api/bugs' && req.method === 'GET') return send(res, 200, loadBugs());
   if (p === '/api/bugs' && req.method === 'POST') {
     let body = ''; req.on('data', (c) => { body += c; if (body.length > 200000) req.destroy(); });
@@ -1238,7 +1309,7 @@ const server = http.createServer((req, res) => {
         const context = failureContext(rec, logText);
         let ex; try { ex = await ollamaExplain(context); } catch { ex = builtinExplain(context); }
         ex.at = Date.now(); ex.report = context;
-        rec.explain = ex; fs.writeFileSync(file, JSON.stringify(rec, null, 2));
+        rec.explain = ex; writeJsonAtomic(file, rec);
         send(res, 200, ex);
       } catch (e) { send(res, 400, { error: e.message }); }
     });
@@ -1288,7 +1359,7 @@ const server = http.createServer((req, res) => {
         // membership courses: lessons per module (0 = each flow's own) + their video URLs, used in turn
         lessons: { count: Math.max(0, Math.min(50, parseInt((b.lessons || {}).count, 10) || 0)), urls: ((b.lessons || {}).urls || []).map(url).filter(Boolean).slice(0, 50) } };
       if (clean.lessons.urls.some((u) => !/^https?:\/\/\S+$/.test(u))) return send(res, 400, { error: 'Every lesson video URL must start with http:// or https://' });
-      fs.writeFileSync(path.join(ROOT, 'product-setup.json'), JSON.stringify(clean, null, 2)); send(res, 200, clean); } catch (e) { send(res, 400, { error: e.message }); } });
+      writeJsonAtomic(path.join(ROOT, 'product-setup.json'), clean); send(res, 200, clean); } catch (e) { send(res, 400, { error: e.message }); } });
     return;
   }
   // ---- video wallpapers (dashboard/wallpapers/*.mp4 | *.webm)
@@ -1311,11 +1382,11 @@ const server = http.createServer((req, res) => {
     const name = String(url.searchParams.get('name') || ''); if (/^[\w.-]+\.(mp4|webm)$/i.test(name)) try { fs.rmSync(path.join(WALL_DIR, name), { force: true }); } catch {}
     return send(res, 200, { ok: true });
   }
-  // ---- saved progress (resume where a run stopped): state/checkpoints/<npm script>__<test>.json
+  // ---- saved progress (resume where a run stopped): state/checkpoints/<npm script>__<profile>-<login hash>__<test>.json
   const CP_DIR = path.join(ROOT, 'state', 'checkpoints');
   if (p === '/api/checkpoints' && req.method === 'GET') {
     let list = []; try { list = fs.readdirSync(CP_DIR).filter((f) => f.endsWith('.json')).map((f) => { const c = readJson(path.join(CP_DIR, f), {}) || {};
-      return { file: f, script: f.split('__')[0], done: c.done || [], stoppedAt: c.stoppedAt || '', at: c.at || 0 }; }); } catch {}
+      const parts = f.split('__'); return { file: f, script: parts[0], profile: parts.length > 2 ? parts[1].split('-')[0] : '', done: c.done || [], stoppedAt: c.stoppedAt || '', paid: Object.keys(c.paid || {}), at: c.at || 0 }; }); } catch {}
     return send(res, 200, list);
   }
   if (p === '/api/checkpoints' && req.method === 'DELETE') {
@@ -1339,7 +1410,7 @@ const server = http.createServer((req, res) => {
       const email = String(b.email || '').trim().slice(0, 200);
       if (email && !/^\S+@\S+\.\S+$/.test(email)) return send(res, 400, { error: 'The client email does not look like an email address' });
       const clean = { url, email, password: b.password ? String(b.password).slice(0, 200) : (old.password || '') };
-      fs.writeFileSync(file, JSON.stringify(clean, null, 2));
+      writeJsonAtomic(file, clean);
       send(res, 200, { url: clean.url, email: clean.email, hasPassword: !!clean.password });
     } catch (e) { send(res, 400, { error: e.message }); } });
     return;
@@ -1356,7 +1427,7 @@ const server = http.createServer((req, res) => {
       const next = { vendor: acc(b.vendor, cur.vendor), affiliates: (b.affiliates || []).slice(0, 5).map((a, i) => acc(a, (cur.affiliates || []).find((x) => x.email === a.email) || (cur.affiliates || [])[i])).filter((a) => a.email),
         productId: String(b.productId || '').replace(/\D/g, ''), productName: String(b.productName || '').slice(0, 120), commissionType: b.commissionType === 'fixed' ? 'fixed' : 'percentage',
         commission: String(b.commission || '').replace(/[^\d.]/g, ''), price: String(b.price || '').replace(/[^\d.]/g, ''), cookieDuration: String(b.cookieDuration || '1 day'), hardCodingExpiry: String(b.hardCodingExpiry || '1 day') };
-      fs.writeFileSync(AFF, JSON.stringify(next, null, 2)); send(res, 200, { ok: true }); } catch (e) { send(res, 400, { error: e.message }); } });
+      writeJsonAtomic(AFF, next); send(res, 200, { ok: true }); } catch (e) { send(res, 400, { error: e.message }); } });
     return;
   }
   // ---- clear run history (Settings)
@@ -1482,7 +1553,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (p === '/api/stop' && req.method === 'POST') return send(res, 200, { stopped: stopRun() });
+  if (p === '/api/stop' && req.method === 'POST') { const all = url.searchParams.get('all') === '1'; return send(res, 200, { stopped: stopRun(all), all }); }
   if (p === '/api/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', ...CORS });
     res.write('retry: 2000\n\n');
@@ -1490,17 +1561,27 @@ const server = http.createServer((req, res) => {
     req.on('close', () => clients.delete(res));
     return;
   }
-  // static: /dashboard/*, /playwright-report/*, /test-results/*, /created_accounts.csv
+  // static: /dashboard/*, /playwright-report/*, /test-results/*  (created_accounts.csv is personal: only via /api/accounts)
   // (decoded ONCE above: decoding again let "%252e%252e" climb out of the folder to my-details.json)
-  if (/^\/(dashboard|playwright-report|test-results)\//.test(p) || p === '/created_accounts.csv') {
+  if (/^\/(dashboard|playwright-report|test-results)\//.test(p)) {
     const file = path.resolve(ROOT, '.' + p);
-    const top = p === '/created_accounts.csv' ? file : path.join(ROOT, p.split('/')[1]);
-    const parts = path.relative(ROOT, file).split(path.sep);
-    if (!(file === top || file.startsWith(top + path.sep)) || parts.some((x) => x.startsWith('.')) || PRIVATE_FILE.test(path.basename(file))) return send(res, 403, 'Forbidden', 'text/plain');
+    const top = path.join(ROOT, p.split('/')[1]);
+    const rel = path.relative(ROOT, file), parts = rel.split(path.sep);
+    if (!file.startsWith(top + path.sep) || parts.some((x) => x.startsWith('.')) || PRIVATE_FILE.test(path.basename(file)) || PRIVATE_DIR.test(rel)) return send(res, 403, 'Forbidden', 'text/plain');
     return serveFile(res, file, req);
   }
   send(res, 404, 'Not found', 'text/plain');
-});
+}
+// log, never exit: an async handler that fails without a catch must not stop the dashboard (and its running test)
+process.on('unhandledRejection', (e) => console.error(`[dashboard] unhandled promise rejection: ${e && e.stack ? e.stack : e}`));
+process.on('uncaughtException', (e) => console.error(`[dashboard] uncaught error (server keeps running): ${e && e.stack ? e.stack : e}`));
+// the dashboard stops (Ctrl+C, closed window, kill) -> the running test (npm -> playwright -> browsers) stops with it
+let exiting = false;
+const killChildren = () => { try { if (current && current.proc) killTree(current.proc, true); } catch {} try { if (autoDiscover) killTree(autoDiscover, true); } catch {} };
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) {
+  try { process.on(sig, () => { if (exiting) return; exiting = true; killChildren(); process.exit(0); }); } catch { /* signal not supported here */ }
+}
+process.on('exit', () => { if (!exiting) { exiting = true; killChildren(); } });
 
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
@@ -1508,14 +1589,16 @@ server.on('error', (err) => {
                 `To use another port: set DASHBOARD_PORT=4200 before "npm run dashboard".\n`);
     process.exit(0);
   }
-  throw err;
+  console.error(`[dashboard] server error: ${err.message}`);
+  process.exit(1);
 });
 server.listen(PORT, '127.0.0.1', () => {
   try { subsServer.startReminders({ notifyEmail, broadcast, port: PORT }); } catch (e) { console.log('subscription reminders off:', e.message); }
+  setTimeout(pruneRuns, 5000); // keep the newest RUNS_KEEP runs (also after every finished run)
   // warm up BugHunter and the QA Lab in the background: the first message / click then answers at once
   setTimeout(() => { if (!edition.isTeam) { loadAgent().then((a) => a.providerInfo && a.providerInfo()).catch(() => {}); if (qa.warm) qa.warm().catch(() => {}); } }, 1500);
   const link = `http://localhost:${PORT}`;
-  console.log(`\nFlexiFunnels test dashboard is running: ${link}\nPress Ctrl+C to stop it.\n`);
+  console.log(`\nBugHunter dashboard is running: ${link}\nPress Ctrl+C to stop it.\n`);
   if (!toolsReady()) console.log('Note: the test tools are not installed in this folder yet. The first run from the dashboard installs them (or run "npm install" here).\n');
   if (!process.env.NO_OPEN) {
     const opener = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', link]] : process.platform === 'darwin' ? ['open', [link]] : ['xdg-open', [link]];

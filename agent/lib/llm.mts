@@ -43,6 +43,9 @@ function markBusy(model: string) { health.cool[model] = Date.now() + 10 * 60000;
 async function geminiOnce(model: string, body: Record<string, unknown>, timeoutMs: number, outer?: AbortSignal): Promise<GeminiResult> {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), timeoutMs);
   const stop = () => c.abort(); outer?.addEventListener('abort', stop);
+  // Gemini 2.5 models think by default and the thinking counts against maxOutputTokens: a modest budget keeps room for the answer
+  const gc = body.generationConfig as Record<string, unknown> | undefined;
+  if (/gemini-2\.5/i.test(model) && gc && !gc.thinkingConfig) body = { ...body, generationConfig: { ...gc, thinkingConfig: { thinkingBudget: Number(process.env.GEMINI_THINKING_BUDGET) || 1024 } } };
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() }, body: JSON.stringify(body) });
@@ -97,7 +100,7 @@ export interface AskOptions {
   /** Claude effort: low (simple), medium, high (code generation / careful analysis). */
   effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   maxTokens?: number;
-  /** Ollama timeout (ms) */
+  /** time limit (ms): Ollama (default 240 s), Gemini (180 s) and Claude (120 s) */
   timeoutMs?: number;
   /** ask only this provider (e.g. a follow-up to the one that wrote the first answer) */
   only?: Provider;
@@ -107,6 +110,22 @@ export interface Answer { provider: Provider; model: string; text: string; error
 const CLAUDE_MODEL = () => process.env.AGENT_CLAUDE_MODEL || 'claude-opus-5-5';
 const OLLAMA_URL = () => process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
 const hasClaudeKey = () => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+
+/** Ollama context window (tokens): the chat's system prompt + tools + context need far more than Ollama's small default. */
+export const OLLAMA_NUM_CTX = () => Number(process.env.OLLAMA_NUM_CTX) || 32768;
+const ollamaToolsCache = new Map<string, boolean>();
+/** Does this Ollama model support tool calls? (/api/show "capabilities"; an Ollama too old to say is assumed yes). Cached per model. */
+export async function ollamaSupportsTools(model: string): Promise<boolean> {
+  if (ollamaToolsCache.has(model)) return ollamaToolsCache.get(model)!;
+  let ok = true;
+  try {
+    const r = await fetch(`${OLLAMA_URL()}/api/show`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model }), signal: AbortSignal.timeout(5000) });
+    const j = await r.json() as { capabilities?: string[] };
+    if (r.ok && Array.isArray(j.capabilities)) ok = j.capabilities.includes('tools');
+    if (r.ok) ollamaToolsCache.set(model, ok); // a failed lookup is asked again next time
+  } catch { /* unknown: try with tools */ }
+  return ok;
+}
 
 let ollamaModelCache: string | null | undefined;
 /** The Ollama model to use, or null when Ollama is not running / has no model. */
@@ -149,9 +168,10 @@ async function askClaude(prompt: string, o: AskOptions): Promise<Answer> {
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default', // a declined request is re-run on a fallback model inside the same call
       output_config: { effort: o.effort ?? 'medium' },
-      ...(system ? { system } : {}),
+      // the system prompt is the same across calls of one tool (QA cases, analysis...): cached
+      ...(system ? { system: [{ type: 'text' as const, text: system, cache_control: { type: 'ephemeral' as const } }] } : {}),
       messages: [{ role: 'user', content: prompt }],
-    });
+    }, { timeout: o.timeoutMs ?? 120000 });
     if (response.stop_reason === 'refusal') {
       return { provider: 'claude', model: response.model, text: '', error: `declined (${response.stop_details?.category ?? 'no category'})` };
     }
@@ -185,7 +205,7 @@ async function askOllama(prompt: string, o: AskOptions): Promise<Answer> {
     const c = new AbortController(); const t = setTimeout(() => c.abort(), o.timeoutMs ?? 240000);
     const r = await (await fetch(`${OLLAMA_URL()}/api/generate`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
-      body: JSON.stringify({ model, system: o.system, prompt, stream: false, ...(o.json ? { format: 'json' } : {}), options: { temperature: 0.2, num_ctx: 8192 } }),
+      body: JSON.stringify({ model, system: o.system, prompt, stream: false, ...(o.json ? { format: 'json' } : {}), options: { temperature: 0.2, num_ctx: OLLAMA_NUM_CTX() } }),
     })).json() as { response?: string; error?: string };
     clearTimeout(t);
     if (r.error) return { provider: 'ollama', model, text: '', error: r.error };

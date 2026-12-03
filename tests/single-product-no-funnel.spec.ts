@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { expectThankYouUrl } from '../utils/checks';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { Logger } from '../utils/logger';
 import { TestContext } from '../utils/test-context';
@@ -120,6 +121,7 @@ test.describe('FlexiFunnels Single Product (No Funnel)', () => {
       liveSalesPage = await funnelBuilderPage.openPublishedUrl(product.salesPageName);
       return paymentPage.completeFunnelPurchase(liveSalesPage, 'accept');
     });
+    expectThankYouUrl(thankYouUrl);
     flow.completed({ 'Thank-you URL': String(thankYouUrl) });
 
     console.log('\n' + '#'.repeat(64));
@@ -127,7 +129,7 @@ test.describe('FlexiFunnels Single Product (No Funnel)', () => {
     console.log(`    Project: ${projectName}`);
     console.log(`    Product: ${product.productName} ($${product.price})`);
     console.log(`    Pages: ${process.env.PAGE_MODE === 'template' ? 'templates' : 'blank (built by the script)'}`);
-    console.log(`    Buyer: ${testContext.customerEmail}`);
+    console.log(`    Buyer: ${Logger.maskEmail(testContext.customerEmail)}`);
     console.log(`    Thank-you URL: ${thankYouUrl}`);
     console.log('#'.repeat(64) + '\n');
 

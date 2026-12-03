@@ -13,6 +13,8 @@ export class TestContext {
   public productName: string = '';
   public projectUrl: string = '';
   public liveSalesPageUrl: string = '';
+  /** The Thank You page's published address, when the test knows it (a purchase ending there is not mistaken for an offer). */
+  public thankYouUrl: string = '';
   public customerEmail: string = '';
   public createdPages: Map<string, FunnelPageStep> = new Map();
   public currentStep: string = 'Initialization';

@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { expectThankYouUrl } from '../utils/checks';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { Logger } from '../utils/logger';
 import { TestContext } from '../utils/test-context';
@@ -106,12 +107,13 @@ test.describe('FlexiFunnels Full Journey', () => {
     const path = process.env.FUNNEL_PATH === 'decline' ? 'decline' : 'accept';
     const liveSalesPage = await funnelBuilderPage.openPublishedUrl('FE Sales');
     const thankYouUrl = await paymentPage.completeFunnelPurchase(liveSalesPage, path, undefined, undefined, 'oneclick'); // this spec builds a One-Click funnel
+    expectThankYouUrl(thankYouUrl, `Funnel purchase (${path} path)`);
 
     console.log('\n' + '#'.repeat(64));
     console.log(`>>> ✅ FUNNEL FLOW COMPLETED SUCCESSFULLY (${path} path)`);
     console.log(`    Project: ${projectName}`);
     console.log(`    Funnel: ${funnelName}`);
-    console.log(`    Buyer: ${testContext.customerEmail}`);
+    console.log(`    Buyer: ${Logger.maskEmail(testContext.customerEmail)}`);
     console.log(`    Thank-you URL: ${thankYouUrl}`);
     console.log('#'.repeat(64) + '\n');
 

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { LoginPage } from '../pages/LoginPage';
 import { FlexiProofPage } from '../pages/FlexiProofPage';
 import { FunnelBuilderPage } from '../pages/FunnelBuilderPage';
+import { openProjectByName } from '../utils/open-by-name';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { TestContext } from '../utils/test-context';
 import { FlowReporter } from '../utils/flow-reporter';
@@ -29,13 +30,9 @@ test('FlexiProof: campaign on an existing project, republish, widget on the page
   const builder = new FunnelBuilderPage(page, ctx);
   await flow.step('Republish the pages (so the widget is on them)', async () => {
     await page.bringToFront();
-    await page.goto(`${APP_URL}/projects`, { waitUntil: 'domcontentloaded' });
-    const open = page.getByRole('button', { name: 'Open Project' });
-    const card = page.locator('div').filter({ hasText: project }).filter({ has: open }).last();
-    await (await card.count() ? card.getByRole('button', { name: 'Open Project' }) : open).first().click();
-    await page.waitForURL(/\/projects\/[^/]+$/, { timeout: 30000 });
-    ctx.projectUrl = page.url();
-    for (const name of pages) await (builder as any).publishExistingPage(name);
+    // this project by name (fails clearly when it is not there) - never the first project on the list
+    await openProjectByName(page, ctx, project);
+    for (const name of pages) await builder.publishExistingPage(name);
   });
   const results: Record<string, string> = {};
   const live = await flow.step('Visit the pages: is the widget there?', async () => {

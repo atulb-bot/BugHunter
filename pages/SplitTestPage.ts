@@ -1,4 +1,5 @@
 import { Browser, BrowserContext, Locator, Page, expect, chromium, firefox } from '@playwright/test';
+import { seen } from '../utils/wait';
 import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { TestContext } from '../utils/test-context';
@@ -25,9 +26,7 @@ export interface CampaignConfig {
 export class SplitTestPage {
   constructor(private page: Page, private context: TestContext) {}
 
-  private async visible(l: Locator, ms: number) {
-    return l.waitFor({ state: 'visible', timeout: ms }).then(() => true).catch(() => false);
-  }
+  private visible(l: Locator, ms: number) { return seen(l, ms); } // the shared bounded check (utils/wait.ts)
 
   /** Apps -> Launch the split test app (same tab or a new one). Returns the app's page. */
   async openSplitTestApp(): Promise<Page> {
@@ -124,12 +123,20 @@ export class SplitTestPage {
     if (await this.visible(notes, 5000)) await notes.fill(c.notes ?? 'V2');
     // confirm the variant row with its green ✓ (ACTION column) - Next stays disabled until then
     await this.saveVariantRow(c.variantPage);
-    await this.next('variant', p.getByRole('button', { name: /Equal distribution/i }),
-      `Add "${c.variantPage}" as the variant, then press Next.`);
+    // the Equal choice can be a button, a radio or a plain label
+    const equal = p.getByRole('button', { name: /Equal/i })
+      .or(p.getByRole('radio', { name: /Equal/i }))
+      .or(p.getByText(/^\s*Equal( distribution| split)?\b/i)).first();
+    await this.next('variant', equal, `Add "${c.variantPage}" as the variant, then press Next.`);
     Logger.info('SPLIT', `Variant page "${c.variantPage}" added`);
 
-    // 3. distribution: equal
-    await p.getByRole('button', { name: /Equal distribution/i }).click();
+    // 3. distribution: equal (skip the click when it is already selected)
+    const radio = p.getByRole('radio', { name: /Equal/i }).first();
+    const alreadyOn = await radio.isChecked({ timeout: 2000 }).catch(() => false)
+      || /\b(selected|active|checked)\b|ring-|border-(green|emerald|primary)/.test((await equal.getAttribute('class').catch(() => '')) || '')
+      || (await equal.getAttribute('aria-pressed').catch(() => null)) === 'true';
+    if (alreadyOn) Logger.info('SPLIT', 'Equal distribution already selected');
+    else await equal.click({ timeout: 15000 });
     await this.next('distribution', p.getByText(/Declare a winner|You pick the winner/i).first(), 'Choose Equal distribution, then press Next.');
 
     // 4. winner: manual
@@ -214,9 +221,17 @@ export class SplitTestPage {
     return null;
   };
 
+  /**
+   * The wizard's own Next button, found by its visible text. A role/name lookup can also hit the icon-only
+   * arrows of the promo banner at the top of the app (aria "Next"), which never move the wizard on.
+   */
+  private wizardNext(): Locator {
+    return this.page.getByRole('button').filter({ hasText: /^\s*Next\s*$/ }).filter({ visible: true }).last();
+  }
+
   /** Next is usable (not greyed out). */
   private async nextEnabled(): Promise<boolean> {
-    const next = this.page.getByRole('button', { name: 'Next' }).first();
+    const next = this.wizardNext();
     if (!(await next.isVisible().catch(() => false))) return false;
     if (!(await next.isEnabled().catch(() => false))) return false;
     const aria = await next.getAttribute('aria-disabled').catch(() => null);
@@ -268,7 +283,7 @@ export class SplitTestPage {
 
   /** Next -> wait for the following screen; asks you to do it by hand if it does not come. */
   private async next(stage: string, nextScreen: Locator, howTo: string) {
-    const btn = this.page.getByRole('button', { name: 'Next' }).first();
+    const btn = this.wizardNext();
     const end = Date.now() + 10000;
     while (!(await this.nextEnabled()) && Date.now() < end) await this.page.waitForTimeout(500);
     if (await this.visible(btn, 5000)) await btn.click({ timeout: 8000 }).catch(softFail('SplitTestPage.ts:274 click { timeout: 8000 }'));

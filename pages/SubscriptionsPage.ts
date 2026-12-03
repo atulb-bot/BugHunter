@@ -78,8 +78,17 @@ export class SubscriptionsPage {
     const p = this.page;
     const row = p.getByRole('row').filter({ hasText: email }).first();
     if (!(await seen(row, 5000))) await this.row(email);
+    const page = p.getByRole('button', { name: 'Manage Subscription' });
+    // the table re-renders after a search: let it settle, and click Manage once more if the first click was lost
+    await p.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(800);
     await row.getByRole('button', { name: 'Manage' }).click({ timeout: 15000 });
-    await expect(p.getByRole('button', { name: 'Manage Subscription' }), 'The subscriber page did not open').toBeVisible({ timeout: 30000 });
+    if (!(await page.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false))) {
+      console.log('>>> Subscriber page not open after Manage - finding the row again and clicking once more');
+      await this.row(email, 30000);
+      await row.getByRole('button', { name: 'Manage' }).click({ timeout: 15000 }).catch(() => {});
+    }
+    await expect(page, 'The subscriber page did not open').toBeVisible({ timeout: 30000 });
     return this.detail();
   }
 

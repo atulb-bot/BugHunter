@@ -41,3 +41,10 @@ dashboard/bugs/
 notify-email.json
 dashboard/subscriptions.json
 WhiteLabel_Audit/
+# personal / local data (CLAUDE.md "Never commit or share")
+created_accounts.csv
+dashboard/wallpapers/*.mp4
+dashboard/wallpapers/*.webm
+dashboard/wallpapers/*.mov
+dashboard/schedules.json
+dashboard/team/

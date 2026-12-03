@@ -1,6 +1,6 @@
-# FlexiFunnels Automation — Commands
+# BugHunter — Commands
 
-Run every command from the project folder (`flexifunnels-automation`) in the VS Code terminal.
+Run every command from the project folder (`BugHunter`) in the VS Code terminal.
 
 Every command below has two forms that do the same thing:
 

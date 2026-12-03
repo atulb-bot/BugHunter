@@ -5,7 +5,7 @@ import { LoginPage } from '../pages/LoginPage';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { TestContext } from '../utils/test-context';
 import { ME } from '../utils/my-details';
-import { APP_URL } from '../utils/account-profile';
+import { APP_URL, PROFILE, loginAccount } from '../utils/account-profile';
 import { softFail } from '../utils/soft';
 
 /**
@@ -15,8 +15,12 @@ import { softFail } from '../utils/soft';
  * Only names that look like test data are ever touched (CLEANUP_PATTERN to change the pattern).
  * Each deletion is checked; if something can't be deleted safely, the run stops and says so.
  */
-const DEFAULT_PATTERN = `^(QA[A-Za-z]*\\s|${ME.firstName}\\s+(Split Optin|Email Optin|Proof|Contest|Campaign)|Split Test\\s|Proof\\s|Imported demo\\s)`;
-const PATTERN = new RegExp(process.env.CLEANUP_PATTERN || DEFAULT_PATTERN, 'i');
+// case-sensitive, "QA" + a space only: the old /QA[A-Za-z]*\s/i also matched real names like "Qatar Trip" or "Quality ..."
+const DEFAULT_PATTERN = `^(QA\\s|${ME.firstName}\\s+(Split Optin|Email Optin|Proof|Contest|Campaign)|Split Test\\s|Proof\\s|Imported demo\\s)`;
+const PATTERN = new RegExp(process.env.CLEANUP_PATTERN || DEFAULT_PATTERN);
+/** The list belongs to ONE account: found on Test, it must never be deleted on the user's live account. */
+const OWNER = () => ({ profile: PROFILE, login: (loginAccount().email || '').toLowerCase(), app: APP_URL });
+const LIST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const LIST_FILE = path.resolve(process.cwd(), 'state', 'cleanup-list.json');
 const AREAS = [
   { kind: 'project', url: `${APP_URL}/projects`, label: 'Projects' },
@@ -57,7 +61,10 @@ async function deleteOne(p: Page, url: string, item: Item): Promise<'deleted' | 
   if (!(await del.isVisible().catch(() => false))) {
     const menu = box.getByRole('button', { name: /more|options|actions|menu/i }).or(box.locator('[aria-haspopup], [class*="dropdown" i] button, [class*="more" i], [class*="dots" i]')).last();
     if (await menu.isVisible().catch(() => false)) { await menu.click().catch(softFail('cleanup-test-data.spec.ts:59 click')); await p.waitForTimeout(800); }
-    del = p.getByRole('menuitem', { name: /delete|remove/i }).or(p.getByRole('button', { name: /^\s*(delete|remove)( (project|product|funnel))?\s*$/i })).or(p.getByText(/^\s*(Delete|Remove)( (project|product|funnel))?\s*$/i)).first();
+    // only inside the menu that just opened (a page-wide "Delete" can belong to another row)
+    const opened = p.getByRole('menu').or(p.locator('.dropdown-menu.show, [class*="dropdown-menu" i][class*="show" i], [class*="popover" i]')).filter({ visible: true }).last();
+    if (!(await opened.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false))) return 'no delete option found (no menu opened for this row)';
+    del = opened.getByRole('menuitem', { name: /delete|remove/i }).or(opened.getByRole('button', { name: /^\s*(delete|remove)( (project|product|funnel))?\s*$/i })).or(opened.getByText(/^\s*(Delete|Remove)( (project|product|funnel))?\s*$/i)).first();
   }
   if (!(await del.isVisible().catch(() => false))) return 'no delete option found';
   await del.click();
@@ -93,7 +100,7 @@ test('Test-data cleanup', async ({ page }) => {
       console.log(`>>> [STEP ${n}/3] ${a.label} ✔ done (${names.length} found)`);
     }
     fs.mkdirSync(path.dirname(LIST_FILE), { recursive: true });
-    fs.writeFileSync(LIST_FILE, JSON.stringify({ at: Date.now(), pattern: PATTERN.source, items: found }, null, 2));
+    fs.writeFileSync(LIST_FILE, JSON.stringify({ at: Date.now(), owner: OWNER(), pattern: PATTERN.source, items: found }, null, 2));
     console.log('#'.repeat(64)); console.log('>>> ✅ FLOW COMPLETED SUCCESSFULLY: Test-data cleanup (find)');
     console.log(`    Found ${found.length} test item(s): ${AREAS.map((a) => `${found.filter((f) => f.kind === a.kind).length} ${a.kind}s`).join(', ')}. Nothing was deleted.`);
     console.log(`    To delete exactly these: run "Delete test data" (type DELETE).`); console.log('#'.repeat(64));
@@ -102,16 +109,21 @@ test('Test-data cleanup', async ({ page }) => {
 
   const saved = fs.existsSync(LIST_FILE) ? JSON.parse(fs.readFileSync(LIST_FILE, 'utf8')) : null;
   expect(saved && saved.items && saved.items.length, 'Run "Find test data" first - deleting only removes what it listed').toBeTruthy();
+  // the list must come from THIS account (profile + login + app address) and be recent
+  const owner = OWNER(); const from = saved.owner || {};
+  expect(from.profile === owner.profile && from.login === owner.login && from.app === owner.app,
+    `This list was made on another account (${from.profile || '?'} / ${from.app || '?'}); this run is ${owner.profile} / ${owner.app}. Run "Find test data" again on this account.`).toBeTruthy();
+  expect(Date.now() - Number(saved.at || 0) < LIST_MAX_AGE_MS, 'The list is older than 24 hours - run "Find test data" again first').toBeTruthy();
   const items: Item[] = saved.items.filter((i: Item) => PATTERN.test(i.name)); // double-check every name again
   // funnels first, then products, then projects (things inside go before their container)
   const order = ['funnel', 'product', 'project'];
   items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  let deleted = 0, i = 0;
+  let deleted = 0, gone = 0, i = 0;
   for (const it of items) {
     i++; console.log(`>>> [STEP ${i}/${items.length}] Delete ${it.kind} "${it.name}" ...`);
     const area = AREAS.find((a) => a.kind === it.kind)!;
     const r = await deleteOne(page, area.url, it);
-    if (r === 'deleted' || r === 'gone') { deleted++; console.log(`>>> CHECK ✅ ${it.kind} "${it.name}": ${r === 'gone' ? 'already gone' : 'deleted'}`); }
+    if (r === 'deleted' || r === 'gone') { deleted++; if (r === 'gone') gone++; console.log(`>>> CHECK ✅ ${it.kind} "${it.name}": ${r === 'gone' ? 'already gone' : 'deleted'}`); }
     else {
       console.log(`>>> CHECK ❌ ${it.kind} "${it.name}": ${r} - stopped here so nothing else is touched.`);
       console.log(`    Send a short recording of deleting one ${it.kind} in FlexiFunnels, and the delete step will follow it exactly.`);
@@ -120,7 +132,7 @@ test('Test-data cleanup', async ({ page }) => {
     console.log(`>>> [STEP ${i}/${items.length}] Delete ${it.kind} "${it.name}" ✔ done`);
   }
   console.log('#'.repeat(64)); console.log(`>>> ${deleted === items.length ? '✅ FLOW COMPLETED SUCCESSFULLY: Test-data cleanup (delete)' : '❌ CLEANUP STOPPED'}`);
-  console.log(`    Deleted ${deleted} of ${items.length}.`); console.log('#'.repeat(64));
+  console.log(`    Deleted ${deleted - gone} of ${items.length}${gone ? ` (${gone} were already gone)` : ''}.`); console.log('#'.repeat(64));
   if (deleted === items.length) fs.rmSync(LIST_FILE, { force: true });
   expect(deleted, 'Some items could not be deleted safely (see above)').toBe(items.length);
 });

@@ -13,7 +13,7 @@ export type AppName = 'FlexiProof' | 'Flexi Split Test' | 'FlexiViral' | 'Flexi 
  */
 const APP_ALIASES: Partial<Record<AppName, string[]>> = {
   'FlexiProof': ['Social Proof'],
-  'FlexiViral': ['Viral', 'Contests?', 'Giveaways?'],
+  'FlexiViral': ['Viral', 'Viral Campaigns?', 'Contests?', 'Giveaways?'],
   'Flexi AI Site Builder': ['AI Site Builder'],
   'Flexi AI Marketing Agent': ['AI Marketing Agent'],
   'Flexi Website Cloner': ['Website Cloner'],

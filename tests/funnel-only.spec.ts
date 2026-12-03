@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { expectListed } from '../utils/checks';
 import { TEST_CREDENTIALS } from '../config/test-credentials';
 import { Logger } from '../utils/logger';
 import { TestContext } from '../utils/test-context';
@@ -40,10 +41,8 @@ test.describe('FlexiFunnels Funnel Build Only', () => {
 
     // Project name isn't actually used to navigate anywhere in this spec —
     // createFunnel() finds products purely by name (baseRandom), and
-    // wireSalesPageToFunnel() opens whatever project's "Open Project" button
-    // it finds first. It's only kept here for logging/diagnostics, so it's
-    // optional: falls back to a readable default derived from baseRandom
-    // instead of forcing you to type/copy the exact project name every run.
+    // the project is opened BY THIS NAME (never "the first project"), so it must be right:
+    // QA_PROJECT_NAME, or the last run's project, else a default derived from baseRandom.
     const projectName = process.env.QA_PROJECT_NAME || lastRun?.projectName || `QA ${baseRandom} Project`;
 
     const testContext = new TestContext('regular');
@@ -83,6 +82,7 @@ test.describe('FlexiFunnels Funnel Build Only', () => {
     await funnelBuilderPage.publishAllCheckoutPages(products);
     await funnelBuilderPage.publishThankYouPage();
 
+    await expectListed(page, '/funnels', [funnelName]);
     Logger.info('FINISH', '🎉 Funnel-only run complete!');
   });
 });

@@ -65,7 +65,7 @@ const b64 = (s) => Buffer.from(s).toString('base64').replace(/.{76}/g, '$&\r\n')
 const encSubject = (s) => `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`;
 function mime({ from, to, subject, html, text, attachments = [] }) {
   const B = `ff${Date.now().toString(36)}`, A = `${B}a`;
-  const parts = [`From: FlexiFunnels QA Runner <${from}>`, `To: ${to}`, `Subject: ${encSubject(subject)}`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0',
+  const parts = [`From: BugHunter <${from}>`, `To: ${to}`, `Subject: ${encSubject(subject)}`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${B}"`, '', `--${B}`, `Content-Type: multipart/alternative; boundary="${A}"`, '',
     `--${A}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(text), `--${A}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html), `--${A}--`];
   for (const a of attachments) parts.push(`--${B}`, `Content-Type: ${a.type}; name="${a.name}"`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${a.name}"`, '', a.content.toString('base64').replace(/.{76}/g, '$&\r\n'));
@@ -107,7 +107,7 @@ function runEmail(record, opts = {}) {
     ${fail ? `<div style="padding:14px 20px;background:#fff8f8;border-bottom:1px solid #d0d7de"><div style="font-weight:600;color:#cf222e;font-size:13px">Failed at: ${esc(fail.at || '?')}</div><div style="color:#1f2328;font-size:13px;margin-top:6px;white-space:pre-wrap">${esc(String(fail.reason || '').slice(0, 600))}</div></div>` : ''}
     ${steps.length ? `<table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th style="text-align:left;padding:10px 12px;color:#1f2328" colspan="2">Steps</th><th></th></tr>${steps.map(stepRow).join('')}</table>` : ''}
   </div>
-  <div style="color:#8c959f;font-size:12px;text-align:center;margin:14px 0">Sent by your FlexiFunnels QA Runner (BugHunter) · run ${esc(record.id)} · change in Settings -> General -> Notifications</div>
+  <div style="color:#8c959f;font-size:12px;text-align:center;margin:14px 0">Sent by BugHunter · run ${esc(record.id)} · change in Settings -> General -> Notifications</div>
 </div></body></html>`;
   const text = `${word}: ${title}\n${record.script} · ${profile} account · ${mins}\n${fail ? `Failed at: ${fail.at}\n${fail.reason}\n` : ''}\nSteps:\n${steps.map((x) => `${x.state === 'done' ? '✔' : x.state === 'failed' ? '✖' : '○'} ${x.title}`).join('\n')}\n${url ? `\nView run: ${url}\n` : ''}`;
   const attachments = [];

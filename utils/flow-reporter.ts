@@ -1,6 +1,12 @@
 import { test } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as crypto from 'crypto';
+import { PROFILE, loginAccount } from './account-profile';
+import { Logger } from './logger';
+
+/** Emails in console output are masked (a***+tag@***.com) - logs and run files are shared, emails are personal data. */
+const maskEmails = (v: unknown) => String(v).replace(/[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/g, (e) => Logger.maskEmail(e));
 
 /* ---------------------------------------------------------------- checkpoints (resume where it stopped)
  * After every finished step the flow saves state/checkpoints/<npm script>__<test>.json: the finished steps,
@@ -12,9 +18,20 @@ const CP_DIR = path.resolve(__dirname, '..', 'state', 'checkpoints');
 const slug = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
 function cpFile(): string {
   let title = 'flow'; try { title = test.info().titlePath.slice(1).join(' '); } catch {}
-  return path.join(CP_DIR, `${slug(process.env.npm_lifecycle_event || 'run')}__${slug(title)}.json`);
+  // per profile + login: resuming on another account must never reuse this account's project / products
+  const acct = crypto.createHash('sha1').update(`${PROFILE}|${(loginAccount().email || '').toLowerCase()}`).digest('hex').slice(0, 8);
+  return path.join(CP_DIR, `${slug(process.env.npm_lifecycle_event || 'run')}__${PROFILE}-${acct}__${slug(title)}.json`);
 }
-type Checkpoint = { done: string[]; results: Record<string, unknown>; kept: Record<string, unknown>; ctx: Record<string, unknown>; at: number; stoppedAt?: string };
+type Checkpoint = { done: string[]; results: Record<string, unknown>; kept: Record<string, unknown>; ctx: Record<string, unknown>; at: number; stoppedAt?: string;
+  /** steps that already clicked "Complete Order" (paid) - re-running them on resume would pay a second time */
+  paid?: Record<string, { at: number; detail: string }> };
+let currentStep = ''; // the FlowReporter step running now ('' outside a step)
+/** Called right after "Complete Order" is clicked: the running step has paid. On resume that step is NOT re-run
+ *  automatically (it would pay again) unless RESUME_REPAY=1; RESUME_SKIP_PAID=1 treats it as done. */
+export function markPaid(detail: string): void {
+  if (!currentStep) return;
+  const c = cp(); c.paid = c.paid || {}; c.paid[currentStep] = { at: Date.now(), detail: detail.slice(0, 200) }; writeCp(c);
+}
 const RESUME = () => process.env.RESUME === '1';
 function readCp(): Checkpoint | null { try { return JSON.parse(fs.readFileSync(cpFile(), 'utf8')); } catch { return null; } }
 function writeCp(c: Checkpoint) { try { fs.mkdirSync(CP_DIR, { recursive: true }); c.at = Date.now(); fs.writeFileSync(cpFile(), JSON.stringify(c, null, 1)); } catch {} }
@@ -27,7 +44,7 @@ function cp(): Checkpoint {
 /** A value that stays the same when the flow is resumed (random names, emails...). */
 export function keep<T>(key: string, make: () => T): T {
   const c = cp();
-  if (RESUME() && key in c.kept) { console.log(`>>> ↻ Resume: reusing ${key} = ${JSON.stringify(c.kept[key])}`); return c.kept[key] as T; }
+  if (RESUME() && key in c.kept) { console.log(`>>> ↻ Resume: reusing ${key} = ${maskEmails(JSON.stringify(c.kept[key]))}`); return c.kept[key] as T; }
   const v = make(); c.kept[key] = v; writeCp(c); return v;
 }
 const serializable = (v: unknown) => { try { if (v === undefined) return true; if (v && typeof v === 'object' && /Page|Locator|Browser/.test((v as object).constructor?.name || '')) return false; JSON.stringify(v); return true; } catch { return false; } };
@@ -57,7 +74,7 @@ export class FlowReporter {
     if (RESUME() && c.done.length) console.log(`>>> ↻ RESUMING "${name}": ${c.done.length} step(s) already done (${c.done.join(' -> ')})`);
     console.log('\n' + '='.repeat(64));
     console.log(`>>> FLOW STARTED: ${name}`);
-    for (const [k, v] of Object.entries(details)) console.log(`    ${k}: ${v}`);
+    for (const [k, v] of Object.entries(details)) console.log(`    ${k}: ${maskEmails(v)}`);
     console.log('='.repeat(64) + '\n');
   }
 
@@ -82,19 +99,37 @@ export class FlowReporter {
       this.done.push(title);
       return c.results[title] as T;
     }
+    // resuming a step that already paid in the stopped run: never pay again by itself
+    const paid = RESUME() && !always ? c.paid?.[title] : undefined;
+    if (paid && process.env.RESUME_REPAY !== '1') {
+      console.log(`\n>>> ${label} ...`);
+      if (process.env.RESUME_SKIP_PAID === '1') {
+        console.log(`>>> ${label} ✔ treated as done (RESUME_SKIP_PAID=1) - it already paid at ${new Date(paid.at).toLocaleString()}: ${paid.detail}`);
+        this.done.push(title);
+        return c.results[title] as T;
+      }
+      const msg = `"${title}" already clicked Complete Order in the stopped run (${new Date(paid.at).toLocaleString()}: ${paid.detail}). ` +
+        'Re-running it would pay a SECOND time. Check the order first, then resume with RESUME_SKIP_PAID=1 (treat the step as done) or RESUME_REPAY=1 (run it again and pay again).';
+      this.failed(title, new Error(msg));
+      throw new Error(msg);
+    }
     console.log(`\n>>> ${label} ...`);
     const t = Date.now();
+    currentStep = title;
     try {
       // test.step also makes the step show up in the Playwright report / UI
       const result = await test.step(title, fn);
+      currentStep = '';
       console.log(`>>> ${label} ✔ done (${((Date.now() - t) / 1000).toFixed(1)}s)`);
       this.done.push(title);
       const c2 = cp();
       if (!always && serializable(result)) { if (!c2.done.includes(title)) c2.done.push(title); c2.results[title] = result; }
+      if (c2.paid?.[title]) delete c2.paid[title]; // finished fine: the payment belongs to a completed step
       if (this.ctx) c2.ctx = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(this.ctx).filter(([, v]) => v === null || ['string', 'number', 'boolean'].includes(typeof v)))));
       writeCp(c2);
       return result;
     } catch (err) {
+      currentStep = '';
       const c3 = cp(); c3.stoppedAt = title; writeCp(c3);
       console.log(`>>> ↻ Progress saved - after fixing the script, press "Resume" to continue from "${title}"`);
       this.failed(title, err);
@@ -107,7 +142,7 @@ export class FlowReporter {
     const secs = ((Date.now() - this.started) / 1000).toFixed(1);
     console.log('\n' + '#'.repeat(64));
     console.log(`>>> ✅ FLOW COMPLETED SUCCESSFULLY: ${this.name}`);
-    for (const [k, v] of Object.entries({ ...this.details, ...extra })) console.log(`    ${k}: ${v}`);
+    for (const [k, v] of Object.entries({ ...this.details, ...extra })) console.log(`    ${k}: ${maskEmails(v)}`);
     console.log(`    Steps: ${this.done.length}/${this.totalSteps} passed | Time: ${secs}s`);
     try { fs.rmSync(cpFile(), { force: true }); } catch {} // finished: the next run starts fresh
     console.log('#'.repeat(64) + '\n');

@@ -28,7 +28,8 @@ function isMainSuite(script, flowsJson) {
   return !wlOnly.has(script);
 }
 /** Routes the team edition never serves (the code for most of them is not even in the team folder). */
-const TEAM_BLOCKED = [/^\/api\/agent\//, /^\/api\/qa\//, /^\/api\/import/, /^\/api\/imported/, /^\/api\/custom/, /^\/api\/schedules/, /^\/api\/team(\/|$)/, /^\/api\/whitelabel/, /^\/api\/trace/, /^\/api\/team-live/];
+const TEAM_BLOCKED = [/^\/api\/agent\//, /^\/api\/qa\//, /^\/api\/import/, /^\/api\/imported/, /^\/api\/custom/, /^\/api\/schedules/, /^\/api\/team(\/|$)/, /^\/api\/whitelabel/, /^\/api\/trace/, /^\/api\/team-live/,
+  /^\/api\/wl-audit/, /^\/api\/subs(\/|$)/, /^\/api\/generate-script/]; // white-label audit, subscriptions, custom-script generator: admin only (their data / tests/imported are not in the team build)
 
 function teamConfig() { return read(); }
 function saveTeamConfig(patch) { const cur = read(); const next = { ...cur, ...patch, edition: cur.edition || EDITION }; fs.writeFileSync(FILE, JSON.stringify(next, null, 2)); return next; }

@@ -5,6 +5,7 @@ import { TestContext } from '../utils/test-context';
 import { APP_URL } from '../utils/account-profile';
 import { seen } from '../utils/wait';
 import { softFail } from '../utils/soft';
+import { openProjectByName } from '../utils/open-by-name';
 
 export class SalesPage {
   constructor(private page: Page, private context: TestContext) {}
@@ -21,13 +22,11 @@ export class SalesPage {
     // reliable source of truth for "the project this run is using".
     if (this.context.projectUrl) {
       await this.page.goto(this.context.projectUrl, { waitUntil: 'domcontentloaded' });
+    } else if (this.context.projectName) {
+      // by its name - never "the first project on the list" (that can be an older project, or one on the live account)
+      await openProjectByName(this.page, this.context, this.context.projectName);
     } else {
-      Logger.warn('SALES', 'No project URL captured on context — falling back to opening the first project in the list.');
-      await this.page.goto(`${APP_URL}/projects`, { waitUntil: 'domcontentloaded' });
-      await PopupHandler.cleanAllPopupsAndFocus(this.page);
-      const openBtn = this.page.getByRole('button', { name: 'Open Project' }).first();
-      await expect(openBtn).toBeVisible({ timeout: 20000 });
-      await openBtn.click();
+      throw new Error('This run has no project (no project URL or name) - refusing to open the first project on the list.');
     }
     await PopupHandler.cleanAllPopupsAndFocus(this.page);
     await this.page.waitForTimeout(1500);

@@ -3,11 +3,16 @@ import { Logger } from './logger';
 import { waitForManualStep } from './manual-assist';
 import { ME, testEmail } from './my-details';
 import { softFail } from './soft';
+import { markPaid } from './flow-reporter';
+import { gatewayEnabled } from './account-profile';
 
 /**
  * ONE Stripe checkout for every checkout page (membership, funnel, single product).
  * Same steps and the same test card as the working membership purchase.
  */
+/** The checkout's submit button: "Complete Order", and template wordings like "Complete My Order ->".
+ *  NOT "Complete My Merchandise Order" (a scroll-to button in another section of some templates). */
+export const COMPLETE_ORDER = /complete\s*(my\s+)?order/i;
 export const TEST_CARD = { number: '4242 4242 4242 4242', expiry: '02 / 36', cvc: '225', postal: '248001' };
 
 export interface Buyer {
@@ -56,8 +61,11 @@ export async function payOnStripeCheckout(page: Page, buyer: Buyer, card = TEST_
     }
     Logger.warn('CHECKOUT', `Checkout failed: ${String(err instanceof Error ? err.message : err).split('\n')[0]}`);
     const why = String(err instanceof Error ? err.message : err).split('\n')[0].slice(0, 160);
+    const clicked = /ORDER_CLICKED/.test(why);
     const done = await waitForManualStep(page, 'Finish this checkout by hand',
-      `The test stopped at: ${why}. Fill the form, choose Stripe, card ${card.number} / ${card.expiry} / ${card.cvc}, then Complete Order.`,
+      clicked
+        ? `Complete Order was ALREADY clicked (${why.replace('ORDER_CLICKED: ', '')}). Check whether the order went through (Sales / the buyer's email) BEFORE clicking again - a second click can place a second order.`
+        : `The test stopped at: ${why}. Fill the form, choose Stripe, card ${card.number} / ${card.expiry} / ${card.cvc}, then Complete Order.`,
       async () => page.url() !== start && !(await checkoutFormBox(page).isVisible().catch(() => false)));
     if (!done) throw err;
     return;
@@ -86,11 +94,13 @@ async function payOnStripeCheckoutSteps(page: Page, buyer: Buyer, card = TEST_CA
   }
   // no Stripe for this currency (e.g. INR on a multi-currency product) -> Cashfree / Razorpay / Paddle, paid by you
   await gatewayOptions(page).first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
-  if (!(await page.locator('#stripe-ref-0').or(page.getByRole('radio', { name: /stripe/i })).first().isVisible().catch(() => false))) {
-    const gw = (await page.locator('#cashfree-ref-0').or(page.getByRole('radio', { name: /cashfree/i })).first().isVisible().catch(() => false)) ? 'cashfree'
-      : (await page.locator('#razorpay-ref-0').or(page.getByRole('radio', { name: /razorpay/i })).first().isVisible().catch(() => false)) ? 'razorpay'
-      : (await page.locator('#paddle-ref-0').or(page.getByRole('radio', { name: /paddle/i })).first().isVisible().catch(() => false)) ? 'paddle' : '';
-    if (gw) { Logger.info('CHECKOUT', `No Stripe here - paying with ${gw}`); await payWithGateway(page, buyer, gw as 'cashfree' | 'razorpay' | 'paddle'); return; }
+  // wait for STRIPE itself (a few seconds): another gateway can render first - a one-time look switched to Cashfree by mistake
+  const hasStripe = await stripeOpt.waitFor({ state: 'visible', timeout: gatewayEnabled('stripe') ? 10000 : 2000 }).then(() => true).catch(() => false);
+  if (!hasStripe) {
+    // only a gateway whose account name is filled in (Settings -> Product setup -> Gateway accounts) may be used
+    const offered = async (k: 'cashfree' | 'razorpay' | 'paddle') => gatewayEnabled(k) && (await page.locator(`#${k}-ref-0`).or(page.getByRole('radio', { name: new RegExp(k, 'i') })).first().isVisible().catch(() => false));
+    const gw = (await offered('cashfree')) ? 'cashfree' : (await offered('razorpay')) ? 'razorpay' : (await offered('paddle')) ? 'paddle' : '';
+    if (gw) { Logger.info('CHECKOUT', `No Stripe here - paying with ${gw}`); await payWithGateway(page, buyer, gw); return; }
   }
 
   // 2. Plan option (a .form-check with a radio that is not Terms / a gateway)
@@ -114,21 +124,38 @@ async function payOnStripeCheckoutSteps(page: Page, buyer: Buyer, card = TEST_CA
 
   // 6. Complete Order
   const before = page.url();
-  const complete = page.getByRole('link', { name: /complete\s*order/i }).or(page.getByRole('button', { name: /complete\s*order/i })).first();
-  await complete.waitFor({ state: 'visible', timeout: 15000 });
+  const complete = page.getByRole('link', { name: COMPLETE_ORDER }).or(page.getByRole('button', { name: COMPLETE_ORDER }))
+    .or(page.locator('input[type="submit"][value*="complete" i]')).first();
+  // the button can show late (the card frame validates, bumps / prices re-render): scroll to it and allow 45s,
+  // and keep a screenshot when it never shows (this stop happened now and then with no picture to see why)
+  await complete.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => page.mouse.wheel(0, 3000).catch(() => {}));
+  if (!(await complete.waitFor({ state: 'visible', timeout: 45000 }).then(() => true).catch(() => false))) {
+    const shot = `test-results/complete-order-missing-${Date.now()}.png`;
+    await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+    throw new Error(`The "Complete Order" button did not show within 45s after the card was entered (screenshot: ${shot}).`);
+  }
+  lastCurrency = await detectCheckoutCurrency(page); // what the buyer is paying in (specs assert it)
+  if (lastCurrency) Logger.info('CHECKOUT', `Checkout currency: ${lastCurrency}`);
   await complete.click();
+  markPaid(`Complete Order clicked on ${before.split('?')[0]}`); // resume will not re-run this step by itself (no second payment)
   Logger.info('CHECKOUT', 'Clicked "Complete Order" - waiting for the next page...');
   let moved = await page.waitForURL((u) => u.toString() !== before, { timeout: 60000 }).then(() => true).catch(() => false);
   if (!moved) {
-    const pay = page.getByRole('button', { name: /^\s*(pay|submit|confirm)\b/i }).first();
-    if (await pay.isVisible().catch(() => false)) {
-      await pay.click().catch(softFail('stripe-checkout.ts:109 click'));
-      moved = await page.waitForURL((u) => u.toString() !== before, { timeout: 45000 }).then(() => true).catch(() => false);
+    // NEVER click a second time: the order may already be processing (3-D Secure, slow gateway) and a second click
+    // can place a second order. Read what the page says instead, and give it one more minute.
+    const stripeError = await page.locator('[role="alert"], .text-danger, .invalid-feedback, [class*="error" i]')
+      .filter({ hasText: /declin|invalid|incomplete|failed|required|error|insufficient/i }).first()
+      .innerText({ timeout: 2000 }).catch(() => '');
+    if (stripeError.trim()) {
+      await page.screenshot({ path: `test-results/complete-order-error-${Date.now()}.png`, fullPage: true }).catch(() => {});
+      throw new Error(`ORDER_CLICKED: Complete Order was clicked and the checkout shows an error: "${stripeError.trim().slice(0, 140)}"`);
     }
+    Logger.info('CHECKOUT', 'Still on the checkout after 60s (slow payment / 3-D Secure?) - waiting one more minute, NOT clicking again');
+    moved = await page.waitForURL((u) => u.toString() !== before, { timeout: 60000 }).then(() => true).catch(() => false);
   }
   if (!moved) {
     await page.screenshot({ path: `test-results/complete-order-stuck-${Date.now()}.png`, fullPage: true }).catch(() => {});
-    throw new Error('Clicked "Complete Order" but the page did not move on (check the card / required fields).');
+    throw new Error('ORDER_CLICKED: Clicked "Complete Order" but the page did not move on in 2 minutes (check the card / required fields).');
   }
 }
 
@@ -240,10 +267,20 @@ export async function payWithGateway(page: Page, buyer: Buyer, gateway: 'cashfre
   if (await terms.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) await terms.check({ timeout: 5000 }).catch(async () => terms.click({ force: true }).catch(softFail('stripe-checkout.ts:222 click { force: true }')));
   if (await goToPaymentStepIfTwoStep(page, buyer)) await pick(); // 2-step form: the gateway is on step 2
   if (!(await radio.isChecked().catch(() => true))) await pick(); // make sure it is still the chosen gateway
-  const complete = page.getByRole('link', { name: /complete\s*order/i }).or(page.getByRole('button', { name: /complete\s*order/i })).first();
-  await complete.waitFor({ state: 'visible', timeout: 15000 });
+  const complete = page.getByRole('link', { name: COMPLETE_ORDER }).or(page.getByRole('button', { name: COMPLETE_ORDER }))
+    .or(page.locator('input[type="submit"][value*="complete" i]')).first();
+  // the button can show late (the card frame validates, bumps / prices re-render): scroll to it and allow 45s,
+  // and keep a screenshot when it never shows (this stop happened now and then with no picture to see why)
+  await complete.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => page.mouse.wheel(0, 3000).catch(() => {}));
+  if (!(await complete.waitFor({ state: 'visible', timeout: 45000 }).then(() => true).catch(() => false))) {
+    const shot = `test-results/complete-order-missing-${Date.now()}.png`;
+    await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+    throw new Error(`The "Complete Order" button did not show within 45s after the card was entered (screenshot: ${shot}).`);
+  }
+  lastCurrency = await detectCheckoutCurrency(page);
   await complete.click();
-  Logger.info('CHECKOUT', `Complete Order clicked - pay in the ${GW} window`);
+  markPaid(`Complete Order clicked (${GW}) on ${page.url().split('?')[0]}`);
+  Logger.info('CHECKOUT', `Complete Order clicked - pay in the ${GW} window${lastCurrency ? ` (checkout in ${lastCurrency})` : ''}`);
   const THANKS = /thank[-_\s]?you|[?&](ff_purchase_mode|ff_order_id)=/i;
   let thanks = '';
   const seen = async () => { for (const p of page.context().pages()) if (!p.isClosed() && THANKS.test(p.url())) { thanks = p.url(); return true; } return false; };
@@ -258,7 +295,7 @@ export async function goToPaymentStepIfTwoStep(page: Page, buyer?: Buyer): Promi
   const paymentVisible = async () =>
     (await page.locator('#stripe-ref-0').isVisible().catch(() => false)) ||
     (await page.getByRole('radio', { name: /stripe|cashfree|razorpay|paddle/i }).first().isVisible().catch(() => false)) ||
-    (await page.getByRole('link', { name: /complete\s*order/i }).or(page.getByRole('button', { name: /complete\s*order/i })).first().isVisible().catch(() => false));
+    (await page.getByRole('link', { name: COMPLETE_ORDER }).or(page.getByRole('button', { name: COMPLETE_ORDER })).first().isVisible().catch(() => false));
   if (await paymentVisible()) return false;
   // step 1's button: named Next / Continue..., or (seen on the Double Order Form) a green button with no text at all
   const named = page.getByRole('button', { name: /^\s*(next|next step|continue|go to step 2|proceed|step 2)\b/i })
@@ -413,28 +450,57 @@ export function checkoutFormBox(page: Page): Locator {
   return page.getByRole('textbox', { name: DETAIL_FIELDS[0].name }).or(page.getByRole('textbox', { name: DETAIL_FIELDS[2].name })).first();
 }
 
+/**
+ * Is this page really a CHECKOUT (to pay on)? A name / email form alone is not enough: a Thank You or opt-in page built
+ * from a template can carry such a form. A checkout also has its payment part - "Complete Order" or a gateway to choose.
+ */
+export async function isCheckoutPage(page: Page): Promise<boolean> {
+  if (!(await checkoutFormBox(page).isVisible().catch(() => false))) return false;
+  const pay = page.getByRole('link', { name: COMPLETE_ORDER }).or(page.getByRole('button', { name: COMPLETE_ORDER }))
+    .or(page.getByRole('radio', { name: /stripe|razorpay|cashfree|paddle|paypal/i }))
+    .or(page.locator('[id^="stripe-ref"], input[type="radio"][value*="stripe" i]')).first();
+  return pay.isVisible().catch(() => false);
+}
+
 /** Recorded: the checkout's "Pay in INR USD EUR" switch -> the currency button; then checks the price shows in it. */
 export async function chooseCheckoutCurrency(page: Page, code: string): Promise<boolean> {
   const c = code.toUpperCase();
   if (!(await page.getByText(/Pay in/i).first().waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false))) {
-    Logger.warn('CHECKOUT', `No "Pay in" currency switch on this checkout - staying in its default currency`);
-    return false;
+    const cur = await detectCheckoutCurrency(page);
+    if (cur === c) { Logger.info('CHECKOUT', `No "Pay in" switch - the checkout is already in ${c}`); return true; }
+    throw new Error(`The buyer must pay in ${c}, but this checkout has no "Pay in" currency switch (its prices are in ${cur || '(no price found)'}).`);
   }
   const btn = page.getByRole('button', { name: c, exact: true }).first();
-  if (!(await btn.isVisible().catch(() => false))) { Logger.warn('CHECKOUT', `Currency ${c} is not offered on this checkout`); return false; }
+  if (!(await btn.isVisible().catch(() => false))) throw new Error(`Currency ${c} is not offered on this checkout's "Pay in" switch.`);
   await btn.click();
   // prices AND the payment options reload for the new currency: wait until they are back before going on
   await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(1500);
   const back = await gatewayOptions(page).first().waitFor({ state: 'visible', timeout: 20000 }).then(() => true).catch(() => false);
   if (!back) Logger.warn('CHECKOUT', `After switching to ${c}, no payment option showed up within 20s`);
-  const SYMBOL: Record<string, string> = { USD: '$', EUR: '€', INR: '₹', GBP: '£', AED: 'AED' };
-  const body = (await page.locator('body').innerText().catch(() => '')) || '';
-  const sym = SYMBOL[c] || c;
-  const shown = body.includes(sym) || new RegExp(`\\b${c}\\b`).test(body.replace(/Pay in[\s\S]{0,40}/, ''));
-  console.log(`>>> CHECK ${shown ? '✅' : '⚠️'} Checkout currency ${c}: prices ${shown ? `shown in ${sym}` : `not shown in ${sym}`}`);
+  const now = await detectCheckoutCurrency(page);
+  console.log(`>>> CHECK ${now === c ? '✅' : '❌'} Checkout currency ${c}: prices shown in ${now || '(no price found)'}`);
+  if (now !== c) throw new Error(`Switched the checkout to ${c}, but its prices are in ${now || '(no price found)'} - the currency switch did not work.`);
   Logger.info('CHECKOUT', `Paying in ${c}`);
   return true;
+}
+
+let lastCurrency = '';
+/** The currency of the last checkout paid in this run (read from its prices just before Complete Order). */
+export const lastCheckoutCurrency = (): string => lastCurrency;
+
+/** Which currency the checkout's PRICES are in: counts amounts like "$1.00", "€ 2", "₹50", "USD 1.00" (the "Pay in" switch is ignored). */
+export async function detectCheckoutCurrency(page: Page): Promise<string> {
+  const body = ((await page.locator('body').innerText({ timeout: 5000 }).catch(() => '')) || '').replace(/Pay in[\s\S]{0,40}/i, ' ');
+  const count = (re: RegExp) => (body.match(re) || []).length;
+  const n: Record<string, number> = {
+    USD: count(/(US)?\$\s?\d/g) + count(/\bUSD\s?\d/g) + count(/\d\s?USD\b/g),
+    EUR: count(/€\s?\d/g) + count(/\d\s?€/g) + count(/\bEUR\s?\d/g) + count(/\d\s?EUR\b/g),
+    INR: count(/₹\s?\d/g) + count(/\b(INR|Rs\.?)\s?\d/g) + count(/\d\s?INR\b/g),
+    GBP: count(/£\s?\d/g) + count(/\bGBP\s?\d/g),
+  };
+  const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] > 0 ? best[0] : '';
 }
 
 /** The checkout's payment options (gateway radios). */

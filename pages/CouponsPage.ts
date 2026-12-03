@@ -1,4 +1,5 @@
 import { Locator, Page, expect } from '@playwright/test';
+import { seen } from '../utils/wait';
 import { Logger } from '../utils/logger';
 import { PopupHandler } from '../utils/popup-handler';
 import { waitForManualStep } from '../utils/manual-assist';
@@ -22,7 +23,7 @@ export interface CouponSpec {
  */
 export class CouponsPage {
   constructor(private page: Page) {}
-  private async visible(l: Locator, ms: number) { return l.waitFor({ state: 'visible', timeout: ms }).then(() => true).catch(() => false); }
+  private visible(l: Locator, ms: number) { return seen(l, ms); } // the shared bounded check (utils/wait.ts)
 
   async open() {
     const p = this.page;

@@ -1039,7 +1039,7 @@ body.env-wl .qchip { border-color: var(--wl); color: var(--text); box-shadow: in
 /* clean look: fixes after the first visual check */
 :root[data-theme] .side .cat .lbl2 { display: flex !important; flex-direction: column; flex: 1 1 auto; min-width: 0; }
 .cats-sec b { margin-left: 8px; }
-/* the FlexiFunnels icon (assets/flexifunnels-icon.png) - no dark square behind it */
+/* the BugHunter icon (assets/bughunter.png) - no dark square behind it */
 .side .brand .logo-mark { background: transparent !important; object-fit: contain; border-radius: 7px; overflow: hidden; }
 :root[data-theme] .grid { padding-top: 18px; }
 :root[data-theme] .view { padding-top: 18px; }

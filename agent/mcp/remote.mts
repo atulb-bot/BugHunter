@@ -60,9 +60,15 @@ export class RemoteMcp {
   async ping(): Promise<number> { const t0 = Date.now(); await this.rpc('ping', {}); return Date.now() - t0; }
 }
 
-/** Is a tool safe to call without approval? Its readOnlyHint, else its name reads like a read (get / list / search ...). */
+/** a read verb as the WHOLE first word of the name (get_x, list-x, getX, me) - "membership_ban" / "member_delete" are not reads */
+const READ_VERB = /^(get|list|search|find|read|fetch|view|show|describe|count|check|status|whoami|me|info|help|lookup|query|preview|validate|export)(?=$|[_\-.A-Z])/;
+/** any write verb anywhere in the name = never read-only (substring on purpose: safer to ask once too often) */
+const WRITE_VERB = /(create|update|delete|remove|publish|send|set|add|edit|save|upload|import|duplicate|clone|generate|build|deploy|enable|disable|archive|restore|pay|charge|refund|cancel|assign|approve|reject|pause|resume|extend|revoke|withdraw|destroy)/i;
+/** "ban" as a word (ban_member, member_ban, unban, banUser) - not "banner" */
+const BAN_WORD = /(^|[_\-.])(un)?ban($|[_\-.A-Z])|[a-z](Un)?Ban($|[_\-.A-Z])|^(Un)?Ban($|[_\-.A-Z])|(^|[_\-.])(UN)?BAN($|[_\-.])/;
+/** Is a tool safe to call without approval? Its readOnlyHint, else its name starts with a read verb and has no write verb. */
 export function isReadOnly(t: Tool): boolean {
   if (t.annotations?.readOnlyHint === true) return true;
   if (t.annotations?.destructiveHint === true || t.annotations?.readOnlyHint === false) return false;
-  return /^(get|list|search|find|read|fetch|view|show|describe|count|check|status|whoami|me|info|help|lookup|query|preview|validate|export)[_-]?/i.test(t.name) && !/(create|update|delete|remove|publish|unpublish|send|set|add|edit|save|upload|import|duplicate|clone|generate|build|deploy|enable|disable|archive|restore|pay|charge|refund)/i.test(t.name);
+  return READ_VERB.test(t.name) && !WRITE_VERB.test(t.name) && !BAN_WORD.test(t.name);
 }

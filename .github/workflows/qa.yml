@@ -14,6 +14,9 @@ on:
         default: 'single:product'
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -61,7 +64,13 @@ jobs:
           mkdir -p config
           printf "export const TEST_CREDENTIALS = { email: process.env.TEST_ACCOUNT_EMAIL || '', password: process.env.TEST_ACCOUNT_PASSWORD || '' };\n" > config/test-credentials.ts
       - name: Smoke test (headless)
-        run: npx playwright test $(node -p "require('./package.json').scripts['${{ inputs.flow }}'].replace(/^playwright test /,'').replace(/--headed/g,'')")
+        # the input comes in through env (never pasted into the script) and must be a plain npm script name
+        env:
+          FLOW: ${{ inputs.flow }}
+        run: |
+          if ! printf '%s' "$FLOW" | grep -Eq '^[a-z0-9:_-]+$'; then echo "Invalid flow name: only a-z 0-9 : _ - are allowed"; exit 1; fi
+          ARGS="$(node -e "const s=require('./package.json').scripts[process.env.FLOW]; if(!s||!/^playwright test /.test(s)){console.error('not a playwright test script: '+process.env.FLOW);process.exit(1)} console.log(s.replace(/^playwright test /,'').replace(/--headed/g,''))")"
+          npx playwright test $ARGS
       - uses: actions/upload-artifact@v4
         if: always()
         with:

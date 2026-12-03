@@ -147,7 +147,7 @@ test.describe('FlexiFunnels Single Product (No Funnel)', () => {
     console.log(`    Project: ${projectName}`);
     console.log(`    Product: ${product.productName} ($${product.price})`);
     console.log(`    Pages: ${process.env.PAGE_MODE === 'template' ? 'templates' : 'blank (built by the script)'}`);
-    console.log(`    Buyer: ${testContext.customerEmail}`);
+    console.log(`    Buyer: ${Logger.maskEmail(testContext.customerEmail)}`);
     console.log(`    Thank-you URL: ${thankYouUrl}`);
     console.log('#'.repeat(64) + '\n');
 

@@ -326,17 +326,32 @@ export class ProductsPage {
     // Finish Setup saves the price (autopay: the plan is created on the gateway first, which can take a while). Do not move
     // on until the Summary closes - one more click if it is still there, and the app's own error if it shows one
     const finish = main.getByRole('button', { name: SELECTORS.products.finishSetupBtn });
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      await finish.click({ timeout: 10000 }).catch(softFail('configureSubscription Finish Setup'));
-      if (await review.waitFor({ state: 'hidden', timeout: 45000 }).then(() => true).catch(() => false)) break;
-      const err = ((await p.getByText(/error|failed|could not|unable|invalid|not support/i).first().innerText({ timeout: 2000 }).catch(() => '')) || '').trim();
-      if (err) Logger.warn('PRODUCT', `Finish Setup: the app says "${err.slice(0, 200)}"`);
-      if (attempt === 2) {
-        await Helpers.captureDiagnosticScreenshot(p, 'subscription-finish-setup-stuck').catch(() => {});
-        throw new Error(`"Finish Setup" did not save the subscription price (still on "Review Your Configuration")${err ? `: ${err.slice(0, 160)}` : ''}`);
+    // record the app's own answer to the save (status + message), so a gateway refusal shows in the log
+    let apiNote = '';
+    const onResponse = async (r: import('@playwright/test').Response) => {
+      const m = r.request().method();
+      if (!['POST', 'PUT', 'PATCH'].includes(m) || !/subscri|price|plan|pricing|product/i.test(r.url())) return;
+      const body = ((await r.text().catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 300);
+      const note = `${m} ${new URL(r.url()).pathname} -> ${r.status()}${body ? ` ${body}` : ''}`;
+      if (r.status() >= 400 || /error|fail|invalid|not support/i.test(body)) { apiNote = note; Logger.warn('PRODUCT', `Finish Setup: app answered ${note}`); }
+      else Logger.info('PRODUCT', `Finish Setup: app answered ${note.slice(0, 160)}`);
+    };
+    p.on('response', onResponse);
+    try {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        await finish.click({ timeout: 10000 }).catch(softFail('configureSubscription Finish Setup'));
+        // autopay creates the plan on the gateway first, which can take a while
+        if (await review.waitFor({ state: 'hidden', timeout: 90000 }).then(() => true).catch(() => false)) break;
+        const err = ((await p.getByText(/error|failed|could not|unable|invalid|not support/i).first().innerText({ timeout: 2000 }).catch(() => '')) || '').trim();
+        if (err) Logger.warn('PRODUCT', `Finish Setup: the app says "${err.slice(0, 200)}"`);
+        if (attempt === 2) {
+          await Helpers.captureDiagnosticScreenshot(p, 'subscription-finish-setup-stuck').catch(() => {});
+          const why = err || apiNote;
+          throw new Error(`"Finish Setup" did not save the subscription price (still on "Review Your Configuration")${why ? `: ${why.slice(0, 200)}` : ''}`);
+        }
+        Logger.warn('PRODUCT', 'Finish Setup: still on the Summary after 90 s - clicking it again');
       }
-      Logger.warn('PRODUCT', 'Finish Setup: still on the Summary after 45 s - clicking it again');
-    }
+    } finally { p.off('response', onResponse); }
     await Helpers.stepDelay(this.page);
     await this.page.waitForLoadState('domcontentloaded');
     await PopupHandler.dismissKnownPopups(this.page);
@@ -509,16 +524,9 @@ export class ProductsPage {
     // only on the TEST account (many providers over several pages); the User account (3 gateways) keeps the original toggles
     const search = this.page.getByRole('textbox', { name: /Search providers/i }).first();
     const hasSearch = await search.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false);
-    // USER account: the gateway's LOGO first (safe with any number of providers); if it can't be read, the original toggles below
-    if (!isTestAccount() && hasSearch) {
-      // the account name saved in Settings (e.g. "Atul_testing") first - several Stripe accounts can exist; then the logo
-      const accName = process.env.PRODUCT_GATEWAY_ACCOUNT || gatewayAccountName(kind);
-      const named = accName ? await this.selectProviderBySearch(accName, 'name') : '';
-      if (!named && accName) Logger.warn('PRODUCT', `Gateway account "${accName}" is not on this account - using the ${kind} logo instead`);
-      if (named || (await this.selectProviderBySearch(kind, 'kind'))) return;
-      Logger.info('PRODUCT', `No ${kind} logo found on Payment Integrations - using the original toggles`);
-    }
-    if (isTestAccount() && hasSearch) {
+    // EVERY profile: the account name saved in Settings (e.g. "Atul_testing"); not found -> you pick it.
+    // Never "the first Stripe by logo": the account can have several Stripe providers (and the user profile is live).
+    if (hasSearch) {
       const names = [...new Set([gatewayAccountName(kind), process.env.PRODUCT_GATEWAY_ACCOUNT || ''].filter(Boolean))];
       for (const t of names) if (await this.selectProviderBySearch(t, 'name')) return;
       // NOT "the first Stripe by logo": another account can have many Stripe providers with other names -> you pick it
@@ -618,28 +626,35 @@ export class ProductsPage {
     const STRIPE = /stripe/i;
     const OTHER_GATEWAY = /paypal|razorpay|square|authorize\.?net|braintree|paddle|mollie|cashfree|phonepe|instamojo|payu|ccavenue|paystack|flutterwave|2checkout|payoneer|klarna|coinbase|gateway|merchant/i;
     const hasStripe = labels.some((l) => STRIPE.test(l));
-
-    if (!hasStripe) {
-      // e.g. "Mukesh Test Account" (Stripe) + "SB Cashfree": switch OFF the ones that are clearly another
-      // gateway, and ON the rest (the Stripe account) - so the checkout only offers Stripe
-      const others = labels.map((l, i) => (OTHER_GATEWAY.test(l) || /cashfree|razorpay|paypal/i.test(l) ? i : -1)).filter((i) => i >= 0);
-      if (others.length && others.length < count) {
-        for (let i = 0; i < count; i++) {
-          const on = !others.includes(i);
-          const ok = await this.setToggle(toggles.nth(i), on);
-          Logger.info('PRODUCT', `Toggle #${i + 1} "${labels[i]}" -> ${on ? 'ON (the Stripe account)' : 'OFF (other gateway)'}${ok ? '' : ' - COULD NOT CONFIRM'}`);
-        }
-        await this.page.waitForTimeout(1500);
-        return;
+    // the Stripe account saved in Settings -> Product setup -> Gateway accounts (e.g. "Atul_testing")
+    const stripeName = (process.env.PRODUCT_GATEWAY_ACCOUNT || gatewayAccountName('stripe') || '').trim();
+    const escRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const isNamed = (l: string) => !!stripeName && new RegExp(`(^|\\s)${escRe(stripeName)}(\\s|$)`, 'i').test(l);
+    const askPick = async (why: string) => {
+      Logger.warn('PRODUCT', `${why} - waiting for you to pick one`);
+      if (!(await waitForManualStep(this.page, 'Pick the Stripe payment gateway', `${why} Switch the Stripe account you want ON (and the others off), then press Continue.`))) {
+        throw new Error(`${why} No gateway was picked.`);
       }
-      Logger.warn('PRODUCT', `No payment toggle mentions "Stripe" (found: ${labels.map((l, i) => `#${i + 1} "${l}"`).join(', ')}). Enabling all as before - the checkout will still pick Stripe.`);
-      await this.enableAllPaymentToggles();
+    };
+
+    // candidates for "the Stripe account": rows that say Stripe, or (no row says Stripe) rows that are not another gateway
+    const others = labels.map((l, i) => (OTHER_GATEWAY.test(l) || /cashfree|razorpay|paypal/i.test(l) ? i : -1)).filter((i) => i >= 0);
+    const candidates = hasStripe ? labels.map((l, i) => (STRIPE.test(l) ? i : -1)).filter((i) => i >= 0) : labels.map((_, i) => i).filter((i) => !others.includes(i));
+    // exactly ONE: the one with the saved account name, else the only candidate; anything else -> you pick (never "the first" / "all")
+    const named = candidates.filter((i) => isNamed(labels[i]));
+    const chosen = named.length === 1 ? named[0] : candidates.length === 1 ? candidates[0] : -1;
+    if (chosen < 0) {
+      const found = labels.map((l, i) => `#${i + 1} "${l.slice(0, 50)}"`).join(', ');
+      await askPick(candidates.length
+        ? `${candidates.length} possible Stripe accounts and none (or several) named "${stripeName || '(no name set)'}" (found: ${found}).`
+        : `No Stripe payment toggle found (found: ${found}).`);
       return;
     }
 
     for (let i = 0; i < count; i++) {
       const label = labels[i];
-      const want = STRIPE.test(label) ? true : OTHER_GATEWAY.test(label) ? false : null;
+      // the chosen Stripe account ON; other gateways and other Stripe accounts OFF; anything else left as it is
+      const want = i === chosen ? true : candidates.includes(i) || OTHER_GATEWAY.test(label) ? false : null;
       if (want === null) {
         Logger.info('PRODUCT', `Toggle #${i + 1} "${label}" - not a payment gateway, left as it is.`);
         continue;

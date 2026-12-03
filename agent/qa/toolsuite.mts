@@ -80,21 +80,29 @@ export async function planSuite(features: string[], opts: { account?: string; co
 // ---------- 2. run ----------
 const WRITE_ACCOUNTS = () => (process.env.MCP_WRITE_ACCOUNTS || 'tier7,test').split(',').map((s) => s.trim());
 const DANGER = /(delete|remove|destroy|refund|cancel|ban|withdraw|revoke|unpublish|rollback|reset|disconnect|uninstall)/i;
-const CREATE = /^(create|add|clone|duplicate|invite|import|build|generate|register|request)/i;
+export const CREATE = /^(create|add|clone|duplicate|invite|import|build|generate|register|request)/i;
 const RESTORABLE = new RegExp(`^(${(process.env.TOOLSUITE_RESTORABLE || 'set_payment_integration_status|rename_payment_integration|rename_autoresponder|update_account_regional').split(/[,|]/).map((x) => x.trim()).filter(Boolean).join('|')})$`);
-const idKeys = (o: unknown, out = new Set<string>(), depth = 0): Set<string> => {
-  if (!o || typeof o !== 'object' || depth > 6) return out;
+/** The ids of the record a create tool made - ONLY its own id (top level, or inside data / result / item / <entity>),
+ *  never foreign keys of other records (a created coupon's product_id is NOT ours to change or delete). */
+export const idKeys = (o: unknown, tool = '', out = new Set<string>(), depth = 0): Set<string> => {
+  if (!o || typeof o !== 'object' || depth > 3) return out;
+  if (Array.isArray(o)) { o.slice(0, 20).forEach((v) => idKeys(v, tool, out, depth + 1)); return out; }
+  const ent = tool.replace(CREATE, '').replace(/^[_-]+/, '').split(/[_-]/)[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+  const own = new RegExp(`^(id|uuid|slug|code${ent ? `|${ent}s?[_-]?(id|uuid|slug|code)` : ''})$`, 'i');
+  const box = new RegExp(`^(data|result|results|item|items|record|records|created${ent ? `|${ent}s?` : ''})$`, 'i');
   for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
-    if (/(^id$|_id$|Id$|^uuid$|_uuid$|slug$|_code$|^code$)/.test(k) && (typeof v === 'string' || typeof v === 'number') && String(v).length) out.add(String(v));
-    else if (typeof v === 'object') idKeys(v, out, depth + 1);
+    if (own.test(k) && (typeof v === 'string' || typeof v === 'number') && String(v).length) out.add(String(v));
+    else if (v && typeof v === 'object' && box.test(k)) idKeys(v, tool, out, depth + 1);
   }
   return out;
 };
 const idArgs = (args: Record<string, unknown>) => Object.entries(args).filter(([k, v]) => /(^id$|_id$|Id$|_ids$|uuid$|_code$|_codes$)/.test(k) && v !== '' && v != null).flatMap(([, v]) => (Array.isArray(v) ? v : [v]).map(String));
 
-function guard(s: Suite, own: Set<string>, tool: Tool, args: Record<string, unknown>): string | null {
+function guard(s: Suite, own: Set<string>, tool: Tool, args: Record<string, unknown>): string | null { return writeGuard(s.account, own, tool, args, 'the suite'); }
+/** The write rules (shared with the customer-question runner, support.mts): null = allowed, else why it is refused. */
+export function writeGuard(account: string, own: Set<string>, tool: Tool, args: Record<string, unknown>, who = 'this run'): string | null {
   if (isReadOnly(tool)) return null;
-  if (!WRITE_ACCOUNTS().includes(s.account)) return `account ${s.account} is read-only for the suite (MCP_WRITE_ACCOUNTS)`;
+  if (!WRITE_ACCOUNTS().includes(account)) return `account ${account} is read-only for ${who} (MCP_WRITE_ACCOUNTS)`;
   for (const [k, v] of Object.entries(args)) if (/email/i.test(k) && typeof v === 'string' && v.includes('@') && !/@example\.com$/i.test(v.trim())) return `use an @example.com address for ${k}`;
   const ids = idArgs(args);
   if (DANGER.test(tool.name) || tool.annotations?.destructiveHint) {
@@ -108,7 +116,7 @@ function guard(s: Suite, own: Set<string>, tool: Tool, args: Record<string, unkn
   if (ids.length && !ids.some((x) => own.has(x))) return `${tool.name} would change an item this run did not create - create a QA BH one first (own ids: ${[...own].slice(-8).join(', ') || 'none yet'})`;
   return null;
 }
-function fixArgs(tool: Tool, args: Record<string, unknown>, tag: string): Record<string, unknown> {
+export function fixArgs(tool: Tool, args: Record<string, unknown>, tag: string): Record<string, unknown> {
   if (!CREATE.test(tool.name)) return args;
   const out = { ...args };
   for (const k of Object.keys(out)) if (/^(name|title|project_name|page_name|product_name|course_name|bundle_name|coupon_name|funnel_name|template_name|asset_name|label|.*_title)$/i.test(k) && typeof out[k] === 'string' && !/QA BH/i.test(String(out[k]))) out[k] = `QA BH ${tag} ${out[k]}`.slice(0, 120);
@@ -163,7 +171,7 @@ export async function suiteCall(x: SuiteCtx, conn: string, name: string, rawArgs
     x.s.calls.push({ connector: conn, tool: name, args, ok: !res.isError, ms: Date.now() - t0, excerpt: short(res.text, 600), at: Date.now(), feature });
     if (!res.isError && !isReadOnly(tl) && CREATE.test(name)) {
       let parsed: unknown = null; try { parsed = JSON.parse(res.text); } catch { /* text */ }
-      const ids = [...idKeys(parsed ?? res.structured ?? {})].slice(0, 12);
+      const ids = [...idKeys(parsed ?? res.structured ?? {}, name)].slice(0, 12);
       const nm = String(Object.entries(args).find(([k]) => /name|title/i.test(k))?.[1] || name);
       if (ids.length) { ids.forEach((v) => x.own.add(v)); x.s.created.push({ connector: conn, tool: name, ids, name: nm }); }
     }

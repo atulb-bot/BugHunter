@@ -24,6 +24,7 @@ import { redact, UNTRUSTED_RULE } from './analyze.mts';
 import { mcpConfig, type Account } from '../mcp/oauth.mts';
 import { RemoteMcp, isReadOnly, type Tool } from '../mcp/remote.mts';
 import { TOOLS_DIR } from '../mcp/check.mts';
+import { writeGuard, fixArgs, idKeys, CREATE } from './toolsuite.mts';
 import { learnedText } from './learn.mts';
 import { guideFor } from '../lib/guides.mts';
 
@@ -77,7 +78,7 @@ export async function planSupport(question: string, account?: string): Promise<S
   if (!Object.keys(cat).length) warnings.push('No connector tool lists yet - run "Check MCP connections" first so plans can use real tools.');
   const system = `You are a senior QA engineer at FlexiFunnels turning a CUSTOMER QUESTION into tests that produce evidence. ${UNTRUSTED_RULE}
 Split the message into its separate questions. For each: can a test answer it (MCP tool calls, fetching / probing a live page), or only FlexiFunnels staff (pricing, licensing, roadmap)? Write the shortest plan that produces real evidence.
-Rules: use only tools listed below (exact names, real argument names). Prefer read tools; a WRITE step is fine when it is the only way to prove the answer (e.g. create a TEST page named "QA support test - delete me"), and then ALWAYS add a cleanup step (unpublish / delete) with "cleanup": true. Never touch customer data, never pay, never send emails. Test HTML must be tiny and contain <meta name="robots" content="noindex,nofollow">, a checkbox, a textarea, a <dialog> and a button using the Clipboard API when the question is about those.
+Rules: use only tools listed below (exact names, real argument names). Prefer read tools; a WRITE step is fine when it is the only way to prove the answer (e.g. create a TEST page named "QA BH support test - delete me"), and then ALWAYS add a cleanup step (unpublish / delete) with "cleanup": true. Change / publish / unpublish / delete steps may ONLY target what this plan creates (the code refuses anything else); emails must be @example.com. Never touch customer data, never pay, never send emails. Test HTML must be tiny and contain <meta name="robots" content="noindex,nofollow">, a checkbox, a textarea, a <dialog> and a button using the Clipboard API when the question is about those.
 Evidence recipes (use the ones that fit):
 - "Does it go live / is it public?" -> create ONE test page (WRITE, save as "test_page") -> http_get {{test_page.url}} (status 200 = public).
 - "Can I take it down / unpublish / remove it?" -> the unpublish (or delete) tool on that page, then http_get the same URL again: mark BOTH steps "cleanup": true (they run last, in order).
@@ -140,6 +141,7 @@ export async function runSupport(id: string, opts: { allowWrites: boolean; onPro
   const clients = new Map<string, RemoteMcp>();
   const client = (c: string) => { if (!clients.has(c)) { const conn = cfg.connectors.find((x) => x.id === c); if (!conn || !acc) throw new Error(`connector ${c} / account not configured`); clients.set(c, new RemoteMcp(conn, acc)); } return clients.get(c)!; };
   const vars: Record<string, unknown> = {}; const results: StepResult[] = []; const created: string[] = [];
+  const own = new Set<string>(); // ids of records this run created (the only ones a change / delete step may touch)
   const allowedHosts = new Set(['flexifunnels.com']);
   const hostOk = (u: string) => { try { const h = new URL(u).host; return [...allowedHosts].some((a) => h === a || h.endsWith(`.${a}`)) || created.some((c) => { try { return new URL(c).host === h; } catch { return false; } }); } catch { return false; } };
   const all = item.plan.questions.flatMap((q) => q.steps.map((s) => ({ q, s })));
@@ -158,9 +160,21 @@ export async function runSupport(id: string, opts: { allowWrites: boolean; onPro
       } else if (s.do === 'mcp_call') {
         if (s.write && !opts.allowWrites) { r.skipped = 'write step - run again with writes approved'; r.ok = true; r.summary = `skipped (writes not approved): ${s.connector}/${s.tool}`; }
         else {
-          const args = fill(s.args || {}, vars) as Record<string, unknown>;
+          let args = fill(s.args || {}, vars) as Record<string, unknown>;
+          // the same write rules as the MCP tool suite (in code): writes only on MCP_WRITE_ACCOUNTS, @example.com emails,
+          // created things named "QA BH ...", change / delete / unpublish only ids THIS run created
+          const tl = (await client(String(s.connector)).tools()).find((t) => t.name === s.tool);
+          if (!tl) throw new Error(`tool ${s.connector}/${s.tool} does not exist on the connector`);
+          const write = !isReadOnly(tl);
+          if (write && !opts.allowWrites) { r.skipped = 'write step - run again with writes approved'; r.ok = true; r.summary = `skipped (writes not approved): ${s.connector}/${s.tool}`; r.ms = Date.now() - t0; results.push(r); continue; }
+          if (write) {
+            args = fixArgs(tl, args, 'support');
+            const refused = writeGuard(acc?.id || '', own, tl, args, 'customer-question tests');
+            if (refused) { r.ok = false; r.skipped = `REFUSED by BugHunter: ${refused}`; r.summary = r.skipped; r.ms = Date.now() - t0; results.push(r); continue; }
+          }
           const out = await client(String(s.connector)).call(String(s.tool), args);
           let data: unknown = out.structured; if (data === undefined) { try { data = JSON.parse(out.text); } catch { data = out.text; } }
+          if (write && !out.isError && CREATE.test(tl.name)) idKeys(data, tl.name).forEach((v) => own.add(v));
           if (s.save) vars[s.save] = data;
           const u = findUrl(data); if (s.write && u && !s.cleanup) created.push(u);
           r.ok = !out.isError; r.summary = `${s.connector}/${s.tool} -> ${out.isError ? 'tool error: ' : ''}${out.text.replace(/\s+/g, ' ').slice(0, 300)}`; r.evidence = typeof data === 'string' ? data.slice(0, 3000) : data;

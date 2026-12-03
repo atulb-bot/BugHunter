@@ -191,7 +191,7 @@ test('P5 page editor, templates, published / checkout pages (no purchase)', asyn
       catch { await open(page, pr); }
     }
     let opened = false; let usedName = '';
-    for (const nm of names) { await open(page, pr); if (await (fb as any).openPageInProjectEditor(nm).catch(() => false)) { opened = true; usedName = nm; break; } }
+    for (const nm of names) { await open(page, pr); if (await fb.openPageInProjectEditor(nm).catch(() => false)) { opened = true; usedName = nm; break; } }
     if (opened) {
       const ed = page;
       await ed.waitForTimeout(6000);

@@ -8,6 +8,7 @@ import { ProductConfig } from './ProductsPage';
 import { saveEditorPage, waitForPublishDone, waitForEditorReady, gotoSafely } from '../utils/editor-save';
 import { APP_URL } from '../utils/account-profile';
 import { softFail } from '../utils/soft';
+import { openProjectByName } from '../utils/open-by-name';
 
 /** marks a click whose element vanished (the list re-drew) - the caller finds it again */
 const GONE_MARK = '[element gone]';
@@ -1862,13 +1863,14 @@ export class FunnelBuilderPage {
    * another "Edit Page" link) -- handled generically here for every page,
    * not just Thank You, since it's harmless to check even when not needed.
    */
-  private async openPageInProjectEditor(pageName: string): Promise<boolean> {
+  public async openPageInProjectEditor(pageName: string): Promise<boolean> {
     if (this.context.projectUrl) {
       await gotoSafely(this.page, this.context.projectUrl);
+    } else if (this.context.projectName) {
+      // by its name - never "the first project on the list" (that can be any project, even on the live account)
+      await openProjectByName(this.page, this.context, this.context.projectName);
     } else {
-      await gotoSafely(this.page, `${APP_URL}/projects`);
-      await PopupHandler.dismissKnownPopups(this.page);
-      await this.page.getByRole('button', { name: 'Open Project' }).first().click();
+      throw new Error(`Cannot open "${pageName}": this run has no project (no project URL or name) - refusing to open the first project on the list.`);
     }
     await PopupHandler.dismissKnownPopups(this.page);
     await this.page.waitForTimeout(3000);
@@ -2206,7 +2208,7 @@ export class FunnelBuilderPage {
    * already gives every sales page, instead of being left on whatever state
    * the earlier page-creation pass left them in.
    */
-  private async publishExistingPage(pageName: string, _publishAsButtonPattern?: string): Promise<void> {
+  public async publishExistingPage(pageName: string, _publishAsButtonPattern?: string): Promise<void> {
     this.context.recordStep(`Publish Page: ${pageName}`);
     Logger.info('FUNNEL_BUILDER', `Publishing "${pageName}"...`);
 
