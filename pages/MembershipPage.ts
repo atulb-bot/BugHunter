@@ -263,6 +263,9 @@ export class MembershipPage {
     const what = `${c.visibility} ${c.kind === 'course' ? `course-linked (${c.courseName})` : 'standalone'}${c.kind === 'standalone' ? ` ${c.access === 'paid' ? `paid ${c.pricingType === 'subscription' ? `subscription ${c.interval ?? 'monthly'}` : 'one-time'}` : 'free'}` : ''}`;
     Logger.info('MEMBERSHIP', `Creating community "${c.name}" (${what})`);
 
+    // a Settings menu left open by an earlier step covers the page (Escape does not close it): toggle it shut
+    const openMenu = tab.getByRole('button', { name: /^\s*Settings\s*$/, expanded: true }).first();
+    if (await seen(openMenu, 1000)) { await openMenu.click({ timeout: 5000 }).catch(softFail('createCommunity: close the open Settings menu')); await tab.waitForTimeout(600); }
     const link = tab.getByRole('link', { name: S.communitiesLink, exact: true }).first();
     await this.reach(tab, link, 'Communities menu');
     await link.click({ timeout: 8000 });
@@ -647,15 +650,38 @@ export class MembershipPage {
       }
     } else Logger.warn('MEMBERSHIP', 'No "Payment Gateways" field in Course pricing');
 
-    // -> 2/3: price (+ interval for a subscription)
+    // -> next step. Newer form (4 steps): a subscription first gets "2 Subscription Terms" (Renewal, Billing Frequency,
+    // Billing Duration, trial / setup fee / tax) and the price only on "3 Configure Details". Older form: price straight away.
     await tab.getByRole('button', { name: /^\s*Continue\s*$/ }).first().click({ timeout: 10000 });
     await tab.waitForTimeout(1200);
+    let intervalSet = false;
+    if (config.pricingType === 'subscription' && (await seen(tab.getByRole('heading', { name: /^\s*Subscription terms\s*$/i }).first(), 5000))) {
+      const FREQ: Record<PricingInterval, string> = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: '6 Months', yearly: 'Yearly' };
+      const wantFreq = FREQ[config.interval ?? 'monthly'];
+      // the field is a button showing the current frequency; its list items are plain text
+      const freqField = tab.getByRole('button', { name: /^\s*(2 Days|Weekly|Monthly|Quarterly|6 Months|Yearly)\s*$/ }).first();
+      if (await seen(freqField, 5000)) {
+        const shown = ((await freqField.innerText().catch(() => '')) || '').trim();
+        if (shown !== wantFreq) {
+          await freqField.click({ timeout: 8000 });
+          const opt = tab.getByText(wantFreq, { exact: true }).last();
+          if (await seen(opt, 5000)) await opt.click({ timeout: 8000 });
+          await tab.waitForTimeout(600);
+        }
+        const now = ((await freqField.innerText().catch(() => '')) || '').trim();
+        if (now !== wantFreq) throw new Error(`Billing Frequency stayed "${now || shown}" (wanted ${wantFreq})`);
+        Logger.info('MEMBERSHIP', `Billing frequency: ${now}`);
+        intervalSet = true;
+      } else Logger.warn('MEMBERSHIP', 'No "Billing Frequency" field on Subscription Terms - left as it is');
+      await tab.getByRole('button', { name: /^\s*Continue\s*$/ }).first().click({ timeout: 10000 });
+      await tab.waitForTimeout(1200);
+    }
     const price = tab.getByRole('spinbutton', { name: /price|amount/i }).or(tab.getByRole('spinbutton')).first();
-    await price.waitFor({ state: 'visible', timeout: 10000 });
+    await price.waitFor({ state: 'visible', timeout: 15000 });
     const amount = atLeastMinCharge(config.price || '99', config.currency || 'USD', 'Course price', config.gatewayName || (config.currency === 'INR' ? process.env.MEMBERSHIP_GATEWAY || 'razorpay' : 'stripe'));
     await price.fill(amount);
     Logger.info('MEMBERSHIP', `Price: ${amount}`);
-    if (config.pricingType === 'subscription') {
+    if (config.pricingType === 'subscription' && !intervalSet) {
       const intervalLabel: Record<PricingInterval, RegExp> = { weekly: /week/i, monthly: /month/i, quarterly: /quarter|3 months/i, half_yearly: /6 months|half|semi/i, yearly: /year|annual/i };
       const want = intervalLabel[config.interval ?? 'monthly'];
       const iv = tab.getByRole('button', { name: want }).or(tab.getByRole('radio', { name: want })).or(tab.getByRole('option', { name: want })).first();
@@ -936,6 +962,16 @@ export class MembershipPage {
 
       if (lesson.youtubeUrl) {
         await this.attachYoutubeVideo(membershipTab, lesson.youtubeUrl);
+        // the app now fills the lesson title from the video ("Black Clover ... | Crunchyroll"): put our name back, or later
+        // steps (lesson quiz, member area) can't find the lesson by its name
+        if (await seen(lessonNameBox, 3000)) {
+          const now = ((await lessonNameBox.inputValue().catch(() => '')) || '').trim();
+          if (now !== lesson.name) {
+            await lessonNameBox.fill(lesson.name);
+            await membershipTab.waitForTimeout(500);
+            Logger.info('MEMBERSHIP', `Lesson title was changed to the video's title ("${now}") - set back to "${lesson.name}"`);
+          }
+        }
       }
 
       const saveBtn = membershipTab.getByRole('button', { name: MEMBERSHIP_SELECTORS.saveChangesBtn });

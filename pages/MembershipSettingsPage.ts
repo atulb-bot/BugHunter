@@ -39,7 +39,8 @@ export class MembershipSettingsPage {
   async open(group: SettingsGroup, item: RegExp, what: string) {
     const t = this.tab;
     await this.close();
-    await this.settingsBtn().click({ timeout: 15000 });
+    // the menu can still be open from an earlier step (Escape does not close it): clicking Settings again would shut it
+    if ((await this.settingsBtn().getAttribute('aria-expanded', { timeout: 5000 }).catch(() => null)) !== 'true') await this.settingsBtn().click({ timeout: 15000 });
     const target = t.getByRole('button', { name: item }).first();
     if (!(await seen(target, 2000))) {
       const g = t.getByRole('button', { name: GROUP_BTN[group] }).first();
