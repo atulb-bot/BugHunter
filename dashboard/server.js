@@ -206,6 +206,11 @@ function startRun(script, options) {
   if (options.fpPages) env.FP_PAGES = clean(options.fpPages);
   if (options.cleanupConfirm === 'DELETE') env.CLEANUP_CONFIRM = 'DELETE';
   if (options.resume) { env.RESUME = '1'; opt.resume = true; }
+  if (options.preflightApps) env.PREFLIGHT_APPS = clean(options.preflightApps).replace(/[^\w ,]/g, '');
+  if (options.preflightGateways) env.PREFLIGHT_GATEWAYS = clean(options.preflightGateways).replace(/[^a-z,]/gi, '');
+  if (options.batch) opt.batch = clean(options.batch).slice(0, 40);
+  if (options.autoResumed) opt.autoResumed = true;
+  opt.rawOptions = Object.fromEntries(Object.entries(runOptions(options)).filter(([k, v]) => !['accountEmail', 'accountPassword', 'cleanupConfirm', 'resume', 'autoResumed', 'batch'].includes(k) && v !== undefined && v !== ''));
   if (options.purchaseUrl) env.PURCHASE_URL = clean(options.purchaseUrl);
   if (options.purchaseCount) env.PURCHASE_COUNT = String(Math.max(1, Math.min(50, parseInt(options.purchaseCount, 10) || 3)));
   if (['absolute', 'regular', 'last'].includes(options.affCookie)) env.AFF_COOKIE = options.affCookie;
@@ -300,6 +305,7 @@ function startRun(script, options) {
     }, 1500);
     current = null;
     broadcast('finished', record);
+    try { if (helpers) helpers.onRunFinished(record); } catch (e) { console.log(`[helpers] ${e.message}`); }
     qa.onRunFinished(record).catch(() => {}); // a QA Lab test case: its run is recorded on the case
     // run result email (when switched on): flow, Passed / Failed, steps, failure + screenshot, a link back to this run
     if (script !== SETUP.name) {
@@ -511,7 +517,8 @@ function reportRows() {
 
 const runOptions = (b) => ({ closeWhenDone: !!b.closeWhenDone, label: String(b.label || '').slice(0, 120), productId: b.productId, projectName: b.projectName,
   feUrl: b.feUrl, workers: b.workers, browsers: b.browsers, headless: !!b.headless, manualWait: b.manualWait, manualAssist: b.manualAssist, gateway: b.gateway,
-  accountEmail: b.accountEmail, accountPassword: b.accountPassword, checkUrl: b.checkUrl, checkVisits: b.checkVisits, checkFollow: b.checkFollow, fpPages: b.fpPages, cleanupConfirm: b.cleanupConfirm, visualUpdate: b.visualUpdate, aiPrompts: b.aiPrompts, inspectProduct: b.inspectProduct, checkoutPage: b.checkoutPage, resume: !!b.resume, purchaseUrl: b.purchaseUrl, purchaseCount: b.purchaseCount, affCookie: b.affCookie, affCookieDuration: b.affCookieDuration, affHardcodeExpiry: b.affHardcodeExpiry, affNew: b.affNew, affProductId: b.affProductId, productGateway: b.productGateway, account: b.account, checkoutCurrency: b.checkoutCurrency, membershipCourse: b.membershipCourse, mockTest: b.mockTest });
+  accountEmail: b.accountEmail, accountPassword: b.accountPassword, checkUrl: b.checkUrl, checkVisits: b.checkVisits, checkFollow: b.checkFollow, fpPages: b.fpPages, cleanupConfirm: b.cleanupConfirm, visualUpdate: b.visualUpdate, aiPrompts: b.aiPrompts, inspectProduct: b.inspectProduct, checkoutPage: b.checkoutPage, resume: !!b.resume, purchaseUrl: b.purchaseUrl, purchaseCount: b.purchaseCount, affCookie: b.affCookie, affCookieDuration: b.affCookieDuration, affHardcodeExpiry: b.affHardcodeExpiry, affNew: b.affNew, affProductId: b.affProductId, productGateway: b.productGateway, account: b.account, checkoutCurrency: b.checkoutCurrency, membershipCourse: b.membershipCourse, mockTest: b.mockTest,
+  preflightApps: b.preflightApps, preflightGateways: b.preflightGateways, batch: b.batch, autoResumed: !!b.autoResumed });
 
 // A saved preset (flows.json preset.options) may only carry these run options - each is mapped to its env var by startRun.
 // Never logins / passwords, the DELETE confirmation or resume, and never raw env names (PATH, NODE_OPTIONS, npm_*, ...).
@@ -692,6 +699,7 @@ function checkSchedules() {
     if (!sc.enabled || sc.time !== hhmm || !(sc.days || []).includes(now.getDay()) || sc.lastDay === today) continue;
     const items = (sc.scripts || []).filter((x) => scripts().some((y) => y.name === x)).map((x) => ({ script: x, options: runOptions({ ...(sc.options || {}), label: x }) }));
     if (!items.length) continue;
+    if (helpers) items.splice(0, items.length, ...helpers.withPreflight(items, sc.name));
     sc.lastDay = today; sc.lastRun = Date.now(); changed = true;
     queue.push(...items);
     broadcast('queue', { items: queueState() });
@@ -838,7 +846,7 @@ const loadAgent = async () => { if (!agentMod) { agentMod = await import(require
 const readBody = (req) => new Promise((resolve, reject) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 200000) req.destroy(); }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch (e) { reject(e); } }); });
 const FLOW_GROUPS = [[/^funnel:(only|oneclick-path\d|regular-path\d)$/, 'Continue after a failure'], [/^funnel:/, 'Funnel'], [/^membership-inr:/, 'Membership INR'], [/^membership:/, 'Membership USD'],
   [/^single:/, 'Single product'], [/^optin:/, 'Email opt-in'], [/^split:/, 'Split test'], [/^trial:/, 'Free trial'], [/^app:/, 'Apps'], [/^combo:/, 'Combined flows'], [/^affiliate:/, 'Affiliate'],
-  [/^purchase:/, 'Purchases'], [/^inspect:/, 'Inspect'], [/^coupon:/, 'Coupons'], [/^maint:/, 'Maintenance'], [/^check:/, 'Check existing'], [/^custom:/, 'Imported'], [/^wl:/, 'White label'], [/^saved:/, 'Saved tests']];
+  [/^purchase:/, 'Purchases'], [/^inspect:/, 'Inspect'], [/^coupon:/, 'Coupons'], [/^bump:/, 'Bumps'], [/^maint:/, 'Maintenance'], [/^preflight$/, 'Maintenance'], [/^check:/, 'Check existing'], [/^custom:/, 'Imported'], [/^wl:/, 'White label'], [/^saved:/, 'Saved tests']];
 let agentFlowsCache = null;
 const agentHost = {
   root: ROOT,
@@ -870,6 +878,26 @@ const teamSync = require('./team-sync');
 const wlAudit = require('./wl-audit-server'); // Results -> White label audit (read-only view of WhiteLabel_Audit/)
 const subsServer = require('./subs-server'); // Subscriptions tab: subscriptions to check later + reminders
 const notifyEmail = require('./notify-email'); // run result emails (Settings -> General -> Notifications)
+let helpers = null; // dashboard/helpers-server.js (admin only): digest, pre-flight, auto-resume, weekly cleanup - created below
+if (!edition.isTeam && fs.existsSync(path.join(__dirname, 'helpers-server.js')) && fs.existsSync(path.join(ROOT, 'agent', 'digest.mts'))) {
+  try {
+    helpers = require('./helpers-server')({ ROOT, send, readBody, broadcast, notifyEmail, PORT, runOptions,
+      hasScript: (n) => scripts().some((x) => x.name === n),
+      enqueue: (items, o = {}) => { if (o.front) queue.unshift(...items); else queue.push(...items); broadcast('queue', { items: queueState() }); setTimeout(startNextQueued, 1600); },
+      dropBatch: (b) => { const before = queue.length; queue = queue.filter((q) => !(q.options && q.options.batch === b)); broadcast('queue', { items: queueState() }); return before - queue.length; } });
+  } catch (e) { console.log(`[dashboard] helpers not loaded: ${e.message}`); }
+}
+// ---- local add-ons (admin copy only, optional): dashboard/local/<name>-server.js answers /api/local/<name>/..., every other
+// .js / .css file in dashboard/local/ is added to the dashboard page. The folder may not exist (then nothing happens); it is
+// never part of the team edition (scripts/build-team.mjs skips it).
+const LOCAL_DIR = path.join(__dirname, 'local');
+const localFiles = () => { try { return !edition.isTeam && fs.existsSync(LOCAL_DIR) ? fs.readdirSync(LOCAL_DIR) : []; } catch { return []; } };
+const localAddons = [];
+for (const f of localFiles().filter((x) => /^[\w-]+-server\.js$/.test(x))) {
+  try { localAddons.push({ prefix: `/api/local/${f.replace(/-server\.js$/, '')}/`, mod: require(path.join(LOCAL_DIR, f)) }); console.log(`[dashboard] local add-on: ${f}`); }
+  catch (e) { console.log(`[dashboard] local add-on ${f} not loaded: ${e.message}`); }
+}
+const localAssets = () => localFiles().filter((x) => /^[\w-]+\.(js|css)$/.test(x) && !/-server\.js$/.test(x)).sort();
 // ---- QA Lab (bug sheets -> test cases -> runs -> report): dashboard/qa-server.js + agent/qa/*.mts
 // (admin edition only - the team edition does not contain this code; without it /api/qa answers 404)
 const qaAvailable = !edition.isTeam && fs.existsSync(path.join(__dirname, 'qa-server.js')) && fs.existsSync(path.join(ROOT, 'agent', 'qa'));
@@ -931,7 +959,7 @@ async function performAgentAction(a, defaults, chatId) {
   }
   if (a.kind === 'run') {
     // closeWhenDone: a BugHunter run must END by itself (no "close the browser to finish"), so its report can follow
-    const options = runOptions({ ...(defaults || {}), ...(d.fields || {}), ...(d.account ? { account: d.account } : {}), label: a.title.replace(/^Run:\s*/, ''), closeWhenDone: true });
+    const options = runOptions({ ...(defaults || {}), ...(d.fields || {}), ...(d.account ? { account: d.account } : {}), ...(d.resume ? { resume: true } : {}), label: a.title.replace(/^Run:\s*/, '') + (d.resume ? ' (resume)' : ''), closeWhenDone: true });
     if (current) { queue.push({ script: d.script, options }); broadcast('queue', { items: queueState() }); return `queued (after "${current.label || current.script}")`; }
     const r = startRun(d.script, options);
     return `started run ${r.id}`;
@@ -1008,7 +1036,7 @@ async function handleAgent(p, req, res, url) {
     const b = await readBody(req);
     const attach = (Array.isArray(b.files) ? b.files : []).map(String).filter((x) => /^f[\w]+$/.test(x)).slice(0, 8);
     const text = String(b.text || '').trim(); if (!text && !attach.length) return send(res, 400, { error: 'Type a message' });
-    const provider = ['claude', 'gemini', 'ollama', 'claudecode'].includes(b.provider) ? b.provider : await agent.defaultProvider();
+    const provider = ['claude', 'gemini', 'ollama', 'claudecode', 'ergo'].includes(b.provider) ? b.provider : await agent.defaultProvider();
     // saved + returned at once; the answer is worked out in the background and pushed to the page as it comes
     let chat; try { chat = agent.beginTurn(b.chatId || null, text, provider, false, attach); } catch (e) { return send(res, 409, { error: e.message }); }
     send(res, 200, { chat });
@@ -1480,7 +1508,7 @@ function handleRequest(req, res) {
       if (r.started > g.last) { g.last = r.started; g.lastId = r.id; g.example = f.reason || g.example; g.at = f.at || g.at; }
       groups.set(key, g);
     }
-    const list = [...groups.values()].map((g) => ({ ...g, scripts: [...g.scripts] })).sort((a, b) => b.count - a.count || b.last - a.last);
+    const list = [...groups.values()].map((g) => ({ ...g, scripts: [...g.scripts], kind: helpers ? helpers.categoryOf(g.example, g.at, /^Stopped/.test(g.example) ? 'stopped' : 'failed') : null })).sort((a, b) => b.count - a.count || b.last - a.last);
     return send(res, 200, { days, groups: list });
   }
   if (p === '/api/queue' && req.method === 'GET') return send(res, 200, { items: queueState() });
@@ -1544,6 +1572,21 @@ function handleRequest(req, res) {
   // ---- the Assistant (AI agent chat): agent/chat/agent.mts
   if (p.startsWith('/api/agent/')) { handleAgent(p, req, res, url).catch((e) => send(res, 500, { error: String(e.message || e) })); return; }
   if (p.startsWith('/api/qa/')) { qa.handle(p, req, res, url).catch((e) => { if (!res.headersSent) send(res, 500, { error: String(e.message || e) }); }); return; }
+  if (p.startsWith('/api/helpers/')) { if (!helpers) return send(res, 404, { error: 'Not part of this edition' }); helpers.handle(p, req, res).catch((e) => { if (!res.headersSent) send(res, 500, { error: String(e.message || e) }); }); return; }
+  if (p.startsWith('/api/local/')) {
+    const a = localAddons.find((x) => p.startsWith(x.prefix));
+    if (!a) return send(res, 404, { error: 'No such local add-on' });
+    Promise.resolve(a.mod.handle(p.slice(a.prefix.length), req, res, url, { ROOT, send, readBody, broadcast, loadAgent, agentHost }))
+      .catch((e) => { if (!res.headersSent) send(res, 500, { error: String(e.message || e) }); });
+    return;
+  }
+  // the page + its local add-ons (dashboard/local/*.js / *.css), if there are any
+  if (p === '/dashboard/index.html' && localAssets().length) {
+    const tags = localAssets().map((f) => (f.endsWith('.css') ? `<link rel="stylesheet" href="local/${f}">` : `<script src="local/${f}"></script>`)).join('\n');
+    const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace(/<\/body>/i, `${tags}\n</body>`);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(html);
+  }
+  if (/^\/dashboard\/local\/[^/]*-server\.js$/.test(p)) return send(res, 403, 'Forbidden', 'text/plain'); // server code is not served
   if (p === '/api/run' && req.method === 'POST') {
     let body = '';
     req.on('data', (c) => (body += c));

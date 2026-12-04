@@ -176,6 +176,10 @@ The report collects everything from that time window: every run (flow, result, t
 |---|---|---|
 | **Scheduled runs:** pick flows, a time and days; they run one after another at that time | **Schedules** (sidebar) | – |
 | **Explain this failure:** What / Why / Fix for a failed run, plus **Copy failure report** | 💡 button on a failed run | – |
+| **Pre-flight check** (read-only, ~30 s): login works, app opens, gateway names set, apps the flows need are on the account. Runs by itself before each scheduled batch; if it fails, that account's runs are skipped as "account setup" | Maintenance → Pre-flight check | `npm run preflight` (`$env:PREFLIGHT_APPS="FlexiViral"`) |
+| **Morning digest:** every failed run of the last 24 h grouped by cause and kind (App bug / Test needs a fix / Account setup / Browser or network), what to do first; built daily, emailed with the run emails | Results → Morning digest (⚙ Automation for time, email, auto-resume, weekly cleanup) | `npm run agent:digest -- --since 24h [--triage] [--no-ai]` |
+| **Auto-resume:** a run that failed on a timeout / network error and saves progress is resumed once from the stuck step | Results → ⚙ Automation | – |
+| **Propose fix:** Claude Code reads a failed run, proposes the change (Apply card), then a Run card that resumes from the stuck step | 🛠 button on a failed run, or on a digest row | – |
 | **Find test data** (read-only): projects, products and funnels the tests created | Maintenance → Find test data | `npm run maint:cleanup-find` |
 | **Delete test data:** exactly the list from "Find", after you type DELETE | Maintenance → Delete test data | PowerShell `$env:CLEANUP_CONFIRM="DELETE"; npm run maint:cleanup-delete` |
 | **Mobile check** (read-only): iPhone 13, Pixel 7, iPad Mini; layout fits, CTA tappable, form usable | Check existing → Mobile check | `$env:CHECK_URL="https://..."; npm run check:mobile` |

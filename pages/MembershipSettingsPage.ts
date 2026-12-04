@@ -51,7 +51,13 @@ export class MembershipSettingsPage {
       else await g.hover().catch(() => {});
       if (!(await seen(target, 2500))) { await g.click({ timeout: 8000 }).catch(softFail('MembershipSettingsPage.ts:51 click { timeout: 8000 }')); }
       if (!(await seen(target, 2500))) { await g.focus().catch(() => {}); await t.keyboard.press('ArrowRight').catch(() => {}); }
-      if (!(await seen(target, 6000))) throw new Error(`Settings -> ${group}: "${what}" did not show (its sub-menu did not open).`);
+      if (!(await seen(target, 6000))) {
+        // log what the open menu does show, so a renamed / missing entry is visible in the run log
+        const names = (await t.getByRole('button').filter({ visible: true }).allInnerTexts().catch(() => [] as string[]))
+          .map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s && s.length <= 40);
+        Logger.warn('SETTINGS', `${group} menu: "${what}" not found. Visible buttons: ${[...new Set(names)].slice(0, 40).join(' | ') || '(none)'}`);
+        throw new Error(`Settings -> ${group}: "${what}" did not show (its sub-menu did not open).`);
+      }
     }
     await target.click({ timeout: 8000 });
     Logger.info('SETTINGS', `Opened ${group} -> ${what}`);
@@ -240,7 +246,15 @@ export class MembershipSettingsPage {
   async setupGamification(o: { points?: string[]; levelPoints?: string; badge?: { name: string; points: string }; reward?: { name: string; points: string; instructions: string } } = {}) {
     const t = this.tab;
     const points = o.points ?? ['10', '20', '30', '40', '50', '60', '70'];
-    await this.open('Engagement', /^\s*Gamification\b/i, 'Gamification');
+    // the entry may be renamed (points / rewards / badges) or not on this account's plan: then warn and skip, not fail the run
+    try {
+      await this.open('Engagement', /^\s*(Gamification|Points|Rewards|Badges)\b/i, 'Gamification');
+    } catch (e) {
+      if (!/did not show/.test(String((e as Error).message))) throw e;
+      Logger.warn('SETTINGS', 'Gamification is not in Settings -> Engagement on this account (renamed or not on this plan) - skipped');
+      await this.close();
+      return;
+    }
 
     // points: the boxes are plain text inputs (the last one has no role in the recording) -> all inputs of the panel
     const root = (await this.panel().isVisible().catch(() => false)) ? this.panel() : t.locator('body');

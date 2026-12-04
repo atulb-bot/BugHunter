@@ -20,7 +20,8 @@
   "wl",
   "saved",
   "quiz",
-  "blog"
+  "blog",
+  "bump"
  ],
  "hidden": [
   "funnel:for",
@@ -2598,6 +2599,46 @@
     "Read-only",
     "White label",
     "Audit"
+   ]
+  },
+  "preflight": {
+   "t": "Pre-flight check: account ready?",
+   "d": "Read-only, about 30 s: login works, the app opens, gateway account names are set, and (for scheduled runs) the apps the flows need are on the account. A failure here = account setup, not an app bug.",
+   "s": [
+    "Settings for this account",
+    "Log in",
+    "App home loads",
+    "Apps on the account (scheduled runs)"
+   ],
+   "tags": [
+    "Read-only"
+   ]
+  },
+  "bump:templates": {
+   "t": "Bump templates: one bump per template",
+   "d": "Products -> Bumps -> Add Bump for EVERY bump template (72): name, Yes ticked, no delivery, price 50 -> Design -> search the template -> Apply design -> Create bump. Each must show \"Applied the <template> design\"; the newest bumps must be in the Bumps list. About 1 minute per template.",
+   "s": [
+    "Login",
+    "Add Bump: details + price",
+    "Design: pick the template -> Apply design",
+    "Create bump (repeated for each template)",
+    "Listed in Bumps"
+   ],
+   "tags": [
+    "Creates bumps"
+   ]
+  },
+  "bump:rotation": {
+   "t": "Bump templates: rotation check (3 bumps)",
+   "d": "Creates 3 bumps the way every flow does now: each takes the NEXT UNUSED template (rotation kept per profile in state/bump-templates-<profile>.json), so the 3 must all be different. BUMP_TEMPLATE=off keeps the old default design; BUMP_TEMPLATE=<name> forces one template.",
+   "s": [
+    "Login",
+    "3x Add Bump with the next template of the rotation",
+    "All 3 templates different",
+    "Listed in Bumps"
+   ],
+   "tags": [
+    "Creates bumps"
    ]
   }
  },

@@ -48,7 +48,7 @@ RIGHT NOW YOU MAY ONLY READ: you have Read / Grep / Glob and a few safe commands
   PROPOSE_CHANGES: <one-line summary of the change>
   The dashboard shows an "Apply changes" card; when the person clicks it you continue in this same session with edit rights.
 - Never run tests against the live FlexiFunnels app yourself. When a run would help, END the answer with ONE line:
-  PROPOSE_RUN: <npm script name, e.g. affiliate:regular>
+  PROPOSE_RUN: <npm script name, e.g. affiliate:regular>   (add " --resume" to continue a failed run from its stuck step, " --account test|user|whitelabel" for its account)
   (the person clicks Run in the dashboard; the run's result comes back to you as a message).
 - Never commit, never touch tests/imported/, never print or copy logins / keys from the git-ignored settings files.`;
 
@@ -116,14 +116,14 @@ export function runClaudeCode(opts: { prompt: string; mode: 'ask' | 'apply'; res
 }
 
 /** Markers at the end of an answer -> what the dashboard should offer. Returns the text without the marker lines. */
-export function readMarkers(text: string): { text: string; change?: string; run?: string } {
-  let change: string | undefined, run: string | undefined;
+export function readMarkers(text: string): { text: string; change?: string; run?: string; resume?: boolean; account?: string } {
+  let change: string | undefined, run: string | undefined, resume = false, account: string | undefined;
   const out = text.split(/\r?\n/).filter((l) => {
     const c = l.match(/^\s*\**PROPOSE_CHANGES:\**\s*(.+)$/i); if (c) { change = c[1].trim().slice(0, 200); return false; }
-    const r = l.match(/^\s*\**PROPOSE_RUN:\**\s*`?([\w:.-]+)`?/i); if (r) { run = r[1]; return false; }
+    const r = l.match(/^\s*\**PROPOSE_RUN:\**\s*`?([\w:.-]+)`?/i); if (r) { run = r[1]; resume = /--resume\b/i.test(l); account = (l.match(/--account\s+(user|test|whitelabel)\b/i) || [])[1]?.toLowerCase(); return false; }
     return true;
   }).join('\n').trim();
-  return { text: out, change, run };
+  return { text: out, change, run, resume, account };
 }
 
 /** Files changed in the working tree since `before` (git status --porcelain snapshots). */

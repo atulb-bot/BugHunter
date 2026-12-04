@@ -25,7 +25,7 @@ import { claudeCodeVersion, CC_MODEL, runClaudeCode, readMarkers, APPLY_PROMPT, 
 import { learnedText } from '../qa/learn.mts';
 import { UNTRUSTED_RULE } from '../qa/analyze.mts';
 
-export type ChatProvider = 'claude' | 'gemini' | 'ollama' | 'claudecode';
+export type ChatProvider = 'claude' | 'gemini' | 'ollama' | 'claudecode' | 'ergo';
 /** A finished run, as a report card in the chat (built by code from the run record + log, so every fact and link is real). */
 export interface RunReport {
   id: string; script: string; title: string; status: string; seconds: number; profile: string;
@@ -39,7 +39,7 @@ export type Emit = (kind: 'progress' | 'token' | 'done' | 'note', text?: string)
 
 const CHATS_DIR = path.join(REPORTS_DIR, 'chats');
 // a new test can take find -> details -> explore (x2) -> generate -> read -> propose: room for that, then a summary
-const MAX_ROUNDS: Record<ChatProvider, number> = { claude: 16, gemini: 16, ollama: 8, claudecode: 1 };
+const MAX_ROUNDS: Record<ChatProvider, number> = { claude: 16, gemini: 16, ollama: 8, claudecode: 1, ergo: 16 };
 const TOOL_OUT_MAX = 3000;
 const STALE_BUSY_MS = 15 * 60e3;
 
@@ -140,7 +140,7 @@ export async function defaultProvider(): Promise<ChatProvider> {
 }
 export async function providerInfo() {
   return { defaultProvider: await defaultProvider(), claude: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN), claudeModel: process.env.AGENT_CLAUDE_MODEL || 'claude-opus-5-5',
-    gemini: hasGeminiKey(), geminiModel: GEMINI_MODEL(), ollama: await ollamaModel(), claudeCode: claudeCodeVersion(), claudeCodeModel: CC_MODEL() };
+    gemini: hasGeminiKey(), geminiModel: GEMINI_MODEL(), ollama: await ollamaModel(), claudeCode: claudeCodeVersion(), claudeCodeModel: CC_MODEL(), ergo: ergoReady(), ergoModel: ERGO_MODEL() };
 }
 
 /** The conversation as plain turns (what was said, what happened to the cards) - provider independent. */
@@ -245,7 +245,8 @@ const INTENT_TOOLS: [RegExp, string[]][] = [
   // run / check a flow
   [/\b(run|re-?run|start|execute|check|test|chala\w*|queue)\b/i, ['propose_run', 'run_status', 'recent_runs']],
   // results / failures
-  [/\b(fail\w*|why|error|stopped|broke\w*|results?|status|passed|last run|recent|history|report|summary|triage|kyu|kyon|flaky)\b/i, ['recent_runs', 'run_details', 'triage_run', 'run_summary', 'run_status']],
+  [/\b(fail\w*|why|error|stopped|broke\w*|results?|status|passed|last run|recent|history|report|summary|triage|kyu|kyon|flaky)\b/i, ['failure_digest', 'recent_runs', 'run_details', 'triage_run', 'run_summary', 'run_status']],
+  [/\b(overnight|last night|today|this week|digest|morning|anything broken|kya fail)\b/i, ['failure_digest']],
   // a new test / script
   [/\b(new test|write|generate\w*|script|spec|scenario|explore|locator|selector|save[ds]?|delete saved|generated|from scratch|create a test)\b/i, ['explore_app', 'generate_test', 'read_generated', 'list_generated', 'propose_save', 'propose_delete_saved', 'propose_run']],
   // ticket / published page check
@@ -269,10 +270,21 @@ function toolsFor(c: Chat): (typeof TOOL_DEFS)[number][] {
 const LIMIT_NOTE = '[dashboard] Step limit for this answer reached. Do not call tools. In 2-4 short sentences: what you did and found so far, and what is left - the person can say "continue".';
 const ASKED = 'A few details first - pick below and press Continue:';
 // ---------- Claude (Messages API + tools) ----------
-let anthropic: Anthropic | null = null;
-async function turnClaude(c: Chat, ctx: string, host: Host, propose: Propose, emit: Emit) {
-  const A = await loadClaudeSdk(); anthropic ??= new A();
-  const model = process.env.AGENT_CLAUDE_MODEL || 'claude-opus-5-5';
+let anthropic: Anthropic | null = null, ergoClient: Anthropic | null = null;
+/** Ergo = an Anthropic-compatible model on coarena.ai (ERGO_BASE_URL / ERGO_AUTH_TOKEN / ERGO_MODEL in .env). Own variables on
+ *  purpose: ANTHROPIC_BASE_URL would also reroute the Claude Code CLI and the Claude model. */
+export const ergoReady = () => !!(process.env.ERGO_BASE_URL && process.env.ERGO_AUTH_TOKEN);
+const ERGO_MODEL = () => process.env.ERGO_MODEL || 'ergo-1-0';
+async function turnClaude(c: Chat, ctx: string, host: Host, propose: Propose, emit: Emit, kind: 'claude' | 'ergo' = 'claude') {
+  const A = await loadClaudeSdk();
+  const ergo = kind === 'ergo';
+  if (ergo && !ergoReady()) throw new Error('Ergo needs ERGO_BASE_URL and ERGO_AUTH_TOKEN in .env');
+  const client: Anthropic = ergo ? (ergoClient ??= new A({ baseURL: process.env.ERGO_BASE_URL, authToken: process.env.ERGO_AUTH_TOKEN, apiKey: null })) : (anthropic ??= new A());
+  const model = ergo ? ERGO_MODEL() : process.env.AGENT_CLAUDE_MODEL || 'claude-opus-5-5';
+  // Claude: beta features (server-side fallback, effort) on the beta endpoint; Ergo: the plain Messages API, no cache_control
+  const create = (body: Record<string, unknown>) => (ergo
+    ? client.messages.create(JSON.parse(JSON.stringify(body, (k, v) => (k === 'cache_control' ? undefined : v))) as never, reqOpts)
+    : client.beta.messages.create({ ...body, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', output_config: { effort: 'low' } } as never, reqOpts)) as unknown as Promise<Anthropic.Beta.BetaMessage>;
   // system prompt + tools are the same every round and every turn: cached (cache_control on the last tool and the system block)
   const tools: Anthropic.Beta.BetaTool[] = TOOL_DEFS.map((t, i) => ({ name: t.name, description: t.description, input_schema: JSON.parse(JSON.stringify(t.input_schema)) as Anthropic.Beta.BetaTool.InputSchema, ...(i === TOOL_DEFS.length - 1 ? { cache_control: { type: 'ephemeral' as const } } : {}) }));
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }];
@@ -283,10 +295,9 @@ async function turnClaude(c: Chat, ctx: string, host: Host, propose: Propose, em
     ? (imgs.length ? [...imgs.map((im) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: im.mime as 'image/png', data: fileBase64(im) } })), { type: 'text' as const, text: `${m.content}\n\n${ctx}` }] : `${m.content}\n\n${ctx}`)
     : m.content }));
   const used: string[] = [];
-  for (let round = 0; round < MAX_ROUNDS.claude; round++) {
+  for (let round = 0; round < MAX_ROUNDS[kind]; round++) {
     emit('progress', round ? 'thinking…' : 'reading your message…');
-    const response = await anthropic.beta.messages.create({ model, max_tokens: 16000, system, tools, messages,
-      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', output_config: { effort: 'low' } }, reqOpts);
+    const response = await create({ model, max_tokens: 16000, system, tools, messages });
     if (response.stop_reason === 'refusal') return { text: `I can't help with that request (${response.stop_details?.category ?? 'declined'}).`, used, model: response.model };
     messages.push({ role: 'assistant', content: response.content }); // the whole answer goes back (thinking blocks included)
     const calls = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
@@ -299,7 +310,7 @@ async function turnClaude(c: Chat, ctx: string, host: Host, propose: Propose, em
   }
   // step limit: one last answer without tools - what was done and what is left
   const last = messages.at(-1); if (last && Array.isArray(last.content)) (last.content as Anthropic.Beta.BetaContentBlockParam[]).push({ type: 'text', text: LIMIT_NOTE });
-  const fin = await anthropic.beta.messages.create({ model, max_tokens: 2000, system, tools, tool_choice: { type: 'none' }, messages, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', output_config: { effort: 'low' } }, reqOpts).catch(() => null);
+  const fin = await create({ model, max_tokens: 2000, system, tools, tool_choice: { type: 'none' }, messages }).catch(() => null);
   return { text: fin ? fin.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim() || 'Not finished yet - say "continue".' : 'Not finished yet - say "continue".', used, model };
 }
 
@@ -377,7 +388,7 @@ async function turnClaudeCode(c: Chat, ctx: string, host: Host, propose: Propose
     propose({ kind: 'code', title: `Apply changes: ${m.change}`, detail: 'Claude Code makes this change in the project (never tests/imported/, no commit, no live test runs), then checks it with npx tsc and the test list. Review the files afterwards in VS Code (Source Control).', data: { session: r.sessionId, summary: m.change } });
   }
   if (m.run && !r.isError) {
-    const res = await runTool(host, 'propose_run', { script: m.run, why: 'proposed by Claude Code' }, propose).catch((e) => String(e));
+    const res = await runTool(host, 'propose_run', { script: m.run, why: m.resume ? 'continue the failed run from its stuck step (resume)' : 'proposed by Claude Code', resume: !!m.resume, ...(m.account ? { account: m.account } : {}) }, propose).catch((e) => String(e));
     if (!/^Proposed/.test(res)) text += `\n\n(Run card not shown: ${res.split('\n')[0]})`;
   }
   if (r.denials.length) text += `\n\n_Claude Code wanted to do more than reading (${[...new Set(r.denials)].slice(0, 4).join('; ')}) - that needs an Apply card or a Run card._`;
@@ -412,7 +423,7 @@ export function startCodeApply(chatId: string, a: Action, emit: Emit): string {
     c.messages.push({ role: 'assistant', text: `${r.isError ? '⚠ ' : ''}${m.text}${files}${imported}${denied}`, at: Date.now(), tools: ['claude code'], model: `Claude Code · ${r.model} · ${r.seconds}s` });
     const proposed: string[] = [];
     if (m.run) {
-      const host = applyHost; const res = host ? await runTool(host, 'propose_run', { script: m.run, why: 'verify the change Claude Code made' }, (x) => { const act: Action = { ...x, id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, status: 'proposed', at: Date.now() }; c.actions.push(act); proposed.push(act.id); return act; }).catch(() => '') : '';
+      const host = applyHost; const res = host ? await runTool(host, 'propose_run', { script: m.run, why: m.resume ? 'continue the failed run from its stuck step with the fix (resume)' : 'verify the change Claude Code made', resume: !!m.resume, ...(m.account ? { account: m.account } : {}) }, (x) => { const act: Action = { ...x, id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, status: 'proposed', at: Date.now() }; c.actions.push(act); proposed.push(act.id); return act; }).catch(() => '') : '';
       if (proposed.length) c.messages[c.messages.length - 1].actions = proposed;
       else if (res) c.messages[c.messages.length - 1].text += `\n\n(Suggested run: ${m.run})`;
     }
@@ -526,13 +537,14 @@ export async function runTurn(host: Host, chatId: string, emitOut: Emit): Promis
     emit('progress', 'looking up flows and runs…');
     const lastMsg = c.messages.filter((m) => m.role === 'user').at(-1);
     const ctx = await prefetch(host, lastMsg ? msgText(lastMsg) : '', propose, c); tlog('prefetch done (' + ctx.length + ' chars)');
-    result = c.provider === 'claudecode' ? await turnClaudeCode(c, ctx, host, propose, emit) : c.provider === 'claude' ? await turnClaude(c, ctx, host, propose, emit) : c.provider === 'gemini' ? await turnGemini(c, ctx, host, propose, emit) : await turnOllama(c, ctx, host, propose, emit);
+    result = c.provider === 'claudecode' ? await turnClaudeCode(c, ctx, host, propose, emit) : c.provider === 'claude' ? await turnClaude(c, ctx, host, propose, emit) : c.provider === 'ergo' ? await turnClaude(c, ctx, host, propose, emit, 'ergo') : c.provider === 'gemini' ? await turnGemini(c, ctx, host, propose, emit) : await turnOllama(c, ctx, host, propose, emit);
   } catch (e) {
     let why = (e as Error).message;
     const st = (e as { status?: number }).status, nm = (e as Error).name;
     if (nm === 'AuthenticationError' || st === 401) why = 'No valid Claude key - set ANTHROPIC_API_KEY in .env, or switch this chat to Gemini / Ollama.';
     else if (nm === 'RateLimitError' || st === 429) why = 'Claude rate limit - try again in a minute.';
     else if (typeof st === 'number' && c.provider === 'claude') why = `Claude API error ${st}: ${(e as Error).message}`;
+    else if (typeof st === 'number' && c.provider === 'ergo') why = st === 401 ? 'Ergo: the key in .env (ERGO_AUTH_TOKEN) is not valid - copy the full key from coarena.ai -> Account -> API keys' : `Ergo API error ${st}: ${(e as Error).message}`;
     else if ((e as Error).name === 'AbortError') why = 'the model took too long (over 5 minutes)';
     else if (nm === 'APIConnectionTimeoutError') why = 'Claude took too long to answer (AGENT_CLAUDE_TIMEOUT_MS) - try again, or ask a smaller question.';
     result = { text: `Something went wrong: ${why.split('\n')[0]}`, used: [], model: c.provider };

@@ -13,7 +13,7 @@ const AS_EXAMPLES = [
   'Save "single product" on the Test account as a preset called Quick product check',
   'Which membership tests buy something?',
 ];
-const AS_MODELS = [['auto', 'Auto'], ['gemini', 'Gemini (free key)'], ['ollama', 'Ollama (this PC)'], ['claude', 'Claude (paid)'], ['claudecode', 'Claude Code (this PC)']];
+const AS_MODELS = [['auto', 'Auto'], ['gemini', 'Gemini (free key)'], ['ollama', 'Ollama (this PC)'], ['claude', 'Claude (paid)'], ['claudecode', 'Claude Code (this PC)'], ['ergo', 'Ergo (coarena)']];
 
 /** Small, safe formatting for answers: **bold**, `code`, ``` blocks, - lists, 1. lists, line breaks. */
 function asFormat(text) {
@@ -155,6 +155,7 @@ function asModelNote() {
   if (eff === 'claude' && !i.claude) return '<span class="as-warn">Claude needs ANTHROPIC_API_KEY in .env (paid)</span>';
   if (eff === 'gemini' && !i.gemini) return '<span class="as-warn">Gemini needs GEMINI_API_KEY in .env (free key: aistudio.google.com)</span>';
   if (eff === 'ollama' && !i.ollama) return '<span class="as-warn">Ollama is not running on this PC</span>';
+  if (eff === 'ergo') return i.ergo ? `<span class="muted">Ergo · ${esc(i.ergoModel)} · coarena.ai</span>` : '<span class="as-warn">Ergo needs ERGO_BASE_URL + ERGO_AUTH_TOKEN in .env</span>';
   if (eff === 'claudecode') return i.claudeCode ? `<span class="muted">Claude Code ${esc(i.claudeCode)} · ${esc(i.claudeCodeModel)} · reads the project, edits only after Apply</span>` : '<span class="as-warn">Claude Code is not installed on this PC</span>';
   return `<span class="muted">${eff === 'claude' ? `Claude · ${esc(i.claudeModel)}` : eff === 'gemini' ? `Gemini · ${esc(i.geminiModel)}` : `Ollama · ${esc(i.ollama)}`}</span>`;
 }

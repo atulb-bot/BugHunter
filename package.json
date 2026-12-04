@@ -101,6 +101,7 @@
     "check:mobile": "playwright test tests/mobile-check.spec.ts --headed",
     "check:visual": "playwright test tests/visual-check.spec.ts --headed",
     "app:smoke": "playwright test tests/apps-smoke.spec.ts --headed",
+    "preflight": "playwright test tests/preflight.spec.ts",
     "maint:cleanup-find": "playwright test tests/cleanup-test-data.spec.ts --headed",
     "maint:cleanup-delete": "cross-env CLEANUP_MODE=delete playwright test tests/cleanup-test-data.spec.ts --headed",
     "custom:qa-checkout-payment": "playwright test tests/imported/qa-checkout-payment.spec.ts --headed",
@@ -136,6 +137,7 @@
     "single:multicurrency-auto-visitor": "playwright test tests/single-multicurrency-auto-visitor.spec.ts --headed",
     "agent:triage": "node agent/triage.mts",
     "agent:heal": "node agent/heal.mts",
+    "agent:digest": "node agent/digest.mts",
     "agent:generate": "node agent/generate.mts",
     "agent:explore": "node agent/explore.mts",
     "qa:test": "node --test agent/qa/tests/",
@@ -154,7 +156,9 @@
     "single:subscription-manual-no-trial": "cross-env SUB_TRIAL_DAYS=0 playwright test tests/subscription-manual-renewal.spec.ts --headed",
     "single:subscription-full-manual": "cross-env SUB_RENEWAL=manual playwright test tests/subscription-full.spec.ts --headed",
     "single:subscription-full-auto": "cross-env SUB_RENEWAL=auto playwright test tests/subscription-full.spec.ts --headed",
-    "single:subscription-manual-multicurrency": "cross-env SUB_CURRENCIES=USD:1,EUR:1 CHECKOUT_CURRENCY=USD playwright test tests/subscription-manual-renewal.spec.ts --headed"
+    "single:subscription-manual-multicurrency": "cross-env SUB_CURRENCIES=USD:1,EUR:1 CHECKOUT_CURRENCY=USD playwright test tests/subscription-manual-renewal.spec.ts --headed",
+    "bump:templates": "playwright test tests/bump-templates.spec.ts -g \"one bump per template\" --headed",
+    "bump:rotation": "playwright test tests/bump-templates.spec.ts -g \"rotation\" --headed"
   },
   "keywords": [
     "playwright",

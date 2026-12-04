@@ -53,6 +53,16 @@ export async function payOnStripeCheckout(page: Page, buyer: Buyer, card = TEST_
     const noStripe = /did not load/i.test(String(err instanceof Error ? err.message : err));
     if (noStripe && attempt <= 3) {
       const scriptOk = await page.evaluate(() => typeof (window as any).Stripe !== 'undefined').catch(() => false);
+      // NOT a network problem when the checkout has no payment part at all: no gateway choice, no Stripe script / frame,
+      // no card field (seen: a gallery "Complete Your Booking" template whose button only says "Your data successfully saved")
+      const paymentParts = await page.locator('#stripe-ref-0, #cashfree-ref-0, #razorpay-ref-0, #paddle-ref-0, iframe[src*="stripe"], script[src*="stripe"], input[name*="card" i]')
+        .count().catch(() => 1);
+      if (!scriptOk && paymentParts === 0) {
+        const shot = `test-results/checkout-no-payment-${Date.now()}.png`;
+        await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+        throw new Error(`This checkout page has NO payment section (no Stripe / Cashfree / Razorpay / Paddle, no card field) - ` +
+          `its template only collects the details, so no order can be paid here. Use a checkout with the app's "Order Form" element. (${page.url().split('?')[0]}, screenshot: ${shot})`);
+      }
       Logger.warn('CHECKOUT', `Stripe's ${scriptOk ? 'card frame' : 'script'} (js.stripe.com) did not load - network problem on this PC; reloading the checkout (try ${attempt}/3)`);
       await page.waitForTimeout(5000 * attempt);
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => { /* retried below */ });

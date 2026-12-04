@@ -20,35 +20,7 @@ import { args, reportPath, REPORTS_DIR, ROOT } from './lib/env.mts';
 import { parseSince, when } from './lib/runs.mts';
 import { gatherFailure, failedRuns, contextText, type FailureContext } from './lib/failure.mts';
 import { ask, parseJson, describeAnswer, type Answer } from './lib/llm.mts';
-
-type Category = 'app bug' | 'flaky selector' | 'test data' | 'environment' | 'unclear';
-interface Verdict {
-  category: Category; confidence: 'low' | 'medium' | 'high'; likely_cause: string; evidence: string[]; suggested_fix: string[];
-  app_bug_suspected: boolean;
-  bug?: { title: string; product: string; steps: string[]; expected: string; actual: string; severity: 'Critical' | 'High' | 'Medium' | 'Low' };
-  source: string;
-}
-
-// ---------- built-in rules (always available, no model) ----------
-const RULES: { cat: Category; re: RegExp; why: string; fix: string }[] = [
-  { cat: 'environment', re: /net::ERR_|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket hang up|Target page, context or browser has been closed|browser has been closed|Executable doesn't exist|tools-missing|HTTP 50[234]|Bad Gateway|Service Unavailable|rate limit/i,
-    why: 'The browser, the network or the server was not available while the step ran.', fix: 'Check the internet / VPN and that the app is up, then run the flow again. If the browser was closed by hand, ignore this run.' },
-  { cat: 'test data', re: /is not on this account|not (found )?in (the )?(list|"Course products"|Payment Integrations)|No \w+ provider named|account name is set|QA_PROJECT_NAME|MEMBERSHIP_COURSE|already exists|duplicate|no product|Needs a .* name|could not be read - it is needed/i,
-    why: 'Something the flow expects to exist (an account name, project, course, gateway or product) is missing or named differently.', fix: 'Check the names in Settings (Product setup -> Gateway accounts, project / course names) against the account, then re-run.' },
-  { cat: 'app bug', re: /HTTP [45]\d\d|Internal Server Error|Something went wrong|did not load within|should land on the thank-you page|error page|stayed disabled|was not created|is still not on the project page|did not finish setting up|Stripe card details did not load/i,
-    why: 'The app did not do what it should (a page, payment form or saved item never appeared) even though the test reached the right place.', fix: 'Repeat the step by hand on the same account. If it fails the same way, it is an app bug - file it with the screenshot.' },
-  { cat: 'flaky selector', re: /strict mode violation|resolved to \d+ elements|intercepts pointer events|element is not (visible|enabled|stable)|locator\.(click|fill|check|waitFor|selectOption)|toBeVisible\(\) failed|getByRole|getByText|Timeout \d+ms exceeded/i,
-    why: 'A button or field was not found / not clickable in time - usually a changed label, a cover (pop-up, loading layer) in the way, or a slow page.', fix: 'Look at the page snapshot / screenshot at the failure: if the label changed, update the locator (see agent:heal); if a cover was in the way, wait for it to go.' },
-];
-function builtinVerdict(c: FailureContext): Verdict {
-  const text = [c.reason, c.errorDetails, c.logLines.join('\n')].join('\n');
-  if (c.run.status === 'stopped') return { category: 'unclear', confidence: 'high', likely_cause: 'The run was stopped before it finished (by hand or by the queue) - not a test failure.', evidence: [c.reason || 'status: stopped'], suggested_fix: ['Run the flow again if it should have finished.'], app_bug_suspected: false, source: 'built-in rules' };
-  const hit = RULES.find((r) => r.re.test(text));
-  if (!hit) return { category: 'unclear', confidence: 'low', likely_cause: 'The failure does not match a known pattern.', evidence: [c.reason || 'no reason recorded'], suggested_fix: ['Open the screenshot and the log of the failed step.'], app_bug_suspected: false, source: 'built-in rules' };
-  const evidence = [c.reason, (text.match(hit.re) || [''])[0] && `matches "${(text.match(hit.re) || [''])[0]}"`].filter(Boolean) as string[];
-  if (c.sameErrorElsewhere.length) evidence.push(`the same error also happened in: ${c.sameErrorElsewhere.join('; ')}`);
-  return { category: hit.cat, confidence: hit.cat === 'flaky selector' ? 'low' : 'medium', likely_cause: hit.why, evidence, suggested_fix: [hit.fix], app_bug_suspected: hit.cat === 'app bug', source: 'built-in rules' };
-}
+import { builtinVerdict, CATEGORY_LABEL, type Category, type Verdict } from './lib/verdict.mts';
 
 /** Which bug-sheet product a failure belongs to - decided by code, not by the model (models guess this badly). */
 function productOf(c: FailureContext): string {
@@ -149,6 +121,9 @@ async function triage(id: string): Promise<string> {
   L.push('---', `<sub>Generated ${new Date().toLocaleString('en-GB')} by \`npm run agent:triage\`. AI output - verify before acting on it.</sub>`);
   const out = L.join('\n');
   fs.writeFileSync(reportPath('triage', `${c.run.id}.md`), out);
+  // the same verdict as data: the morning digest, the failure groups and Report-a-bug read it
+  fs.writeFileSync(reportPath('triage', `${c.run.id}.json`), JSON.stringify({ id: c.run.id, script: c.run.script, at: Date.now(), category: main.category, label: CATEGORY_LABEL[main.category], confidence: main.confidence,
+    likely_cause: main.likely_cause, suggested_fix: main.suggested_fix, evidence: main.evidence, app_bug_suspected: main.app_bug_suspected, bug: main.bug || null, source: main.source, failedStep: c.failedStep, reason: c.reason }, null, 2));
   return out;
 }
 

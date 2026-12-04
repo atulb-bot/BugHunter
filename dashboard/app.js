@@ -275,6 +275,7 @@ const GROUPS = [
   { id: 'purchase', title: 'Purchases', test: (n) => n.startsWith('purchase:'), intro: 'Purchases on an existing page: Stripe with the test card, Cashfree / Razorpay paid by you.' },
   { id: 'inspect', title: 'Inspect', test: (n) => n.startsWith('inspect:'), intro: 'Read-only: what a product has set up (gateways, pages, bumps, rules, cart abandonment), or which pages a project has.' },
   { id: 'coupon', title: 'Coupons', test: (n) => n.startsWith('coupon:'), intro: 'Products -> Coupons: create coupons (percentage, fixed amount, disabled) and check each is listed.' },
+  { id: 'bump', title: 'Bumps', test: (n) => n.startsWith('bump:'), intro: 'Products -> Bumps: one bump per bump template, or the rotation check. Every flow that creates bumps now gives each bump the next unused template (BUMP_TEMPLATE=off = old default design).' },
   { id: 'maint', title: 'Maintenance', test: (n) => n.startsWith('maint:'), intro: 'Housekeeping: find the projects, products and funnels the tests created, and delete them (only test data, only after you confirm).' },
   { id: 'check', title: 'Check existing', test: (n) => n.startsWith('check:'), intro: 'Read-only: looks at something that already exists and reports what is there and what is missing. Nothing is edited, published, submitted or bought.' },
   { id: 'saved', title: 'Saved tests', test: (n) => n.startsWith('saved:'), intro: 'Tests you saved from Flexi BugHunter: new tests it wrote, or a flow saved with its account and values. They run like any other flow (queue, schedules, history, triage).' },
@@ -483,6 +484,7 @@ function listen() {
   // the Assistant (assistant.js): its progress lines, and saved tests added / removed
   es.addEventListener('agent', (e) => { if (window.onAgentEvent) window.onAgentEvent(JSON.parse(e.data)); });
   es.addEventListener('qa', (e) => { if (window.onQaEvent) window.onQaEvent(JSON.parse(e.data)); });
+  es.addEventListener('digest', (e) => { if (window.onDigestEvent) window.onDigestEvent(JSON.parse(e.data)); });
   // editions: a team laptop's run / bug arrived (admin), or this laptop sent one (team) - dashboard/edition-ui.js
   es.addEventListener('team-live', (e) => { if (window.onTeamLive) window.onTeamLive(JSON.parse(e.data)); });
   es.addEventListener('notify-email', (e) => { try { const d = JSON.parse(e.data); toast(d.text); } catch { /* bad event */ } });
@@ -829,7 +831,7 @@ function renderStage() {
 }
 
 /* ---------------------------------------------------------------- "Why it failed": the first thing shown for a failed / stopped run */
-const ACTIONS_HTML = '<button class="btn sm go" data-action="bughunter" title="Opens Flexi BugHunter with this run: it reads the log, explains the failure and can explore the page">🔎 Ask BugHunter why</button><button class="btn sm go" data-action="explain">💡 Explain</button><button class="btn sm go" data-action="claudeprompt" title="Copies a ready-made prompt; paste it into the Claude panel in VS Code">🤖 Copy prompt for Claude</button><button class="btn sm" data-action="reportbug">🐞 Report as bug</button>';
+const ACTIONS_HTML = () => '<button class="btn sm go" data-action="bughunter" title="Opens Flexi BugHunter with this run: it reads the log, explains the failure and can explore the page">🔎 Ask BugHunter why</button><button class="btn sm go" data-action="explain">💡 Explain</button><button class="btn sm go" data-action="claudeprompt" title="Copies a ready-made prompt; paste it into the Claude panel in VS Code">🤖 Copy prompt for Claude</button><button class="btn sm" data-action="reportbug">🐞 Report as bug</button>' + (typeof window.proposeFix === 'function' ? '<button class="btn sm go" data-action="proposefix" title="Claude Code (this PC) reads the failure and proposes a code fix; you click Apply, then it resumes the run from the stuck step">🛠 Propose fix</button>' : '');
 /** A file kept under dashboard/ (runs/<id>-media/...) or in test-results/, as a link the page can load. */
 const dashFile = (rel) => (API !== null ? `${API}/dashboard/${rel}` : rel);
 const resultsFile = (p) => { const rel = 'test-results/' + String(p).replace(/^.*?test-results[\\/]/, '').replace(/\\/g, '/'); return API !== null ? `${API}/${rel}` : `../${rel}`; };
@@ -847,7 +849,7 @@ function whyCardHtml(v, s) {
   const video = (media.videos || [])[0] ? dashFile(media.videos[0]) : (s.videos || [])[0] ? resultsFile(s.videos[0]) : '';
   const trace = (media.traces || [])[0] || (s.traces || [])[0] || '';
   return `<section class="glass panel why ${cls(v.status)}" role="alert">
-    <div class="why-head"><h3>${v.status === 'stopped' ? 'Why it stopped' : 'Why it failed'}</h3>${API !== null ? `<span class="why-btns">${ACTIONS_HTML}</span>` : ''}</div>
+    <div class="why-head"><h3>${v.status === 'stopped' ? 'Why it stopped' : 'Why it failed'}</h3>${API !== null ? `<span class="why-btns">${ACTIONS_HTML()}</span>` : ''}</div>
     ${at ? `<p class="why-step"><b>Failed at</b> ${esc(at)}</p>` : ''}
     <p class="why-reason">${esc(reason)}</p>
     ${shots.length || video ? `<div class="why-media">${shots[0] ? `<button class="shot" data-shot="${esc(shots[0])}" title="Enlarge"><img src="${esc(shots[0])}" alt="The page when it failed" loading="lazy" onerror="this.closest('.shot').replaceWith(Object.assign(document.createElement('small'),{textContent:'Screenshot no longer available (a newer run replaced test-results).'}))"></button>` : ''}
@@ -1451,7 +1453,7 @@ function triageHtml() {
       <button class="btn sm go" id="rerunFailed" type="button" ${queueable.length && API !== null ? '' : 'disabled'} title="Queues every flow whose last run failed, with the run defaults">Re-run failed (${queueable.length})</button></div>
     ${needNames.length ? `<p class="muted tneed">These ask for names - open one to re-run it: ${needNames.map((r) => `<button class="linkbtn" type="button" data-again="${esc(r.script)}">${nm(r.script)}</button>`).join(' · ')}</p>` : ''}
     ${groups.length ? `<table class="cases"><thead><tr><th>Times</th><th>Cause (same error = one row)</th><th>Flows</th><th>Last seen</th><th></th></tr></thead><tbody>
-      ${groups.slice(0, 12).map((g) => `<tr><td class="num"><b>${g.count}</b></td><td><div class="cause">${esc(g.example || g.cause)}</div>${g.at ? `<small class="sub">at ${esc(g.at)}</small>` : ''}</td>
+      ${groups.slice(0, 12).map((g) => `<tr><td class="num"><b>${g.count}</b></td><td>${g.kind ? `<span class="kindchip k-${esc(g.kind.category.replace(/\s+/g, '-'))}">${esc(g.kind.label)}</span> ` : ''}<div class="cause">${esc(g.example || g.cause)}</div>${g.at ? `<small class="sub">at ${esc(g.at)}</small>` : ''}</td>
         <td>${g.scripts.map((n) => `<span class="tag">${nm(n)}</span>`).join(' ')}</td><td class="num">${esc(agoTxt(g.last))}</td>
         <td><button class="btn sm" type="button" data-openrun="${esc(g.lastId)}">Open latest</button></td></tr>`).join('')}</tbody></table>`
       : `<p class="muted">${triage ? `No failures in the last ${triageDays} days.` : API === null ? 'Start the dashboard server to see the triage.' : 'Loading…'}</p>`}
@@ -2078,6 +2080,7 @@ async function reportRunAsBug() {
     const r = await api('/api/bugs/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fromFile: rel }) }).then((x) => x.json()).catch(() => ({}));
     if (r.file) pre.screenshots.push(r.file);
   } else if (lastFrame && lastFrame.data && lastFrame.id === v.id && API !== null) { const fl = await uploadImage('data:image/jpeg;base64,' + lastFrame.data); if (fl) pre.screenshots.push(fl); }
+  if (typeof window.bugExtras === 'function') Object.assign(pre, await window.bugExtras(v, pre)); // admin: the triage verdict (helpers.js)
   openBug(null, pre);
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-action="reportbug"]')) reportRunAsBug(); });
@@ -2580,7 +2583,7 @@ const CAT_ICONS = new Set(["affiliate", "purchase", "inspect", "funnel", "contin
 const CAT_COLORS = ['#7CC4FF', '#FFC247', '#3DDC97', '#FF8FB1', '#B28CFF', '#6EE7F9', '#FFA36B', '#9CF3CC', '#FF6B6B', '#C3D1FF', '#F9E07C', '#A3E635'];
 /** Sidebar groups of the main suite (category ids from GROUPS). A category not listed here goes under "Other". */
 const SIDE_GROUPS = [
-  { id: 'build', title: 'Funnels & checkout', ids: ['funnel', 'single', 'purchase', 'coupon', 'optin', 'split', 'combo'] },
+  { id: 'build', title: 'Funnels & checkout', ids: ['funnel', 'single', 'purchase', 'coupon', 'bump', 'optin', 'split', 'combo'] },
   { id: 'member', title: 'Membership & trials', ids: ['musd', 'minr', 'trial'] },
   { id: 'apps', title: 'Apps & affiliate', ids: ['apps', 'affiliate'] },
   { id: 'mine', title: 'My tests', ids: ['saved', 'custom'] },

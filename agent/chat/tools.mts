@@ -29,10 +29,12 @@ export const TOOL_DEFS = [
   { name: 'flow_details', description: 'Everything about one flow: what it does, its steps, the values it asks for before a run (fields), which account it uses, tags such as "Buys with test card".',
     input_schema: { type: 'object', properties: { script: { type: 'string', description: 'the script name, e.g. single:two-step' } }, required: ['script'] } },
   { name: 'propose_run', description: 'ONLY when the person\'s latest message asks to run / check / test something: propose running a flow (or a generated test "gen:<file>"). Never for a question about results. Shows a card with a Run button - the run starts ONLY when the person clicks it. Fill every required field. account: user = their own account, test = the Test account, whitelabel = the client app.',
-    input_schema: { type: 'object', properties: { script: { type: 'string' }, account: { type: 'string', enum: ['user', 'test', 'whitelabel'] }, force: { type: 'boolean', description: 'only when the person insists on running a generated test whose checks failed' }, fields: { type: 'object', description: 'values for the flow\'s fields, by key (e.g. {"projectName":"QA ..."})' }, why: { type: 'string', description: 'one sentence: what this run will check, and what it creates or buys' } }, required: ['script', 'why'] } },
+    input_schema: { type: 'object', properties: { script: { type: 'string' }, account: { type: 'string', enum: ['user', 'test', 'whitelabel'] }, force: { type: 'boolean', description: 'only when the person insists on running a generated test whose checks failed' }, resume: { type: 'boolean', description: 'continue a failed run of this flow from its stuck step (saved progress) instead of starting over' }, fields: { type: 'object', description: 'values for the flow\'s fields, by key (e.g. {"projectName":"QA ..."})' }, why: { type: 'string', description: 'one sentence: what this run will check, and what it creates or buys' } }, required: ['script', 'why'] } },
   { name: 'ask_choices', description: 'Ask the person to PICK options (a card with buttons; they can also type their own). Use it BEFORE writing a new test, and before a run whenever a decision is missing: which account, start from scratch (create project + product) or use an existing project, payment gateway, 1-step or 2-step checkout, currency, coupon type... One card, 1-4 questions, 2-6 short options each (multi: true when several can be picked). After calling it STOP: no more tools in this answer - the answers come as the next message.',
     input_schema: { type: 'object', properties: { intro: { type: 'string', description: 'one short line above the questions' }, questions: { type: 'array', description: '1-4 questions', items: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: '2-6 short options' }, multi: { type: 'boolean', description: 'true = several options can be picked' } }, required: ['question', 'options'] } } }, required: ['questions'] } },
   { name: 'run_status', description: 'What is running right now (flow, current step, waiting for a manual step?) and what is queued.', input_schema: { type: 'object', properties: {}, required: [] } },
+  { name: 'failure_digest', description: 'What failed recently, grouped by cause and sorted into App bug / Test needs a fix / Account setup / Browser or network / Stopped, with what to do first. Use for "what failed overnight / today / this week", "morning summary", "anything broken?". Read-only.',
+    input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'period in hours, default 24 (max 720)' } }, required: [] } },
   { name: 'recent_runs', description: 'The latest runs with their result, newest first. Optional filter by script or status.',
     input_schema: { type: 'object', properties: { limit: { type: 'number' }, script: { type: 'string' }, status: { type: 'string', enum: ['passed', 'failed', 'stopped'] } }, required: [] } },
   { name: 'run_details', description: 'One run: its steps and their state, the failure (step + reason), and the last lines of its log.',
@@ -143,14 +145,22 @@ export async function runTool(host: Host, name: string, input: Record<string, un
       if (missing.length) return `Cannot propose yet - required values missing: ${missing.join(', ')}. Ask the person for them.`;
       const account = ACCOUNTS.has(String(input.account)) ? String(input.account) : '';
       const a = propose({ kind: 'run', title: `Run: ${f?.card.t || gen}`, detail: [String(input.why || ''), f?.card.tags?.length ? `(${f.card.tags.join(', ')})` : '',
-        account || f?.card.profile ? `Account: ${f?.card.profile || account}` : 'Account: the dashboard default', Object.keys(fields).length ? `Values: ${Object.entries(fields).map(([k, v]) => `${k}=${v}`).join(', ')}` : ''].filter(Boolean).join(' · '),
-        data: { script, account, fields } });
+        account || f?.card.profile ? `Account: ${f?.card.profile || account}` : 'Account: the dashboard default', Object.keys(fields).length ? `Values: ${Object.entries(fields).map(([k, v]) => `${k}=${v}`).join(', ')}` : '', input.resume ? 'Resumes from the stuck step (saved progress)' : ''].filter(Boolean).join(' · '),
+        data: { script, account, fields, ...(input.resume ? { resume: true } : {}) } });
       return `Proposed (card ${a.id}). The person must click Run on the card - say so; do not claim it is running.`;
     }
     case 'run_status': {
       const s = host.status();
       return [s.running ? `Running: ${s.running.script} (run ${s.running.id}), started ${Math.round((Date.now() - s.running.started) / 60000)} min ago${s.running.step ? `, now at: ${s.running.step}` : ''}${s.running.manual ? `, WAITING FOR A MANUAL STEP: ${s.running.manual}` : ''}` : 'Nothing is running.',
         s.queue.length ? `Queued: ${s.queue.map((q) => q.label || q.script).join(', ')}` : 'Queue empty.'].join('\n');
+    }
+    case 'failure_digest': {
+      const hours = Math.max(1, Math.min(720, Number(input.hours) || 24));
+      const D = await import('../digest.mts');
+      const d = await D.buildDigest({ sinceMs: hours * 3600e3, ai: false });
+      return `${d.speak}
+
+${d.md}`.slice(0, 7000);
     }
     case 'recent_runs': {
       let list = host.runs(200);

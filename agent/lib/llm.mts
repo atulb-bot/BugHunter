@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { REPORTS_DIR } from './env.mts';
 
-export type Provider = 'claude' | 'gemini' | 'ollama';
+export type Provider = 'claude' | 'gemini' | 'ollama' | 'ergo';
 export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || 'gemini-flash-latest';
 export const hasGeminiKey = () => !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
 const geminiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
@@ -147,6 +147,7 @@ export async function providers(): Promise<Provider[]> {
   if (mode === 'off') return [];
   if (mode === 'claude') return ['claude'];
   if (mode === 'gemini') return ['gemini'];
+  if (mode === 'ergo') return ['ergo']; // coarena.ai (ERGO_* in .env) - only when chosen, never in auto
   if (mode === 'ollama') return (await ollamaModel()) ? ['ollama'] : [];
   if (mode === 'both') return [...(hasClaudeKey() ? ['claude' as const] : []), ...(hasGeminiKey() ? ['gemini' as const] : []), ...((await ollamaModel()) ? ['ollama' as const] : [])];
   // auto: the first one that is set up - Claude (paid) -> Gemini (free tier) -> Ollama (local), else Claude anyway (an `ant auth login` profile may exist)
@@ -156,7 +157,22 @@ export async function providers(): Promise<Provider[]> {
   return ['claude'];
 }
 
-let client: Anthropic | null = null;
+let client: Anthropic | null = null, ergoClient: Anthropic | null = null;
+/** Ergo (coarena.ai, Anthropic-compatible): the plain Messages API with its own key - see agent/chat/agent.mts. */
+async function askErgo(prompt: string, o: AskOptions): Promise<Answer> {
+  const model = process.env.ERGO_MODEL || 'ergo-1-0';
+  if (!process.env.ERGO_BASE_URL || !process.env.ERGO_AUTH_TOKEN) return { provider: 'ergo', model, text: '', error: 'Ergo needs ERGO_BASE_URL and ERGO_AUTH_TOKEN in .env' };
+  try {
+    const A = await loadClaudeSdk(); ergoClient ??= new A({ baseURL: process.env.ERGO_BASE_URL, authToken: process.env.ERGO_AUTH_TOKEN, apiKey: null });
+    const system = [o.system, o.json ? 'Answer with one JSON object only - no prose before or after it, no code fences.' : ''].filter(Boolean).join(String.fromCharCode(10, 10));
+    const r = await ergoClient.messages.create({ model, max_tokens: o.maxTokens ?? 8000, ...(system ? { system } : {}), messages: [{ role: 'user', content: prompt }] }, { timeout: o.timeoutMs ?? 120000 });
+    const text = r.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
+    return { provider: 'ergo', model: r.model || model, text, ...(r.stop_reason === 'max_tokens' ? { error: 'answer cut off (max_tokens)' } : {}) };
+  } catch (e) {
+    const st = (e as { status?: number }).status;
+    return { provider: 'ergo', model, text: '', error: st === 401 ? 'Ergo key not valid (ERGO_AUTH_TOKEN in .env)' : String((e as Error).message).split(String.fromCharCode(10))[0] };
+  }
+}
 async function askClaude(prompt: string, o: AskOptions): Promise<Answer> {
   const model = CLAUDE_MODEL();
   try {
@@ -218,7 +234,7 @@ async function askOllama(prompt: string, o: AskOptions): Promise<Answer> {
 /** Ask every configured provider (AGENT_LLM). Returns one answer per provider; an empty list means "no model". */
 export async function ask(prompt: string, o: AskOptions = {}): Promise<Answer[]> {
   const list = o.only ? [o.only] : await providers();
-  return Promise.all(list.map((p) => (p === 'claude' ? askClaude(prompt, o) : p === 'gemini' ? askGemini(prompt, o) : askOllama(prompt, o))));
+  return Promise.all(list.map((p) => (p === 'claude' ? askClaude(prompt, o) : p === 'gemini' ? askGemini(prompt, o) : p === 'ergo' ? askErgo(prompt, o) : askOllama(prompt, o))));
 }
 
 /** First JSON object in a model answer (tolerates code fences / text around it). */
@@ -229,4 +245,4 @@ export function parseJson<T = Record<string, unknown>>(text: string): T | null {
   try { return JSON.parse(s.slice(start, end + 1)) as T; } catch { return null; }
 }
 
-export const describeAnswer = (a: Answer) => `${a.provider === 'claude' ? 'Claude' : a.provider === 'gemini' ? 'Gemini' : 'Ollama'} (${a.model})${a.error ? ` - ${a.error}` : ''}`;
+export const describeAnswer = (a: Answer) => `${a.provider === 'claude' ? 'Claude' : a.provider === 'gemini' ? 'Gemini' : a.provider === 'ergo' ? 'Ergo' : 'Ollama'} (${a.model})${a.error ? ` - ${a.error}` : ''}`;

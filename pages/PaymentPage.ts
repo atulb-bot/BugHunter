@@ -13,6 +13,9 @@ export interface OfferStep { page: OfferPage; action: 'buy' | 'no' }
 export class PaymentPage {
   constructor(private page: Page, private context: TestContext) {}
 
+  /** How many checkout pages the last completeFunnelPurchase paid with the card (Regular: FE + each buy; One-Click: 1). */
+  public lastCheckoutsPaid = 0;
+
   // ───────────────────────── recorded funnel purchase ─────────────────────────
 
   /**
@@ -79,7 +82,24 @@ export class PaymentPage {
     Logger.info('BUYER', 'FE: purchase ("Click Here to Get Access")');
 
     // 2. FE checkout (same Stripe steps + card as membership)
-    await payOnStripeCheckout(livePage, who, card);
+    this.lastCheckoutsPaid = 0;
+    /** checkout addresses already paid: a checkout that reloads itself after Complete Order must never be paid again */
+    const paidCheckouts = new Set<string>();
+    const where = () => { try { const u = new URL(livePage.url()); return u.origin + u.pathname; } catch { return livePage.url(); } };
+    const payHere = async (label: string) => {
+      const at = where();
+      if (paidCheckouts.has(at)) {
+        await this.shot(livePage, `checkout-again-${label}`);
+        throw new Error(`${label}: the same checkout page (${at}) is showing again after its order was already completed - NOT paying a second time. ` +
+          'Check Sales for this buyer: the checkout may have saved the form and reloaded instead of going on in the funnel.');
+      }
+      await this.expectCheckoutFor(livePage, label);
+      await payOnStripeCheckout(livePage, who, card);
+      paidCheckouts.add(at);
+      this.lastCheckoutsPaid = paidCheckouts.size;
+      Logger.info('BUYER', `${label}: card details entered + order completed (checkout ${paidCheckouts.size})`);
+    };
+    await payHere('FE');
 
     // 3. Offer pages until Thank You
     const visited: string[] = ['FE (buy -> checkout paid)'];
@@ -99,7 +119,7 @@ export class PaymentPage {
           throw new Error('One-Click funnel showed a checkout page again - card details should only be needed once, on FE.');
         }
         Logger.info('BUYER', 'Checkout page - paying');
-        await payOnStripeCheckout(livePage, who, card);
+        await payHere(`checkout ${checkouts + 1}`);
         checkouts++;
         continue;
       }
@@ -145,7 +165,7 @@ export class PaymentPage {
           throw new Error(`One-Click funnel asked for checkout/card details again after buying ${label} - it should complete the purchase automatically.`);
         }
         Logger.info('BUYER', `${label}: checkout page - filling details + card (regular funnel)`);
-        await payOnStripeCheckout(livePage, who, card);
+        await payHere(label);
         checkouts++;
         visited.push(`${label} (buy -> checkout paid)`);
       } else {
@@ -186,6 +206,28 @@ export class PaymentPage {
       throw new Error(`Funnel wiring: expected the "Sales ${key}" page but landed on "${found}".`);
     }
     Logger.info('BUYER', `(no "Sales ${key}" heading on this page - template page, skipping the page check)`);
+  }
+
+  /**
+   * The checkout belongs to the product just bought: the built funnels name their products "QA <id> FE" / "... OTO1" ...,
+   * and the checkout's order summary shows that name. Another step's product there = wrong wiring (stops the path).
+   * A checkout that shows no product name (some templates) is only logged.
+   */
+  private async expectCheckoutFor(livePage: Page, label: string) {
+    const key = (label.match(/^(FE|OTO1|DS1|OTO2|DS2)$/) || [])[0];
+    if (!key) return;
+    const mine = livePage.getByText(new RegExp(`\\bQA \\w+ ${key}\\b`)).first();
+    if (await mine.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false)) {
+      Logger.info('BUYER', `✔ ${key} checkout shows its own product (${((await mine.innerText().catch(() => '')) || '').trim().slice(0, 60)})`);
+      return;
+    }
+    const other = livePage.getByText(/\bQA \w+ (FE|OTO1|DS1|OTO2|DS2)\b/).first();
+    const otherText = ((await other.innerText({ timeout: 2000 }).catch(() => '')) || '').trim();
+    if (otherText) {
+      await this.shot(livePage, `wrong-checkout-${key}`);
+      throw new Error(`Funnel wiring: buying ${key} opened a checkout for "${otherText.slice(0, 60)}" instead of the ${key} product.`);
+    }
+    Logger.info('BUYER', `(${key} checkout shows no product name - skipping the product check)`);
   }
 
   private async headingText(livePage: Page): Promise<string> {

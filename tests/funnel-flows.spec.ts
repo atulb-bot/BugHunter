@@ -5,7 +5,8 @@ import { LoginPage } from '../pages/LoginPage';
 import { PaymentPage, OfferStep } from '../pages/PaymentPage';
 import { FlowReporter } from '../utils/flow-reporter';
 import { newBuyer } from '../utils/stripe-checkout';
-import { buildFunnelProject, loadBuiltFunnel, BuiltFunnel, FunnelType } from '../utils/funnel-build';
+import { buildFunnelProject, loadBuiltFunnel, BuiltFunnel, FunnelType, BUILD_STEPS } from '../utils/funnel-build';
+import { expectThankYouUrl } from '../utils/checks';
 import { openSharedContext, markTestFinished, holdWindowOpenAtEnd, ensureLoggedIn } from '../utils/shared-window';
 
 /**
@@ -59,10 +60,12 @@ for (const { type, name } of TYPES) {
     test(`Build (${name}): project + blank pages + products + funnel + wiring`, async () => {
       test.setTimeout(90 * 60 * 1000); // 11 pages + 5 products + funnel + wiring: ~47 min on a slow day
       const page = await context.newPage();
-      const ctx = new TestContext(type);
-      const flow = new FlowReporter(`${name} funnel build`, 2);
+      const flow = new FlowReporter(`${name} funnel build`, 1 + BUILD_STEPS);
+      const ctx = flow.bind(new TestContext(type)); // project name / address come back on resume
       await flow.step('Login', () => ensureLoggedIn(new LoginPage(page, ctx), page, TEST_CREDENTIALS.email, TEST_CREDENTIALS.password));
-      built = await flow.step('Build project, pages, products, funnel and wiring', () => buildFunnelProject(page, ctx, type));
+      // every stage is its own step (project, pages, each product, funnel, each sales page, publish...): a failure
+      // stops at that stage, and RESUME=1 / the Resume button carries on from it instead of building everything again
+      built = await buildFunnelProject(page, ctx, type, flow);
       flow.completed({ Project: built.projectName, Funnel: built.funnelName, 'FE live URL': built.feUrl });
       await page.close().catch(() => {}); // keep the window for the Thank You tabs
     });
@@ -83,8 +86,12 @@ for (const { type, name } of TYPES) {
 
         const ctx = new TestContext(type);
         ctx.customerEmail = buyer.email;
-        const thankYou = await flow.step(p.title, () => new PaymentPage(page, ctx).completeFunnelPurchase(page, p.steps, undefined, buyer, type));
-        expect(thankYou).toBeTruthy();
+        const payment = new PaymentPage(page, ctx);
+        const thankYou = await flow.step(p.title, () => payment.completeFunnelPurchase(page, p.steps, undefined, buyer, type));
+        expectThankYouUrl(thankYou, p.title);
+        // Regular: FE + every "buy" opened its own checkout and was paid with the card; One-Click: the card only on FE
+        const buys = p.steps.filter((s) => s.action === 'buy').length;
+        expect(payment.lastCheckoutsPaid, `${p.title}: checkout pages paid with the card`).toBe(type === 'regular' ? 1 + buys : 1);
         flow.completed({ 'Thank-you URL': thankYou, 'Thank-you tab': 'left open' });
       });
     }

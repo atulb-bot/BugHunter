@@ -409,7 +409,17 @@ export class FunnelPage {
     await this.page.waitForTimeout(800);
 
     const galleryVisible = await this.page.getByText('Choose a Template').waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false);
-    if (galleryVisible) {
+    if (this.blankCheckouts && /checkout/i.test(spec.typeTextMatch)) {
+      // funnel builds: a Blank checkout that gets the app's own Order Form later (FunnelBuilderPage.buildCheckoutForm) -
+      // some gallery checkout templates are only a lead form ("Your data successfully saved") with no payment section
+      const blank = this.page.getByText(/^\s*Blank Template/i).first();
+      if (await blank.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false)) {
+        await this.selectBlankTemplate(spec.name);
+        return; // published once its Order Form is built
+      }
+      Logger.warn('FUNNEL', `No "Blank Template" in the gallery for "${spec.name}" - using a gallery checkout template instead`);
+      if (galleryVisible) { await this.selectRandomTemplate(spec.name, spec.tabLabel); }
+    } else if (galleryVisible) {
       await this.selectRandomTemplate(spec.name, spec.tabLabel);
     } else {
       // Gallery might require an explicit category tab click first (e.g. "Checkout")
@@ -452,7 +462,13 @@ export class FunnelPage {
     Logger.info('FUNNEL', `🎉 ${specs.length} page(s) created, templated, and published!`);
   }
 
-  public async createAllFunnelPages(): Promise<void> {
-    await this.createPages(FunnelPage.FUNNEL_PAGES);
+  /** Checkout pages get the Blank Template (their Order Form is built afterwards) instead of a random gallery template. */
+  private blankCheckouts = false;
+
+  /** blankCheckouts: see above - used by the funnel build, which then calls FunnelBuilderPage.buildCheckoutForm per checkout. */
+  public async createAllFunnelPages(o: { blankCheckouts?: boolean } = {}): Promise<void> {
+    this.blankCheckouts = !!o.blankCheckouts;
+    try { await this.createPages(FunnelPage.FUNNEL_PAGES); }
+    finally { this.blankCheckouts = false; }
   }
 }

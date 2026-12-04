@@ -67,6 +67,14 @@ Read `COMMANDS.md` for every script and what it does.
   picked from a verification / Google Ads ticket): raw HTML as Chrome / Googlebot / AdsBot-Google, the text without JavaScript, tel: /
   WhatsApp links, visible or hidden on desktop + mobile, robots.txt / X-Robots-Tag / meta robots (noindex), domain root. Phone numbers go
   to the model masked (last 4 digits).
+  **Work helpers** (admin only; `dashboard/helpers-server.js` /api/helpers/* + `dashboard/helpers.js`, settings in
+  agent-reports/digest/settings.json): morning digest (`agent/digest.mts`, failures grouped by cause + kind from the shared
+  rules in `agent/lib/verdict.mts`, auto-triage first; BugHunter tool `failure_digest`), pre-flight (`tests/preflight.spec.ts`,
+  `npm run preflight`) before scheduled batches, auto-resume ONCE on timeout/network failures with saved progress, weekly
+  cleanup (delete only when switched on), 🛠 Propose fix (Claude Code -> Apply -> Run card with `resume`). triage writes
+  agent-reports/triage/<id>.json too (Report as bug uses it). Feature guides now also: subscriptions, payment-gateways,
+  funnels, membership. **Ergo** model (coarena.ai, Anthropic-compatible): chat provider `ergo` / `AGENT_LLM=ergo`, env
+  ERGO_BASE_URL / ERGO_AUTH_TOKEN / ERGO_MODEL (own names: ANTHROPIC_BASE_URL would reroute the Claude Code CLI).
   **Learning** (`agent/qa/learn.mts`): a profile learned from approved / edited / rejected cases, BugHunter choices, runs,
   bug sheets and product knowledge, added to every AI prompt; rebuilt automatically (server.js `scheduleLearn`), product
   knowledge re-discovered when older than N days (QA Lab -> Report & knowledge). No model is re-trained.
@@ -103,7 +111,9 @@ Read `COMMANDS.md` for every script and what it does.
   when the product's main price is **USD**; an INR product uses **Manual** (USD + EUR prices).
   Per currency: INR → Cashfree / Razorpay; USD / EUR → Stripe / Paddle (whichever are named).
 - **Bumps:** created under Products → Bumps → Add Bump (details → price → other currencies if needed)
-  then **Create bump** straight away (no design step); attached in the product's Bump section.
+  → Design: every bump gets the NEXT UNUSED bump template (`utils/bump-templates.ts`, rotation per profile in
+  state/bump-templates-<profile>.json; `BUMP_TEMPLATE=off` / `<name>`) → **Create bump**; attached in the product's Bump
+  section. Never apply "Yes Bar Red Offer" (the starting design: applying it freezes the page). `npm run bump:templates` / `bump:rotation`.
 - **Every wait needs a time limit.** Never use `isVisible({ timeout })` (it does not wait) — use
   `locator.waitFor({ state: 'visible', timeout }).then(() => true).catch(() => false)`.
   If something can't be done automatically, call `waitForManualStep(...)` with a clear reason
