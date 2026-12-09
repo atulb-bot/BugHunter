@@ -1,0 +1,241 @@
+import { Locator, Page, expect } from '@playwright/test';
+import { AppsPage } from './AppsPage';
+import { Logger } from '../utils/logger';
+
+/**
+ * FlexiTickets (Apps -> "Flexi Ticket" card): the helpdesk app at flexitickets.flexifunnels.com.
+ * Screens (explored 9 Dec 2026, Test account): Dashboard, Tickets (views, refine, sort, bulk actions), New ticket,
+ * ticket page (reply / note / properties / more actions), Notifications, Reports (+ availability, CSAT), Insights,
+ * Add-ons, Admin (agents, groups, roles, shifts, email, notifications, SLA, automations, business hours, ticket fields,
+ * statuses, contact fields, blocklist, canned responses, scenarios, templates, AI, AI agent, portal, products, CSAT,
+ * account, security, audit log, API, domains, integrations).
+ * Everything the tests create is named "QA BH <run id> ..." and requesters use @example.com.
+ */
+export interface NewTicket {
+  requester: string;          // e-mail (a new requester is created when no contact matches)
+  subject: string;
+  description: string;
+  priority?: 'Low' | 'Medium' | 'High' | 'Urgent';
+  type?: string;              // Question | Incident | Problem | Feature Request | Refund
+  group?: string;
+  tags?: string[];
+}
+
+export class FlexiTicketsPage {
+  origin = '';
+  readonly errors: string[] = [];
+  private watching = false;
+
+  constructor(public page: Page) {
+    try { const u = new URL(page.url()); if (/flexitickets/i.test(u.host)) this.origin = u.origin; } catch { /* not opened yet */ }
+  }
+
+  /** Apps -> Flexi Ticket -> Launch; returns the page object on the app's tab (dashboard loaded). */
+  static async launch(page: Page): Promise<FlexiTicketsPage> {
+    const ap = await new AppsPage(page).launchApp('Flexi Ticket');
+    const t = new FlexiTicketsPage(ap);
+    ap.setDefaultTimeout(20000); // fail fast inside the app (the project default is 2 minutes)
+    await ap.waitForURL(/flexitickets[^/]*\/(dashboard|tickets|admin)/i, { timeout: 60000 });
+    t.origin = new URL(ap.url()).origin;
+    t.watch();
+    await t.h1().waitFor({ state: 'visible', timeout: 30000 });
+    return t;
+  }
+
+  /** Records console errors and failed (4xx/5xx) requests of the app itself. */
+  watch(): void {
+    if (this.watching) return; this.watching = true;
+    this.page.on('console', (m) => { if (m.type() === 'error') this.errors.push(`console @ ${this.path()}: ${m.text().slice(0, 200)}`); });
+    this.page.on('response', (r) => {
+      if (r.status() >= 400 && /flexitickets/i.test(r.url())) this.errors.push(`HTTP ${r.status()} ${r.request().method()} ${r.url().replace(this.origin, '').slice(0, 140)}`);
+    });
+  }
+  takeErrors(): string[] { return this.errors.splice(0); }
+  path(): string { try { return new URL(this.page.url()).pathname + new URL(this.page.url()).search; } catch { return ''; } }
+
+  h1(): Locator { return this.page.locator('h1:visible').first(); }
+  async heading(): Promise<string> { return ((await this.h1().innerText({ timeout: 15000 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim(); }
+
+  async goto(path: string): Promise<void> {
+    await this.page.goto(this.origin + path, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await this.h1().waitFor({ state: 'visible', timeout: 30000 }).catch(() => {});
+    await this.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+  }
+
+  /** "We couldn't find that page" / error screens. */
+  async isNotFound(): Promise<boolean> {
+    return this.page.getByText(/couldn.t find that page|page not found|something went wrong|server error/i).first()
+      .waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false);
+  }
+
+  btn(name: string | RegExp, exact = true): Locator { return this.page.getByRole('button', typeof name === 'string' ? { name, exact } : { name }).first(); }
+  async seen(l: Locator, timeout = 10000): Promise<boolean> { return l.waitFor({ state: 'visible', timeout }).then(() => true).catch(() => false); }
+
+  // ---------------- new ticket ----------------
+  async openNewTicket(): Promise<void> {
+    await this.goto('/tickets/create');
+    await this.page.getByPlaceholder('Short summary of the issue').waitFor({ state: 'visible', timeout: 20000 });
+  }
+  requesterBox(): Locator { return this.page.getByPlaceholder('Search by name, email or phone…'); }
+  subjectBox(): Locator { return this.page.getByPlaceholder('Short summary of the issue'); }
+  descriptionBox(): Locator { return this.page.locator('[contenteditable="true"]:visible').first(); }
+
+  /** Rich-text editors sit in small scroll areas: scroll + focus instead of a plain click. */
+  async typeInEditor(box: Locator, text: string): Promise<void> {
+    await box.waitFor({ state: 'attached', timeout: 10000 });
+    await box.scrollIntoViewIfNeeded().catch(() => {});
+    await box.click({ timeout: 5000 }).catch(() => box.focus());
+    await this.page.keyboard.type(text);
+    let got = ((await box.innerText().catch(() => '')) || '').trim();
+    if (!got.includes(text.slice(0, 20))) { await box.focus(); await this.page.keyboard.type(text); got = ((await box.innerText().catch(() => '')) || '').trim(); }
+    if (!got.includes(text.slice(0, 20))) throw new Error(`the editor did not take the text (BUG-FT-02: description box squeezed out of view); it holds "${got.slice(0, 60)}"`);
+  }
+
+  async chooseRequester(email: string): Promise<void> {
+    await this.requesterBox().fill(email);
+    const create = this.page.getByText(new RegExp(`Create .${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}. as a new requester`, 'i')).first();
+    const existing = this.page.getByRole('option', { name: new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first();
+    await expect(create.or(existing)).toBeVisible({ timeout: 15000 });
+    if (await create.isVisible().catch(() => false)) await create.click(); else await existing.click();
+    await this.page.getByText('No requester yet').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+  }
+
+  async pickFromCombo(input: Locator, value: string): Promise<void> {
+    await input.click(); await input.fill(value);
+    const opt = this.page.getByRole('option', { name: value, exact: true }).first();
+    await opt.waitFor({ state: 'visible', timeout: 10000 }); await opt.click();
+  }
+
+  async pickFromMenu(button: Locator, value: string): Promise<void> {
+    await button.click();
+    const opt = this.page.getByRole('option', { name: value, exact: true }).or(this.page.getByRole('menuitem', { name: value, exact: true })).first();
+    await opt.waitFor({ state: 'visible', timeout: 10000 }); await opt.click();
+  }
+
+  async fillNewTicket(t: NewTicket): Promise<void> {
+    await this.chooseRequester(t.requester);
+    await this.subjectBox().fill(t.subject);
+    await this.typeInEditor(this.descriptionBox(), t.description);
+    if (t.priority) await this.btn(t.priority).click();
+    if (t.type) await this.pickFromMenu(this.btn('Select a type'), t.type);
+    if (t.group) await this.pickFromCombo(this.page.getByPlaceholder('No group'), t.group);
+    for (const tag of t.tags || []) { const tb = this.page.getByPlaceholder('Add tags…'); await tb.fill(tag); await tb.press('Enter'); }
+    await this.fillRequiredCustomFields();
+  }
+
+  /** Required custom fields of the account ("Old Customer*" on the Test account): tick a required checkbox. */
+  async fillRequiredCustomFields(): Promise<void> {
+    // BUG-FT-03: a required checkbox gives no message when left empty, so tick every required one (label ends with *)
+    const req = this.page.locator('label').filter({ hasText: /\*\s*$/ }).filter({ has: this.page.locator('input[type=checkbox]') });
+    const n = await req.count();
+    for (let i = 0; i < n; i++) {
+      const c = req.nth(i).locator('input[type=checkbox]').first();
+      await c.scrollIntoViewIfNeeded().catch(() => {});
+      if (!(await c.isChecked())) await c.check({ force: true }).catch(() => req.nth(i).click());
+    }
+    if (!n) { // label not wrapping the box: find "<name>*" text next to a checkbox
+      const row = this.page.locator('div').filter({ has: this.page.locator('input[type=checkbox]') }).filter({ hasText: /^\s*[^\n*]+\*\s*$/ });
+      for (let i = 0; i < await row.count(); i++) { const c = row.nth(i).locator('input[type=checkbox]').first(); if (!(await c.isChecked())) await c.check({ force: true }).catch(() => {}); }
+    }
+  }
+
+  /** Creates the ticket and returns its number (from the /tickets/<n> address it opens). */
+  async createTicket(t: NewTicket): Promise<number> {
+    await this.openNewTicket();
+    await this.fillNewTicket(t);
+    await this.btn('Create ticket').click();
+    await this.page.waitForURL(/\/tickets\/\d+/, { timeout: 30000 });
+    const n = Number(this.page.url().match(/\/tickets\/(\d+)/)![1]);
+    Logger.info('TICKETS', `Created ticket #${n} "${t.subject}"`);
+    return n;
+  }
+
+  // ---------------- ticket page ----------------
+  async openTicket(n: number): Promise<void> { await this.goto(`/tickets/${n}`); }
+  properties(): Locator { return this.page.locator('aside, section, div').filter({ has: this.page.getByText('Properties', { exact: true }) }).filter({ has: this.btn('Update') }).last(); }
+
+  /** Reply / Add note composer: writes the text and sends it. kind = 'Reply' (emailed to the requester) or 'Add note' (private). */
+  async addMessage(kind: 'Reply' | 'Add note', text: string): Promise<void> {
+    await this.page.getByRole('button', { name: kind, exact: true }).first().click();
+    const box = this.page.locator('[contenteditable="true"]:visible').last();
+    await this.typeInEditor(box, text);
+    const send = kind === 'Add note' ? this.page.getByRole('button', { name: 'Add note', exact: true }).last() : this.page.getByRole('button', { name: /^Send/ }).last();
+    await send.click();
+    await expect(this.page.getByText(text).first()).toBeVisible({ timeout: 20000 });
+  }
+
+  /** Properties panel: open a property's picker (Status / Priority / Type / Group / Agent) and choose a value, then Update. */
+  async setProperty(label: 'Status' | 'Priority' | 'Type', value: string): Promise<void> {
+    // Properties panel: "<Label>*" sits above a listbox button showing the current value
+    const current = label === 'Type' ? '' : await this.headerValue(label.toUpperCase() as 'STATUS' | 'PRIORITY');
+    const panel = this.page.locator('div').filter({ has: this.page.getByRole('button', { name: 'Update', exact: true }) }).filter({ hasText: label }).last();
+    const lab = panel.getByText(label, { exact: true }).first();
+    let field = lab.locator('xpath=ancestor::*[.//button][1]').getByRole('button').first();
+    if (current) { const byVal = panel.getByRole('button', { name: new RegExp('^\\s*' + current + '\\s*$') }).first(); if (await byVal.isVisible().catch(() => false)) field = byVal; }
+    await field.scrollIntoViewIfNeeded().catch(() => {});
+    await field.click();
+    const opt = this.page.getByRole('option', { name: value }).or(this.page.getByRole('menuitem', { name: value })).first();
+    await opt.waitFor({ state: 'visible', timeout: 10000 }); await opt.click();
+    const upd = panel.getByRole('button', { name: 'Update', exact: true });
+    await upd.scrollIntoViewIfNeeded().catch(() => {});
+    await upd.click();
+    await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+  }
+
+  /** The header strip value (STATUS / PRIORITY / AGENT), e.g. "Open". The strip is plain text, not buttons. */
+  async headerValue(label: 'STATUS' | 'PRIORITY' | 'AGENT'): Promise<string> {
+    const lab = this.page.locator('span').filter({ hasText: new RegExp('^' + label + '$', 'i') }).first();
+    const txt = (await lab.locator('xpath=..').innerText({ timeout: 10000 }).catch(() => '')) || '';
+    return txt.replace(new RegExp('^\\s*' + label, 'i'), '').replace(/\s+/g, ' ').trim();
+  }
+
+  async moreAction(item: 'Merge…' | 'Create child ticket' | 'Add to a shared issue…' | 'Make it a shared issue' | 'Mark as spam' | 'Delete'): Promise<void> {
+    await this.btn('More actions').click();
+    const mi = this.page.getByRole('menuitem', { name: item }).or(this.page.getByRole('button', { name: item, exact: true })).first();
+    await mi.waitFor({ state: 'visible', timeout: 10000 }); await mi.click();
+  }
+
+  /** Deletes the open ticket (More actions -> Delete, confirming when asked). Goes to Trash. */
+  async deleteOpenTicket(): Promise<void> {
+    await this.moreAction('Delete');
+    const confirm = this.page.getByRole('dialog').getByRole('button', { name: /^(Delete|Move to trash|Yes)/i }).first();
+    if (await this.seen(confirm, 4000)) await confirm.click();
+    await this.page.waitForURL((u) => !/\/tickets\/\d+$/.test(u.pathname), { timeout: 15000 }).catch(() => {});
+  }
+
+  // ---------------- tickets list ----------------
+  searchBox(): Locator { return this.page.getByPlaceholder('Search subject, requester or #number…'); }
+  row(n: number): Locator { return this.page.getByRole('checkbox', { name: `Select ticket #${n}` }); }
+  async listCount(): Promise<number> {
+    const t = await this.heading(); const m = t.match(/(\d+)\s*$/); return m ? Number(m[1]) : -1;
+  }
+  async search(q: string): Promise<void> {
+    await this.searchBox().fill(q); await this.searchBox().press('Enter');
+    await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+    await this.page.waitForTimeout(800);
+  }
+  async rowNumbers(): Promise<number[]> {
+    const names = await this.page.getByRole('checkbox', { name: /^Select ticket #\d+/ }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || ''));
+    return names.map((s) => Number((s.match(/#(\d+)/) || [])[1])).filter(Boolean);
+  }
+  async sortBy(name: string): Promise<void> {
+    await this.btn(/^Sort:/).click();
+    const o = this.page.getByRole('menuitem', { name, exact: true }).or(this.page.getByRole('option', { name, exact: true })).or(this.page.getByRole('button', { name, exact: true })).last();
+    await o.click(); await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+  }
+
+  // ---------------- admin lists ----------------
+  /** Admin list row (group / status / canned response / template ...) by its visible name. */
+  adminRow(name: string): Locator { return this.page.getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first(); }
+
+  /** Opens the "<kind> actions" menu next to a named row and clicks an item (e.g. Delete), confirming when asked. */
+  async adminRowAction(name: string, actionsLabel: string, item: string | RegExp): Promise<void> {
+    const container = this.page.locator('li, tr, [role=row], div').filter({ hasText: name }).filter({ has: this.page.getByRole('button', { name: actionsLabel }) }).last();
+    await container.getByRole('button', { name: actionsLabel }).first().click();
+    const mi = this.page.getByRole('menuitem', { name: item }).or(this.page.getByRole('button', { name: item })).last();
+    await mi.waitFor({ state: 'visible', timeout: 10000 }); await mi.click();
+    const confirm = this.page.getByRole('dialog').getByRole('button', { name: /^(Delete|Remove|Yes|Confirm)/i }).last();
+    if (await this.seen(confirm, 4000)) await confirm.click();
+    await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+  }
+}

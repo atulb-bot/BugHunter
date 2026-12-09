@@ -5,7 +5,7 @@ import { APP_URL } from '../utils/account-profile';
 import { softFail } from '../utils/soft';
 
 /** Names exactly as shown on the Apps page (app.flexifunnels.com/apps). */
-export type AppName = 'FlexiProof' | 'Flexi Split Test' | 'FlexiViral' | 'Flexi Membership' | 'Flexi AI Marketing Agent' | 'Flexi AI Site Builder' | 'Flexi Website Cloner' | 'Flexi Cookie Consent' | 'Leads Navigator' | 'Timeline Domination';
+export type AppName = 'FlexiProof' | 'Flexi Split Test' | 'FlexiViral' | 'Flexi Membership' | 'Flexi AI Marketing Agent' | 'Flexi AI Site Builder' | 'Flexi Website Cloner' | 'Flexi Cookie Consent' | 'Leads Navigator' | 'Timeline Domination' | 'Flexi Ticket';
 
 /**
  * The app's card title on any account. White-label apps drop the "Flexi" brand ("Flexi Split Test" -> "Split Test",
@@ -20,6 +20,7 @@ const APP_ALIASES: Partial<Record<AppName, string[]>> = {
   'Flexi Cookie Consent': ['Cookie Consent'],
   'Flexi Split Test': ['Split Test', 'Split Testing'],
   'Flexi Membership': ['Membership'],
+  'Flexi Ticket': ['FlexiTickets', 'Flexi Tickets', 'FlexiTicket', 'Tickets', 'Helpdesk'],
 };
 export function appTitle(app: AppName): RegExp {
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

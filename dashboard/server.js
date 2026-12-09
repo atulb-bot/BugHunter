@@ -150,6 +150,11 @@ function parseLine(sum, line, ctx) {
     if (m[1] === '✓') b.passed++; else if (m[1] === '✘') b.failed++; else b.skipped++;
   }
   if ((m = line.match(/Running (\d+) tests? using (\d+) workers?/))) { sum.total = +m[1]; sum.workersUsed = +m[2]; }
+  // Playwright's own error lines; "artifact" = only its trace / video temp file was gone when the browser closed
+  if (/^\s+Error: /.test(line)) {
+    sum.pwErrors = (sum.pwErrors || 0) + 1;
+    if (/ENOENT[^\n]*\.playwright-artifacts/.test(line)) sum.artifactErrors = (sum.artifactErrors || 0) + 1;
+  }
   if ((m = line.match(/^\s*(\d+) passed/))) sum.passed = +m[1];
   if ((m = line.match(/^\s*(\d+) failed/))) sum.failed = +m[1];
   if ((m = line.match(/^\s*(\d+) skipped/))) sum.skipped = +m[1];
@@ -285,7 +290,16 @@ function startRun(script, options) {
     if (code === 0 && (s.problem === 'tools-missing' || s.problem === 'browser-missing')) s.problem = null;
     // Stopped/finished AFTER the flow completed and was waiting with its browser open = it passed
     const doneBeforeStop = run.stopped && s.waitingForClose && !(s.failures || []).length && !s.failed;
-    const status = doneBeforeStop ? 'passed' : run.stopped ? 'stopped' : code === 0 && s.failed === 0 ? 'passed' : 'failed';
+    // Every flow completed and the ONLY errors are Playwright failing to save its trace / video (test-results was
+    // cleared mid-run, e.g. by another Playwright run) = the flow passed; keep a note instead of a failure
+    const okFlows = (s.flows || []).filter((f) => f.ok).length;
+    const artifactOnly = !run.stopped && code !== 0 && !(s.failures || []).length && s.pwErrors > 0 && s.pwErrors === s.artifactErrors
+      && okFlows > 0 && okFlows >= (s.passed || 0) + (s.failed || 0);
+    if (artifactOnly) {
+      s.note = 'Flow passed; Playwright could not save its trace/video (test-results was cleared mid-run).';
+      s.passed = (s.passed || 0) + (s.failed || 0); s.failed = 0;
+    }
+    const status = doneBeforeStop || artifactOnly ? 'passed' : run.stopped ? 'stopped' : code === 0 && s.failed === 0 ? 'passed' : 'failed';
     const record = { id, script, command: known.command, options: opt, screens: run.screens || [], status, exitCode: code, started: run.started, ended: Date.now(),
                      seconds: Math.round((Date.now() - run.started) / 1000), setupRan: needSetup, summary: s, log: `${id}.log` };
     record.report = archiveReport(id, run.started);
@@ -846,7 +860,7 @@ const loadAgent = async () => { if (!agentMod) { agentMod = await import(require
 const readBody = (req) => new Promise((resolve, reject) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 200000) req.destroy(); }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch (e) { reject(e); } }); });
 const FLOW_GROUPS = [[/^funnel:(only|oneclick-path\d|regular-path\d)$/, 'Continue after a failure'], [/^funnel:/, 'Funnel'], [/^membership-inr:/, 'Membership INR'], [/^membership:/, 'Membership USD'],
   [/^single:/, 'Single product'], [/^optin:/, 'Email opt-in'], [/^split:/, 'Split test'], [/^trial:/, 'Free trial'], [/^app:/, 'Apps'], [/^combo:/, 'Combined flows'], [/^affiliate:/, 'Affiliate'],
-  [/^purchase:/, 'Purchases'], [/^inspect:/, 'Inspect'], [/^coupon:/, 'Coupons'], [/^bump:/, 'Bumps'], [/^maint:/, 'Maintenance'], [/^preflight$/, 'Maintenance'], [/^check:/, 'Check existing'], [/^custom:/, 'Imported'], [/^wl:/, 'White label'], [/^saved:/, 'Saved tests']];
+  [/^purchase:/, 'Purchases'], [/^inspect:/, 'Inspect'], [/^coupon:/, 'Coupons'], [/^bump:/, 'Bumps'], [/^tickets:/, 'FlexiTickets'], [/^maint:/, 'Maintenance'], [/^preflight$/, 'Maintenance'], [/^check:/, 'Check existing'], [/^custom:/, 'Imported'], [/^wl:/, 'White label'], [/^saved:/, 'Saved tests']];
 let agentFlowsCache = null;
 const agentHost = {
   root: ROOT,

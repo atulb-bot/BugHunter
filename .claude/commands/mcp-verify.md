@@ -1,6 +1,7 @@
 ---
 description: Run the backend (MCP) checks for a test run - read-only - and save the result for agent:triage
 argument-hint: <run id>
+model: sonnet
 ---
 Run the backend checks for test run `$ARGUMENTS` through the FlexiFunnels / FlexiMembership MCP connectors. READ-ONLY.
 

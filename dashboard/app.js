@@ -275,6 +275,7 @@ const GROUPS = [
   { id: 'purchase', title: 'Purchases', test: (n) => n.startsWith('purchase:'), intro: 'Purchases on an existing page: Stripe with the test card, Cashfree / Razorpay paid by you.' },
   { id: 'inspect', title: 'Inspect', test: (n) => n.startsWith('inspect:'), intro: 'Read-only: what a product has set up (gateways, pages, bumps, rules, cart abandonment), or which pages a project has.' },
   { id: 'coupon', title: 'Coupons', test: (n) => n.startsWith('coupon:'), intro: 'Products -> Coupons: create coupons (percentage, fixed amount, disabled) and check each is listed.' },
+  { id: 'tickets', title: 'FlexiTickets', test: (n) => n.startsWith('tickets:'), intro: 'FlexiTickets helpdesk app (Apps -> Flexi Ticket): every test case is a checklist line (✅ pass / ❌ fail / ⚠️ blocked or manual). Test records are named QA BH <run> and removed at the end. npm run tickets:sheet builds the test-case sheet + report from the last runs. Test account.' },
   { id: 'bump', title: 'Bumps', test: (n) => n.startsWith('bump:'), intro: 'Products -> Bumps: one bump per bump template, or the rotation check. Every flow that creates bumps now gives each bump the next unused template (BUMP_TEMPLATE=off = old default design).' },
   { id: 'maint', title: 'Maintenance', test: (n) => n.startsWith('maint:'), intro: 'Housekeeping: find the projects, products and funnels the tests created, and delete them (only test data, only after you confirm).' },
   { id: 'check', title: 'Check existing', test: (n) => n.startsWith('check:'), intro: 'Read-only: looks at something that already exists and reports what is there and what is missing. Nothing is edited, published, submitted or bought.' },
@@ -2585,7 +2586,7 @@ const CAT_COLORS = ['#7CC4FF', '#FFC247', '#3DDC97', '#FF8FB1', '#B28CFF', '#6EE
 const SIDE_GROUPS = [
   { id: 'build', title: 'Funnels & checkout', ids: ['funnel', 'single', 'purchase', 'coupon', 'bump', 'optin', 'split', 'combo'] },
   { id: 'member', title: 'Membership & trials', ids: ['musd', 'minr', 'trial'] },
-  { id: 'apps', title: 'Apps & affiliate', ids: ['apps', 'affiliate'] },
+  { id: 'apps', title: 'Apps & affiliate', ids: ['apps', 'tickets', 'affiliate'] },
   { id: 'mine', title: 'My tests', ids: ['saved', 'custom'] },
   { id: 'tools', title: 'Tools', ids: ['continue', 'inspect', 'check', 'maint'] },
 ];

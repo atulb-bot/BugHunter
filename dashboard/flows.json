@@ -21,7 +21,8 @@
   "saved",
   "quiz",
   "blog",
-  "bump"
+  "bump",
+  "tickets"
  ],
  "hidden": [
   "funnel:for",
@@ -2666,5 +2667,115 @@
    "membership:quick": "FlexiMembership",
    "wl:audit": "Full branding audit"
   }
+ },
+ "tickets:all": {
+  "t": "FlexiTickets: full QA suite",
+  "short": "FlexiTickets all",
+  "d": "All five FlexiTickets modules one after another: navigation, ticket lifecycle, ticket list, admin, reports. Each test case is a line in the checklist (✅ / ❌ / ⚠️ blocked). Creates only \"QA BH <run>\" tickets / admin records with @example.com requesters and deletes them at the end. Then run tickets:sheet for the test-case sheet and report.",
+  "s": [
+   "Navigation",
+   "Ticket lifecycle",
+   "Ticket list",
+   "Admin",
+   "Reports"
+  ],
+  "tags": [
+   "Test account",
+   "Apps",
+   "FlexiTickets"
+  ],
+  "profile": "test"
+ },
+ "tickets:nav": {
+  "t": "FlexiTickets: navigation and screens",
+  "short": "FlexiTickets navigation",
+  "d": "Read-only. Apps -> Flexi Ticket -> Launch, every main and admin screen loads (heading, no not-found, no server errors), every Admin link works, New menu, global search, unknown ticket / page, logged-out access, 390 / 768 / 1024 px layouts.",
+  "s": [
+   "Log in + launch",
+   "Main screens",
+   "Admin screens",
+   "Links + menus",
+   "Access + responsive"
+  ],
+  "tags": [
+   "Test account",
+   "Apps",
+   "FlexiTickets"
+  ],
+  "profile": "test"
+ },
+ "tickets:lifecycle": {
+  "t": "FlexiTickets: ticket lifecycle",
+  "short": "FlexiTickets tickets",
+  "d": "New ticket validation (empty, no subject, invalid requester), create, view, refresh, search by number / subject / email, private note, reply, priority + status change, Mark resolved, duplicate subject, 300-character subject, HTML in the subject, Cancel, Delete. Test tickets go to Trash at the end.",
+  "s": [
+   "Log in + launch",
+   "Validation",
+   "Create + view",
+   "Note / reply / properties",
+   "Boundary + security",
+   "Delete + cleanup"
+  ],
+  "tags": [
+   "Test account",
+   "Apps",
+   "FlexiTickets"
+  ],
+  "profile": "test"
+ },
+ "tickets:list": {
+  "t": "FlexiTickets: ticket list",
+  "short": "FlexiTickets list",
+  "d": "Read-only. View counts vs list, sort (priority, date, last modified, due, customer reply), sort kept after refresh, display modes, page size, 1–N of M, search empty state, refine panel, Clear all, priority view, bulk bar, Select all, Next ticket.",
+  "s": [
+   "Log in + launch",
+   "Views",
+   "Sort + display",
+   "Search + filters",
+   "Bulk + navigation"
+  ],
+  "tags": [
+   "Test account",
+   "Apps",
+   "FlexiTickets"
+  ],
+  "profile": "test"
+ },
+ "tickets:admin": {
+  "t": "FlexiTickets: admin settings",
+  "short": "FlexiTickets admin",
+  "d": "Groups, ticket statuses, canned responses, templates: empty-name check, create, refresh, duplicate name, delete (QA BH records only). Read-only checks of agents, ticket fields, settings search, audit log, API, email notifications, integrations. Invites, domains, security and integrations are listed as blocked / manual.",
+  "s": [
+   "Log in + launch",
+   "Groups",
+   "Statuses",
+   "Canned responses",
+   "Templates",
+   "Other screens"
+  ],
+  "tags": [
+   "Test account",
+   "Apps",
+   "FlexiTickets"
+  ],
+  "profile": "test"
+ },
+ "tickets:reports": {
+  "t": "FlexiTickets: dashboard, notifications, reports",
+  "short": "FlexiTickets reports",
+  "d": "Read-only. Dashboard sections and counts vs lists, ranges, Refresh; notifications tabs, unread count vs bell, open from a notification; reports snapshot + curated report links, agent availability, CSAT filters; Insights ask box; Add-ons. No AI question is sent, nothing is bought.",
+  "s": [
+   "Log in + launch",
+   "Dashboard",
+   "Notifications",
+   "Reports + CSAT",
+   "Insights + Add-ons"
+  ],
+  "tags": [
+   "Test account",
+   "Apps",
+   "FlexiTickets"
+  ],
+  "profile": "test"
  }
 }

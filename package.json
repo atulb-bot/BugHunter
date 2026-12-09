@@ -158,7 +158,14 @@
     "single:subscription-full-auto": "cross-env SUB_RENEWAL=auto playwright test tests/subscription-full.spec.ts --headed",
     "single:subscription-manual-multicurrency": "cross-env SUB_CURRENCIES=USD:1,EUR:1 CHECKOUT_CURRENCY=USD playwright test tests/subscription-manual-renewal.spec.ts --headed",
     "bump:templates": "playwright test tests/bump-templates.spec.ts -g \"one bump per template\" --headed",
-    "bump:rotation": "playwright test tests/bump-templates.spec.ts -g \"rotation\" --headed"
+    "bump:rotation": "playwright test tests/bump-templates.spec.ts -g \"rotation\" --headed",
+    "tickets:nav": "playwright test tests/flexitickets/navigation.spec.ts --headed",
+    "tickets:lifecycle": "playwright test tests/flexitickets/tickets.spec.ts --headed",
+    "tickets:list": "playwright test tests/flexitickets/list.spec.ts --headed",
+    "tickets:admin": "playwright test tests/flexitickets/admin.spec.ts --headed",
+    "tickets:reports": "playwright test tests/flexitickets/reports.spec.ts --headed",
+    "tickets:all": "playwright test tests/flexitickets --headed --workers=1",
+    "tickets:sheet": "node scripts/flexitickets-sheet.mjs"
   },
   "keywords": [
     "playwright",

@@ -22,6 +22,8 @@ export const CATEGORY_LABEL: Record<Category | 'stopped', string> = {
 };
 
 export const RULES: { cat: Category; re: RegExp; why: string; fix: string }[] = [
+  { cat: 'environment', re: /ENOENT[^\n]*\.playwright-artifacts/i,
+    why: 'Playwright could not save its trace / video when the browser closed: test-results was cleared during the run (usually another Playwright run started). If the flow logged "FLOW COMPLETED SUCCESSFULLY", the flow itself passed.', fix: 'Not an app or test problem. Avoid starting a second Playwright run while one is going; re-run only if the flow did not complete.' },
   { cat: 'environment', re: /net::ERR_|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket hang up|Target page, context or browser has been closed|browser has been closed|Executable doesn't exist|tools-missing|browser-missing|HTTP 50[234]|Bad Gateway|Service Unavailable|rate limit/i,
     why: 'The browser, the network or the server was not available while the step ran.', fix: 'Check the internet / VPN and that the app is up, then run the flow again. If the browser was closed by hand, ignore this run.' },
   { cat: 'test data', re: /is not on this account|not (found )?in (the )?(list|"Course products"|Payment Integrations)|No \w+ provider named|account name is set|account name in Settings|QA_PROJECT_NAME|MEMBERSHIP_COURSE|already exists|duplicate|no product|Needs a .* name|could not be read - it is needed|Account setup:|No login for the|Login failed|session not accepted/i,
