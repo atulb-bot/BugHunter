@@ -164,7 +164,14 @@
     "tickets:list": "playwright test tests/flexitickets/list.spec.ts --headed",
     "tickets:admin": "playwright test tests/flexitickets/admin.spec.ts --headed",
     "tickets:reports": "playwright test tests/flexitickets/reports.spec.ts --headed",
-    "tickets:all": "playwright test tests/flexitickets --headed --workers=1",
+    "tickets:all": "playwright test tests/flexitickets --headed --workers=1 --grep-invert \"customer portal|E2E\"",
+    "tickets:e2e:roundtrip": "playwright test tests/flexitickets/e2e/roundtrip.spec.ts --headed",
+    "tickets:e2e:customer": "playwright test tests/flexitickets/e2e/customer.spec.ts --headed",
+    "tickets:e2e:agent": "playwright test tests/flexitickets/e2e/agent.spec.ts --headed",
+    "tickets:e2e:routing": "playwright test tests/flexitickets/e2e/routing.spec.ts --headed",
+    "tickets:e2e:security": "playwright test tests/flexitickets/e2e/security.spec.ts --headed",
+    "tickets:e2e": "playwright test tests/flexitickets/e2e --headed --workers=1",
+    "tickets:portal": "playwright test tests/flexitickets/portal.spec.ts --headed",
     "tickets:sheet": "node scripts/flexitickets-sheet.mjs"
   },
   "keywords": [

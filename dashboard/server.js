@@ -860,7 +860,7 @@ const loadAgent = async () => { if (!agentMod) { agentMod = await import(require
 const readBody = (req) => new Promise((resolve, reject) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 200000) req.destroy(); }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch (e) { reject(e); } }); });
 const FLOW_GROUPS = [[/^funnel:(only|oneclick-path\d|regular-path\d)$/, 'Continue after a failure'], [/^funnel:/, 'Funnel'], [/^membership-inr:/, 'Membership INR'], [/^membership:/, 'Membership USD'],
   [/^single:/, 'Single product'], [/^optin:/, 'Email opt-in'], [/^split:/, 'Split test'], [/^trial:/, 'Free trial'], [/^app:/, 'Apps'], [/^combo:/, 'Combined flows'], [/^affiliate:/, 'Affiliate'],
-  [/^purchase:/, 'Purchases'], [/^inspect:/, 'Inspect'], [/^coupon:/, 'Coupons'], [/^bump:/, 'Bumps'], [/^tickets:/, 'FlexiTickets'], [/^maint:/, 'Maintenance'], [/^preflight$/, 'Maintenance'], [/^check:/, 'Check existing'], [/^custom:/, 'Imported'], [/^wl:/, 'White label'], [/^saved:/, 'Saved tests']];
+  [/^purchase:/, 'Purchases'], [/^inspect:/, 'Inspect'], [/^coupon:/, 'Coupons'], [/^bump:/, 'Bumps'], [/^tickets:/, 'FlexiTickets'], [/^maint:/, 'Maintenance'], [/^preflight$/, 'Maintenance'], [/^check:/, 'Check existing'], [/^custom:/, 'Imported'], [/^wl:/, 'White label'], [/^saved:/, 'BugHunter tests']];
 let agentFlowsCache = null;
 const agentHost = {
   root: ROOT,

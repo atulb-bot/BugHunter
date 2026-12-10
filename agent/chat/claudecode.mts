@@ -28,7 +28,11 @@ export function claudeCodeVersion(): string | null {
 
 const SAFE_BASH = ['Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(npx tsc:*)', 'Bash(npx playwright test --list:*)'];
 const READ_TOOLS = ['Read', 'Grep', 'Glob', ...SAFE_BASH];
-const EDIT_TOOLS = [...READ_TOOLS, 'Edit', 'Write', 'MultiEdit'];
+/** BugHunter may only write into its OWN area: tests/saved/ (its tests, listed under "BugHunter tests" on the dashboard) and
+ *  generated/ (drafts). The main suite (pages/, utils/, tests/*, config/, dashboard/, agent/ ...) is never changed by BugHunter:
+ *  a fix for a main-suite test becomes a NEW test in tests/saved/. Enforced by the allow-list + dontAsk (anything else is refused). */
+export const BH_WRITABLE = ['tests/saved/', 'generated/'];
+const EDIT_TOOLS = [...READ_TOOLS, ...BH_WRITABLE.flatMap((d) => [`Edit(${d}**)`, `Write(${d}**)`, `MultiEdit(${d}**)`])];
 /** personal / secret files (CLAUDE.md "never commit or share"): Claude Code may not read, search or change them in any mode.
  *  Read(...) deny rules also apply to Grep and Glob. */
 const PRIVATE = ['./my-details.json', './affiliate-accounts.json', './product-setup.json', './whitelabel-account.json', './mcp-accounts.json', './notify-email.json',
@@ -50,6 +54,9 @@ RIGHT NOW YOU MAY ONLY READ: you have Read / Grep / Glob and a few safe commands
 - Never run tests against the live FlexiFunnels app yourself. When a run would help, END the answer with ONE line:
   PROPOSE_RUN: <npm script name, e.g. affiliate:regular>   (add " --resume" to continue a failed run from its stuck step, " --account test|user|whitelabel" for its account)
   (the person clicks Run in the dashboard; the run's result comes back to you as a message).
+- BugHunter NEVER changes the main test suite (pages/, utils/, config/, tests/ outside tests/saved/, dashboard/, agent/). A new test,
+  or a fixed / changed version of an existing test, is written as a NEW file in tests/saved/<name>.spec.ts (it may import the page
+  objects and helpers but not change them; put any changed helper code inside the new spec). Say so in the proposal.
 - Never commit, never touch tests/imported/, never print or copy logins / keys from the git-ignored settings files.`;
 
 export const APPLY_PROMPT = `The person clicked "Apply changes": make exactly the change you proposed above, nothing more.
@@ -67,7 +74,7 @@ export function runClaudeCode(opts: { prompt: string; mode: 'ask' | 'apply'; res
   const args = ['-p', opts.prompt, '--output-format', 'stream-json', '--verbose', '--model', opts.model || CC_MODEL(), '--fallback-model', CC_FALLBACK(),
     '--max-turns', String(opts.maxTurns ?? (opts.mode === 'apply' ? 60 : 30)), '--append-system-prompt', opts.system || BRIDGE_RULES];
   if (opts.resume) args.push('--resume', opts.resume);
-  if (opts.mode === 'apply') args.push('--permission-mode', 'acceptEdits', '--allowedTools', ...EDIT_TOOLS);
+  if (opts.mode === 'apply') args.push('--permission-mode', 'dontAsk', '--allowedTools', ...EDIT_TOOLS);
   else args.push('--permission-mode', 'dontAsk', '--allowedTools', ...(opts.tools || READ_TOOLS));
   args.push('--disallowedTools', ...NEVER, ...(opts.mode === 'ask' ? ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'] : []), ...(opts.tools ? ['Read', 'Grep', 'Glob'] : []));
 

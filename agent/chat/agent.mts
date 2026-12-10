@@ -418,7 +418,11 @@ export function startCodeApply(chatId: string, a: Action, emit: Emit): string {
     if (r.sessionId) c.cc = { ...(c.cc || {}), session: r.sessionId };
     const m = readMarkers(r.text);
     const files = changed.length ? `\n\n**Files changed** (review them in VS Code -> Source Control; nothing is committed):\n${changed.map((f) => `- \`${f}\``).join('\n')}` : '\n\n_No file was changed._';
-    const imported = changed.some((f) => /tests\/imported\//.test(f)) ? '\n\n⚠ A file in tests/imported/ changed - check it (those are your own scripts).' : '';
+    // BugHunter may only write in tests/saved/ + generated/ (claudecode.mts BH_WRITABLE); anything else is flagged loudly
+    const outside = changed.filter((f) => !/^(tests\/saved\/|generated\/|agent-reports\/|test-results\/|playwright-report\/)/.test(f.replace(/\\/g, '/')));
+    const imported = outside.length
+      ? `\n\n⚠ **Changed outside BugHunter's area** (only tests/saved/ and generated/ are allowed - the main suite must not be changed by BugHunter). Review / undo these in VS Code -> Source Control:\n${outside.map((f) => `- \`${f}\``).join('\n')}`
+      : '';
     const denied = r.denials.length ? `\n\n_Not allowed: ${[...new Set(r.denials)].slice(0, 4).join('; ')}_` : '';
     c.messages.push({ role: 'assistant', text: `${r.isError ? '⚠ ' : ''}${m.text}${files}${imported}${denied}`, at: Date.now(), tools: ['claude code'], model: `Claude Code · ${r.model} · ${r.seconds}s` });
     const proposed: string[] = [];

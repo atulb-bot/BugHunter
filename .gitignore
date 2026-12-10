@@ -48,3 +48,9 @@ dashboard/wallpapers/*.webm
 dashboard/wallpapers/*.mov
 dashboard/schedules.json
 dashboard/team/
+
+# FlexiTickets customer-portal login (portal address + customer email + password) - personal, never committed
+helpdesk-customer.json
+
+# FlexiTickets QA deliverables (ticket ids, customer email in evidence) - local only
+flexitickets-qa-report/

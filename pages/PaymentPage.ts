@@ -223,6 +223,10 @@ export class PaymentPage {
     }
     const other = livePage.getByText(/\bQA \w+ (FE|OTO1|DS1|OTO2|DS2)\b/).first();
     const otherText = ((await other.innerText({ timeout: 2000 }).catch(() => '')) || '').trim();
+    // the 2-step order form keeps the order summary on its (still hidden) step 2: the product name is there but not visible.
+    // Only a DIFFERENT step's product is wrong wiring; our own name (hidden or not) is fine.
+    const otherKey = (otherText.match(/\bQA \w+ (FE|OTO1|DS1|OTO2|DS2)\b/) || [])[1];
+    if (otherKey === key) { Logger.info('BUYER', `✔ ${key} checkout holds its own product (${otherText.slice(0, 60)}, not visible yet - 2-step form)`); return; }
     if (otherText) {
       await this.shot(livePage, `wrong-checkout-${key}`);
       throw new Error(`Funnel wiring: buying ${key} opened a checkout for "${otherText.slice(0, 60)}" instead of the ${key} product.`);

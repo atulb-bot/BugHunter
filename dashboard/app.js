@@ -279,7 +279,7 @@ const GROUPS = [
   { id: 'bump', title: 'Bumps', test: (n) => n.startsWith('bump:'), intro: 'Products -> Bumps: one bump per bump template, or the rotation check. Every flow that creates bumps now gives each bump the next unused template (BUMP_TEMPLATE=off = old default design).' },
   { id: 'maint', title: 'Maintenance', test: (n) => n.startsWith('maint:'), intro: 'Housekeeping: find the projects, products and funnels the tests created, and delete them (only test data, only after you confirm).' },
   { id: 'check', title: 'Check existing', test: (n) => n.startsWith('check:'), intro: 'Read-only: looks at something that already exists and reports what is there and what is missing. Nothing is edited, published, submitted or bought.' },
-  { id: 'saved', title: 'Saved tests', test: (n) => n.startsWith('saved:'), intro: 'Tests you saved from Flexi BugHunter: new tests it wrote, or a flow saved with its account and values. They run like any other flow (queue, schedules, history, triage).' },
+  { id: 'saved', title: 'BugHunter tests', test: (n) => n.startsWith('saved:'), intro: 'Tests made by Flexi BugHunter: new tests it wrote, fixed copies of main-suite tests, or a flow saved with its account and values. BugHunter never changes the main suite - its work always lands here. They run like any other flow (queue, schedules, history, triage).' },
   { id: 'custom', title: 'Imported', test: (n) => n.startsWith('custom:'), intro: 'Scripts imported with the Import test button (or npm run import). Saved in tests/imported/.' },
 ];
 /* Flow cards (title, description, steps, tags, fields asked before a run), the npm-script prefixes the dashboard lists

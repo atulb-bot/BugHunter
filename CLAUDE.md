@@ -32,7 +32,9 @@ Read `COMMANDS.md` for every script and what it does.
   **Claude Code (this PC)** = provider `claudecode` (`agent/chat/claudecode.mts`): the local `claude -p` CLI with the admin's own
   sign-in (`--model opus`, fallback sonnet; `AGENT_CLAUDECODE_MODEL`). It answers READ-ONLY (Read/Grep/Glob, git status/diff,
   tsc, test --list); a change ends with `PROPOSE_CHANGES:` -> card kind `code` "Apply changes" -> `startCodeApply` resumes the
-  same session with edit rights in the background (never tests/imported/, no commit, no live runs) and posts the changed files;
+  same session with edit rights in the background - ONLY in tests/saved/ + generated/ (`BH_WRITABLE`, allow-list + dontAsk: BugHunter never
+  changes the main suite; a fix / variant of a main test becomes a new tests/saved/ spec, listed under "BugHunter tests"), no commit, no live
+  runs - and posts the changed files (files changed elsewhere are flagged);
   `PROPOSE_RUN:` -> a normal Run card. Session id per chat in `chat.cc.session`. A turn runs in
   the background: POST `/api/agent/chat` returns the chat at once, progress / tokens / done arrive as `agent` SSE events.
   `agent/explore.mts` (tool explore_app, `npm run agent:explore`) reads the live app read-only with the profile's saved
@@ -121,7 +123,7 @@ Read `COMMANDS.md` for every script and what it does.
 - **Every buyer in affiliate tests is a brand-new browser** with an empty storageState
   (`browser.newContext({ storageState: { cookies: [], origins: [] } })`), or it inherits the saved session.
 - **Never commit or share personal files:** my-details.json, affiliate-accounts.json, product-setup.json, whitelabel-account.json,
-  mcp-accounts.json, notify-email.json, edition.json, dashboard/team-sync.json, dashboard/subscriptions.json, WhiteLabel_Audit/, dashboard/team-data/, dashboard/outbox/, dist/, dashboard/.auth/, dashboard/runs/, dashboard/bugs/, qa-data/, state/, created_accounts.csv, and the wallpaper
+  mcp-accounts.json, helpdesk-customer.json, notify-email.json, edition.json, dashboard/team-sync.json, dashboard/subscriptions.json, WhiteLabel_Audit/, dashboard/team-data/, dashboard/outbox/, dist/, dashboard/.auth/, dashboard/runs/, dashboard/bugs/, qa-data/, state/, created_accounts.csv, and the wallpaper
   videos in dashboard/wallpapers/.
 
 ## How to check a change

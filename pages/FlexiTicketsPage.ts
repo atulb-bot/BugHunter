@@ -151,17 +151,30 @@ export class FlexiTicketsPage {
   }
 
   // ---------------- ticket page ----------------
-  async openTicket(n: number): Promise<void> { await this.goto(`/tickets/${n}`); }
+  async openTicket(n: number): Promise<void> {
+    await this.goto(`/tickets/${n}`);
+    // the ticket page is ready when its composer bar (Reply) is shown
+    await this.page.getByRole("button", { name: "Reply", exact: true }).first().waitFor({ state: "visible", timeout: 45000 }).catch(() => {});
+  }
   properties(): Locator { return this.page.locator('aside, section, div').filter({ has: this.page.getByText('Properties', { exact: true }) }).filter({ has: this.btn('Update') }).last(); }
 
   /** Reply / Add note composer: writes the text and sends it. kind = 'Reply' (emailed to the requester) or 'Add note' (private). */
   async addMessage(kind: 'Reply' | 'Add note', text: string): Promise<void> {
     await this.page.getByRole('button', { name: kind, exact: true }).first().click();
+    await this.page.keyboard.press('Escape').catch(() => {}); // close a left-open "Send and set status" menu
     const box = this.page.locator('[contenteditable="true"]:visible').last();
+    // a saved draft ("Draft saved") would be sent together with the new text: empty the editor first
+    if (((await box.innerText().catch(() => '')) || '').trim()) {
+      await box.click(); await this.page.keyboard.press('Control+A'); await this.page.keyboard.press('Delete');
+    }
     await this.typeInEditor(box, text);
-    const send = kind === 'Add note' ? this.page.getByRole('button', { name: 'Add note', exact: true }).last() : this.page.getByRole('button', { name: /^Send/ }).last();
+    // Reply: the exact "Send" button (the arrow next to it opens "Send and set status"); note: the composer's own submit
+    const send = kind === 'Add note'
+      ? this.page.getByRole('button', { name: /^(Add note|Save note)$/ }).last()
+      : this.page.getByRole('button', { name: 'Send', exact: true }).last();
     await send.click();
-    await expect(this.page.getByText(text).first()).toBeVisible({ timeout: 20000 });
+    // sent = the text is in the conversation, outside any editor (the composer itself also contains it while typing)
+    await expect.poll(() => this.page.evaluate((needle) => [...document.querySelectorAll("p, div, span")].some((e) => !e.closest("[contenteditable=true]") && e.children.length === 0 && (e.textContent || "").includes(needle)), text.slice(0, 40)), { timeout: 20000 }).toBe(true);
   }
 
   /** Properties panel: open a property's picker (Status / Priority / Type / Group / Agent) and choose a value, then Update. */
@@ -180,6 +193,60 @@ export class FlexiTicketsPage {
     await upd.scrollIntoViewIfNeeded().catch(() => {});
     await upd.click();
     await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+  }
+
+  /** Status from the header chip ("STATUS Open" button) - no Update needed. Falls back to the Properties panel. */
+  async setStatus(value: string): Promise<void> { return this.setHeaderChip("STATUS", value); }
+  async setPriority(value: string): Promise<void> { return this.setHeaderChip("PRIORITY", value); }
+  async setHeaderChip(label: "STATUS" | "PRIORITY", value: string): Promise<void> {
+    if (new RegExp("^" + value + "$", "i").test(await this.headerValue(label))) return; // already set
+    const chip = this.page.getByRole("button", { name: new RegExp("^\\s*" + label, "i") }).first();
+    if (await this.seen(chip, 5000)) {
+      await chip.click();
+      const o = this.page.getByRole("option", { name: value, exact: true }).or(this.page.getByRole("menuitem", { name: value, exact: true })).or(this.page.getByRole("button", { name: value, exact: true })).first();
+      if (await this.seen(o, 5000)) { await o.click(); await this.page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {}); await this.page.waitForTimeout(1000); return; }
+      await this.page.keyboard.press("Escape");
+    }
+    await this.setProperty(label === "STATUS" ? "Status" : "Priority", value);
+  }
+
+  /** Properties -> Agent / Group search box ("— Unassigned —"). */
+  propCombo(label: 'Agent' | 'Group'): Locator {
+    return this.page.locator('label').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }).first().locator('xpath=following::input[1]');
+  }
+  async propUpdate(): Promise<void> {
+    const upd = this.page.getByRole('button', { name: 'Update', exact: true }).last();
+    await upd.scrollIntoViewIfNeeded().catch(() => {});
+    await upd.click();
+    await this.page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+    await this.page.waitForTimeout(1000);
+  }
+  /** Assigns the open ticket to an agent (partial name ok) and saves with Update. */
+  async assignAgent(name: string): Promise<void> {
+    const box = this.propCombo("Agent");
+    await box.scrollIntoViewIfNeeded().catch(() => {});
+    if (new RegExp(name, "i").test(await box.inputValue().catch(() => ""))) return; // already assigned
+    await box.click(); await box.fill("");
+    await this.page.getByRole("option").first().waitFor({ state: "visible", timeout: 10000 });
+    const all = (await this.page.getByRole("option").allInnerTexts()).map((x) => x.trim()).filter((x) => !/Unassigned/.test(x));
+    const opt = this.page.getByRole("option", { name: new RegExp(name, "i") }).first();
+    if (!(await opt.isVisible().catch(() => false))) { await this.page.keyboard.press("Escape"); throw new Error(`"${name}" is not in the Agent list (agents: ${all.join(", ")})`); }
+    await opt.click();
+    await this.propUpdate();
+  }
+  async agentValue(): Promise<string> { return (await this.headerValue('AGENT')) || (await this.propCombo('Agent').inputValue().catch(() => '')); }
+  /** Adds a tag in Properties and saves. */
+  async addTag(tag: string): Promise<void> {
+    if (await this.page.getByText(tag, { exact: true }).first().isVisible().catch(() => false)) return; // already tagged
+    const tb = this.page.getByPlaceholder('Add tags…').last();
+    await tb.scrollIntoViewIfNeeded().catch(() => {});
+    await tb.fill(tag); await tb.press('Enter');
+    await this.propUpdate();
+  }
+  /** Text of the Properties panel (tags, type, ...). */
+  async propertiesText(): Promise<string> {
+    const p = this.page.locator('div').filter({ has: this.page.getByRole('button', { name: 'Update', exact: true }) }).filter({ hasText: 'Tags' }).last();
+    return (await p.innerText({ timeout: 10000 }).catch(() => '')) || '';
   }
 
   /** The header strip value (STATUS / PRIORITY / AGENT), e.g. "Open". The strip is plain text, not buttons. */

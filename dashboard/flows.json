@@ -2641,6 +2641,272 @@
    "tags": [
     "Creates bumps"
    ]
+  },
+  "tickets:all": {
+   "t": "FlexiTickets: full QA suite",
+   "short": "FlexiTickets all",
+   "d": "All five FlexiTickets modules one after another: navigation, ticket lifecycle, ticket list, admin, reports. Each test case is a line in the checklist (✅ / ❌ / ⚠️ blocked). Creates only \"QA BH <run>\" tickets / admin records with @example.com requesters and deletes them at the end. Then run tickets:sheet for the test-case sheet and report.",
+   "s": [
+    "Navigation",
+    "Ticket lifecycle",
+    "Ticket list",
+    "Admin",
+    "Reports"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets"
+   ],
+   "profile": "test"
+  },
+  "tickets:nav": {
+   "t": "FlexiTickets: navigation and screens",
+   "short": "FlexiTickets navigation",
+   "d": "Read-only. Apps -> Flexi Ticket -> Launch, every main and admin screen loads (heading, no not-found, no server errors), every Admin link works, New menu, global search, unknown ticket / page, logged-out access, 390 / 768 / 1024 px layouts.",
+   "s": [
+    "Log in + launch",
+    "Main screens",
+    "Admin screens",
+    "Links + menus",
+    "Access + responsive"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets"
+   ],
+   "profile": "test"
+  },
+  "tickets:lifecycle": {
+   "t": "FlexiTickets: ticket lifecycle",
+   "short": "FlexiTickets tickets",
+   "d": "New ticket validation (empty, no subject, invalid requester), create, view, refresh, search by number / subject / email, private note, reply, priority + status change, Mark resolved, duplicate subject, 300-character subject, HTML in the subject, Cancel, Delete. Test tickets go to Trash at the end.",
+   "s": [
+    "Log in + launch",
+    "Validation",
+    "Create + view",
+    "Note / reply / properties",
+    "Boundary + security",
+    "Delete + cleanup"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets"
+   ],
+   "profile": "test"
+  },
+  "tickets:list": {
+   "t": "FlexiTickets: ticket list",
+   "short": "FlexiTickets list",
+   "d": "Read-only. View counts vs list, sort (priority, date, last modified, due, customer reply), sort kept after refresh, display modes, page size, 1–N of M, search empty state, refine panel, Clear all, priority view, bulk bar, Select all, Next ticket.",
+   "s": [
+    "Log in + launch",
+    "Views",
+    "Sort + display",
+    "Search + filters",
+    "Bulk + navigation"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets"
+   ],
+   "profile": "test"
+  },
+  "tickets:admin": {
+   "t": "FlexiTickets: admin settings",
+   "short": "FlexiTickets admin",
+   "d": "Groups, ticket statuses, canned responses, templates: empty-name check, create, refresh, duplicate name, delete (QA BH records only). Read-only checks of agents, ticket fields, settings search, audit log, API, email notifications, integrations. Invites, domains, security and integrations are listed as blocked / manual.",
+   "s": [
+    "Log in + launch",
+    "Groups",
+    "Statuses",
+    "Canned responses",
+    "Templates",
+    "Other screens"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets"
+   ],
+   "profile": "test"
+  },
+  "tickets:reports": {
+   "t": "FlexiTickets: dashboard, notifications, reports",
+   "short": "FlexiTickets reports",
+   "d": "Read-only. Dashboard sections and counts vs lists, ranges, Refresh; notifications tabs, unread count vs bell, open from a notification; reports snapshot + curated report links, agent availability, CSAT filters; Insights ask box; Add-ons. No AI question is sent, nothing is bought.",
+   "s": [
+    "Log in + launch",
+    "Dashboard",
+    "Notifications",
+    "Reports + CSAT",
+    "Insights + Add-ons"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets"
+   ],
+   "profile": "test"
+  },
+  "tickets:portal": {
+   "t": "FlexiTickets: customer portal <-> agent conversations",
+   "short": "FlexiTickets portal",
+   "d": "Two browsers: the customer raises one ticket of every type in the help desk portal (Question, Incident with a screenshot, Problem, Feature Request, Refund) plus one guest ticket; for each, the agent finds it in FlexiTickets, checks type + description, asks a question, the customer answers in the portal, the agent sends the fix and resolves, the customer sees the reply + Resolved. The run PAUSES at each ticket so you type the picture code (Quick check) and press Submit. Needs helpdesk-customer.json. All tickets go to Trash at the end.",
+   "s": [
+    "Portal + guest ticket",
+    "Customer signs in",
+    "Question",
+    "Incident",
+    "Problem",
+    "Feature Request",
+    "Refund",
+    "Cleanup"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets",
+    "Manual step"
+   ],
+   "profile": "test"
+  },
+  "tickets:e2e": {
+   "t": "FlexiTickets E2E: customer portal + support portal (all)",
+   "short": "FlexiTickets E2E",
+   "d": "Customer portal and agent end to end: round trip per ticket type (assign, reply, internal note hidden from the customer, resolve, reopen), customer portal checks, agent checks, automatic routing, security + privacy (2 customers). Tickets QA-AUTO-<date>-<n>, about 33, nothing deleted. Needs CUSTOMER_* / CUSTOMER2_* in .env.",
+   "s": [
+    "Round trip: 5 ticket types × 7 steps",
+    "Customer portal: 15 checks",
+    "Support portal: 7 checks",
+    "Routing: 20 tickets + run counts",
+    "Security: 7 checks"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets",
+    "E2E"
+   ],
+   "profile": "test"
+  },
+  "tickets:e2e:roundtrip": {
+   "t": "FlexiTickets E2E: round trip (5 ticket types)",
+   "short": "E2E round trip",
+   "d": "Customer submits -> agent assigns + replies -> customer answers -> internal note (never visible to the customer) -> resolve -> reopen, for Question / Incident (PNG+PDF) / Problem / Feature Request / Refund. Both portals checked after each step.",
+   "s": [
+    "Question: submit → agent sees it → assign + reply → customer answers → internal note hidden → resolve → reopen",
+    "Incident (PNG + PDF): submit → agent sees it → assign + reply → customer answers → internal note hidden → resolve → reopen",
+    "Problem: submit → agent sees it → assign + reply → customer answers → internal note hidden → resolve → reopen",
+    "Feature Request: submit → agent sees it → assign + reply → customer answers → internal note hidden → resolve → reopen",
+    "Refund: submit → agent sees it → assign + reply → customer answers → internal note hidden → resolve → reopen"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets",
+    "E2E"
+   ],
+   "profile": "test"
+  },
+  "tickets:e2e:routing": {
+   "t": "FlexiTickets E2E: automatic routing",
+   "short": "E2E routing",
+   "d": "~20 portal tickets on AI Builder / membership / unrelated topics; reads assignee, priority, tags and rule run counts (rules are never edited).",
+   "s": [
+    "R-01 Subject exactly \"AI Builder\" → Tester 1",
+    "R-02 \"AI Builder page is not saving\" → Tester 1",
+    "R-03 Keyword only in description → Tester 1",
+    "R-04 Lower case / partial word",
+    "R-05 Page generation, AI content, CSS/HTML, editor, AI publishing → Tester 1",
+    "R-06 Membership, course, community, login, subscription, coupon, permissions → Tester 2 (anshul user 2)",
+    "R-07 Unrelated ticket → nobody",
+    "R-08 AI Builder + Membership together",
+    "R-09 \"Ai builder theme not applied\" → Urgent (rule 1)",
+    "R-10 Editing the subject does not re-run rules",
+    "R-12 Rule run counts"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets",
+    "E2E"
+   ],
+   "profile": "test"
+  },
+  "tickets:e2e:customer": {
+   "t": "FlexiTickets E2E: customer portal",
+   "short": "E2E customer portal",
+   "d": "Signed-in customer: wrong password, session after refresh / Back, sign out, search (match / none / blank / special characters), articles + drafts hidden, form validation, long / emoji / Hindi / HTML text, PNG + PDF attachments (remove one), .exe and 51 MB refused, double-click Submit, home count, My tickets filters, dark mode, 390 / 820 / 1440 px, keyboard-only submit. About 7 tickets.",
+   "s": [
+    "C-01 Wrong password shows an error",
+    "C-02 Session survives refresh and Back",
+    "C-04 Search: match / no match / blank / special characters",
+    "C-05 Article opens + Helpful feedback",
+    "C-06 Draft articles hidden from customers",
+    "C-07 Submit disabled until required fields are filled",
+    "C-08 Very long text; emoji + Hindi kept exactly",
+    "C-09 HTML / script shown as plain text",
+    "C-10 PNG + PDF attached, removed file not sent",
+    "C-11 .exe and 51 MB file refused",
+    "C-12 Double-click Submit makes one ticket",
+    "C-13 Ticket number, My tickets, home count +1",
+    "C-14 My tickets filters Open / Resolved / All",
+    "C-17 Dark mode, 390 / 820 / 1440 px, keyboard-only submit",
+    "C-03 Sign out blocks My tickets and ticket links"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets",
+    "E2E"
+   ],
+   "profile": "test"
+  },
+  "tickets:e2e:agent": {
+   "t": "FlexiTickets E2E: support portal (agent)",
+   "short": "E2E support portal",
+   "d": "Agent: \"+ New\" ticket for the test customer (count +1, shows in My tickets), search by # / subject / email, sort + paging, priority + tag, canned response, Run scenario list, SLA timer, notifications. 1 ticket.",
+   "s": [
+    "S-01/S-07 \"+ New\" for the customer: count +1, shows in My tickets",
+    "S-03 Search by # / subject / email; sort + paging",
+    "S-05 Priority High + tag kept after refresh",
+    "S-06 Canned response and Run scenario (own ticket)",
+    "S-08 SLA timer shown",
+    "S-02 Notifications list portal tickets",
+    "S-09 Role limits (blocked: one agent login)"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets",
+    "E2E"
+   ],
+   "profile": "test"
+  },
+  "tickets:e2e:security": {
+   "t": "FlexiTickets E2E: security + privacy",
+   "short": "E2E security",
+   "d": "Two test customers: neither can see the other's tickets (list or changed ticket number in the URL), signed-out visitors cannot open tickets / attachments, customers cannot open the agent app. 1 ticket (customer 2).",
+   "s": [
+    "E-00 Customer 1 sees own ticket + attachment",
+    "E-04a Customer 2 does not see customer 1 tickets",
+    "E-03 Customer 2 opens customer 1 ticket by URL → refused",
+    "E-04b Customer 1 opens customer 2 ticket by URL → refused",
+    "E-02 Customer cannot open the agent app",
+    "E-01a Signed-out visitor cannot open a ticket",
+    "E-01b Signed-out visitor and the attachment link"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets",
+    "E2E"
+   ],
+   "profile": "test"
   }
  },
  "whitelabel": {
@@ -2667,115 +2933,5 @@
    "membership:quick": "FlexiMembership",
    "wl:audit": "Full branding audit"
   }
- },
- "tickets:all": {
-  "t": "FlexiTickets: full QA suite",
-  "short": "FlexiTickets all",
-  "d": "All five FlexiTickets modules one after another: navigation, ticket lifecycle, ticket list, admin, reports. Each test case is a line in the checklist (✅ / ❌ / ⚠️ blocked). Creates only \"QA BH <run>\" tickets / admin records with @example.com requesters and deletes them at the end. Then run tickets:sheet for the test-case sheet and report.",
-  "s": [
-   "Navigation",
-   "Ticket lifecycle",
-   "Ticket list",
-   "Admin",
-   "Reports"
-  ],
-  "tags": [
-   "Test account",
-   "Apps",
-   "FlexiTickets"
-  ],
-  "profile": "test"
- },
- "tickets:nav": {
-  "t": "FlexiTickets: navigation and screens",
-  "short": "FlexiTickets navigation",
-  "d": "Read-only. Apps -> Flexi Ticket -> Launch, every main and admin screen loads (heading, no not-found, no server errors), every Admin link works, New menu, global search, unknown ticket / page, logged-out access, 390 / 768 / 1024 px layouts.",
-  "s": [
-   "Log in + launch",
-   "Main screens",
-   "Admin screens",
-   "Links + menus",
-   "Access + responsive"
-  ],
-  "tags": [
-   "Test account",
-   "Apps",
-   "FlexiTickets"
-  ],
-  "profile": "test"
- },
- "tickets:lifecycle": {
-  "t": "FlexiTickets: ticket lifecycle",
-  "short": "FlexiTickets tickets",
-  "d": "New ticket validation (empty, no subject, invalid requester), create, view, refresh, search by number / subject / email, private note, reply, priority + status change, Mark resolved, duplicate subject, 300-character subject, HTML in the subject, Cancel, Delete. Test tickets go to Trash at the end.",
-  "s": [
-   "Log in + launch",
-   "Validation",
-   "Create + view",
-   "Note / reply / properties",
-   "Boundary + security",
-   "Delete + cleanup"
-  ],
-  "tags": [
-   "Test account",
-   "Apps",
-   "FlexiTickets"
-  ],
-  "profile": "test"
- },
- "tickets:list": {
-  "t": "FlexiTickets: ticket list",
-  "short": "FlexiTickets list",
-  "d": "Read-only. View counts vs list, sort (priority, date, last modified, due, customer reply), sort kept after refresh, display modes, page size, 1–N of M, search empty state, refine panel, Clear all, priority view, bulk bar, Select all, Next ticket.",
-  "s": [
-   "Log in + launch",
-   "Views",
-   "Sort + display",
-   "Search + filters",
-   "Bulk + navigation"
-  ],
-  "tags": [
-   "Test account",
-   "Apps",
-   "FlexiTickets"
-  ],
-  "profile": "test"
- },
- "tickets:admin": {
-  "t": "FlexiTickets: admin settings",
-  "short": "FlexiTickets admin",
-  "d": "Groups, ticket statuses, canned responses, templates: empty-name check, create, refresh, duplicate name, delete (QA BH records only). Read-only checks of agents, ticket fields, settings search, audit log, API, email notifications, integrations. Invites, domains, security and integrations are listed as blocked / manual.",
-  "s": [
-   "Log in + launch",
-   "Groups",
-   "Statuses",
-   "Canned responses",
-   "Templates",
-   "Other screens"
-  ],
-  "tags": [
-   "Test account",
-   "Apps",
-   "FlexiTickets"
-  ],
-  "profile": "test"
- },
- "tickets:reports": {
-  "t": "FlexiTickets: dashboard, notifications, reports",
-  "short": "FlexiTickets reports",
-  "d": "Read-only. Dashboard sections and counts vs lists, ranges, Refresh; notifications tabs, unread count vs bell, open from a notification; reports snapshot + curated report links, agent availability, CSAT filters; Insights ask box; Add-ons. No AI question is sent, nothing is bought.",
-  "s": [
-   "Log in + launch",
-   "Dashboard",
-   "Notifications",
-   "Reports + CSAT",
-   "Insights + Add-ons"
-  ],
-  "tags": [
-   "Test account",
-   "Apps",
-   "FlexiTickets"
-  ],
-  "profile": "test"
  }
 }
