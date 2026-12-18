@@ -265,14 +265,11 @@ const GROUPS = [
   { id: 'musd', title: 'Membership USD', test: (n) => n.startsWith('membership:') },
   { id: 'minr', title: 'Membership INR', test: (n) => n.startsWith('membership-inr:') },
   { id: 'single', title: 'Single product', test: (n) => n.startsWith('single:') },
-  { id: 'optin', title: 'Email opt-in', test: (n) => n.startsWith('optin:') },
-  { id: 'split', title: 'Split test', test: (n) => n.startsWith('split:') },
+  { id: 'basic', title: 'Basic flows', test: (n) => n.startsWith('optin:') || n.startsWith('split:') || n.startsWith('combo:') || n.startsWith('purchase:') || n.startsWith('captcha:'), intro: 'Email opt-in, captcha forms, split tests, combined flows and purchases on an existing page (several features in one run, e.g. a single product with a split test and FlexiProof).' },
   { id: 'quizblog', title: 'Quiz & Blog', test: (n) => n.startsWith('quiz:') || n.startsWith('blog:'), intro: 'Flexi Quiz Funnel and Flexi Blogs: build a quiz / blog with different details every run, publish, visitors take the quiz, SEO and speed of the live blog. Test account.' },
   { id: 'trial', title: 'Free trial', test: (n) => n.startsWith('trial:') },
   { id: 'apps', title: 'Apps', test: (n) => n.startsWith('app:'), intro: 'Flexi apps (FlexiProof, FlexiViral): each opens Apps from the dashboard and launches the app. Steps are added as selectors are ready.' },
-  { id: 'combo', title: 'Combined flows', test: (n) => n.startsWith('combo:'), intro: 'Several features in one run, e.g. a single product with a split test and FlexiProof.' },
   { id: 'affiliate', title: 'Affiliate', test: (n) => n.startsWith('affiliate:'), intro: 'Production only. Vendor + affiliate accounts in Settings -> Affiliate testing. Every buyer is a brand-new browser (no cookies); attribution is checked in each affiliate\'s "My Affiliate Sales". Order: Enable -> Join -> cookie tests.' },
-  { id: 'purchase', title: 'Purchases', test: (n) => n.startsWith('purchase:'), intro: 'Purchases on an existing page: Stripe with the test card, Cashfree / Razorpay paid by you.' },
   { id: 'inspect', title: 'Inspect', test: (n) => n.startsWith('inspect:'), intro: 'Read-only: what a product has set up (gateways, pages, bumps, rules, cart abandonment), or which pages a project has.' },
   { id: 'coupon', title: 'Coupons', test: (n) => n.startsWith('coupon:'), intro: 'Products -> Coupons: create coupons (percentage, fixed amount, disabled) and check each is listed.' },
   { id: 'tickets', title: 'FlexiTickets', test: (n) => n.startsWith('tickets:'), intro: 'FlexiTickets helpdesk app (Apps -> Flexi Ticket): every test case is a checklist line (✅ pass / ❌ fail / ⚠️ blocked or manual). Test records are named QA BH <run> and removed at the end. npm run tickets:sheet builds the test-case sheet + report from the last runs. Test account.' },
@@ -343,7 +340,7 @@ function problemHtml(code) {
 }
 
 /* ============================================================ state + API */
-let API = null, scripts = [], runs = [], running = null, viewing = null, logLines = [], onlyKey = false, tick = null, reportHref = '../playwright-report/index.html';
+let API = null, scripts = [], runs = [], running = null, viewing = null, logLines = [], onlyKey = (() => { try { return localStorage.getItem('ff-onlykey') !== '0'; } catch { return true; } })(), tick = null, reportHref = '../playwright-report/index.html';
 let group = 'funnel', lastFrame = null, liveMode = 'screen', liveNote = '', ready = true;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -586,7 +583,7 @@ function openSheet(name) {
           <div class="seg wk" id="f_acct"><button type="button" data-a="me" aria-pressed="true">Profile login</button><button type="button" data-a="other" aria-pressed="false">Different login (this run only)</button></div>
           <div id="f_acctBox" hidden style="margin-top:8px;display:grid;gap:8px;grid-template-columns:1fr 1fr"><input type="text" id="f_acctEmail" placeholder="email@account.com" autocomplete="off"><input type="password" id="f_acctPw" placeholder="password" autocomplete="new-password"></div></div>` : ''}
       </div></div>` : ''}
-    <label class="check"><input type="checkbox" id="f_close" ${pref('ff-close', '0') === '1' ? 'checked' : ''}> Close the test browser when the run finishes</label>
+    <label class="check"><input type="checkbox" id="f_close" ${pref('ff-close', '1') === '1' ? 'checked' : ''}> Close the test browser when the run finishes</label>
     ${API === null ? '<div class="warn">Start "npm run dashboard" in the VS Code terminal to run tests from here.</div>' : running ? '<div class="warn">Another run is in progress: Add to queue runs this one after it.</div>' : !ready ? '<div class="warn">This folder is not set up yet: the test tools are installed first (a few minutes, once).</div>' : ''}
     <div class="actions"><button class="btn" id="cancel">Cancel</button><button class="btn" id="queueIt" ${API !== null ? '' : 'disabled'} title="Runs after the current run and anything already queued, with the values typed here">Add to queue</button><button class="btn go" id="start" ${canRun ? '' : 'disabled'}>Start run</button></div>
     <p style="margin-top:14px;font-size:12px"><code style="font-family:var(--mono)">npm run ${esc(name)}</code></p>`;
@@ -827,7 +824,7 @@ function renderStage() {
       <pre class="log" id="log"></pre></details></section>
     ${historyHtml()}`;
   const stop = $('stop'); if (stop) stop.onclick = async () => { stop.disabled = true; await stopOrFinish(); setTimeout(() => (stop.disabled = false), 3000); };
-  $('onlyKey').onchange = (e) => { onlyKey = e.target.checked; redrawLog(); };
+  $('onlyKey').onchange = (e) => { onlyKey = e.target.checked; try { localStorage.setItem('ff-onlykey', onlyKey ? '1' : '0'); } catch {} redrawLog(); };
   redrawLog(); renderResults(); bindHistory();
 }
 
@@ -1271,7 +1268,7 @@ $('newBugTop').onclick = async () => { if (viewing && viewing.status && viewing.
 $('qStop').onclick = async () => { $('qStop').disabled = true; await stopOrFinish(); setTimeout(() => ($('qStop').disabled = false), 3000); };
 /** The defaults every new run uses (the run panel can still change them). */
 const runDefaults = () => ({ browsers: savedBrowsers(), workers: savedWorkers(), headless: savedMode() === 'headless',
-  closeWhenDone: pref('ff-close', '0') === '1', manualWait: Number(pref('ff-manual-wait', '5')), manualAssist: pref('ff-manual', '1') === '1', aiPrompts: pref('ff-aiprompts', 'fixed'),
+  closeWhenDone: pref('ff-close', '1') === '1', manualWait: Number(pref('ff-manual-wait', '5')), manualAssist: pref('ff-manual', '1') === '1', aiPrompts: pref('ff-aiprompts', 'fixed'),
   // the White label tab always runs on the white-label app; elsewhere the run bar's Profile
   account: view === 'run' && group === 'wl' ? 'whitelabel' : pref('ff-account', 'user') });
 const ACCOUNT_LABEL = { user: 'User account', test: 'Test account', whitelabel: 'White label' };
@@ -1508,7 +1505,7 @@ function renderSettings() {
     <section class="glass panel"><h3>Defaults for new runs</h3>
       <div class="setrow"><div><b>Browser, mode, tests at the same time, profile</b><small>Set in ONE place: the run-options chip in the top bar. Now: ${esc(runSummary())}</small></div>
         <button class="btn sm" type="button" id="sOpenDefaults">Change at the top</button></div>
-      <div class="setrow"><div><b>Close the browser when a run finishes</b><small>Otherwise a single test leaves its Thank You page open.</small></div>${tog('sClose', pref('ff-close', '0') === '1')}</div>
+      <div class="setrow"><div><b>Close the browser when a run finishes</b><small>Otherwise a single test leaves its Thank You page open.</small></div>${tog('sClose', pref('ff-close', '1') === '1')}</div>
     </section>
     <section class="glass panel"><h3>While a run is going</h3>
       <div class="setrow"><div><b>Live view</b><small>Pictures of the test browser on the dashboard (Chromium and Edge). Also needed for captured screens.</small></div>${tog('sLive', liveMode !== 'off')}</div>
@@ -2580,12 +2577,12 @@ document.addEventListener('click', async (e) => {
 });
 
 /* ============================================================ left: test categories */
-const CAT_ICONS = new Set(["affiliate", "purchase", "inspect", "funnel", "continue", "musd", "minr", "single", "optin", "split", "trial", "apps", "combo", "coupon", "maint", "check", "custom"]);
+const CAT_ICONS = new Set(["affiliate", "purchase", "inspect", "funnel", "continue", "musd", "minr", "single", "optin", "basic", "split", "trial", "apps", "combo", "coupon", "maint", "check", "custom"]);
 const CAT_COLORS = ['#7CC4FF', '#FFC247', '#3DDC97', '#FF8FB1', '#B28CFF', '#6EE7F9', '#FFA36B', '#9CF3CC', '#FF6B6B', '#C3D1FF', '#F9E07C', '#A3E635'];
 /** Sidebar groups of the main suite (category ids from GROUPS). A category not listed here goes under "Other". */
 const SIDE_GROUPS = [
-  { id: 'build', title: 'Funnels & checkout', ids: ['funnel', 'single', 'purchase', 'coupon', 'bump', 'optin', 'split', 'combo'] },
-  { id: 'member', title: 'Membership & trials', ids: ['musd', 'minr', 'trial'] },
+  { id: 'build', title: 'Funnels & checkout', ids: ['funnel', 'single', 'coupon', 'bump', 'basic'] },
+  { id: 'member', title: 'Membership & trials', ids: ['musd', 'minr'] },
   { id: 'apps', title: 'Apps & affiliate', ids: ['apps', 'tickets', 'affiliate'] },
   { id: 'mine', title: 'My tests', ids: ['saved', 'custom'] },
   { id: 'tools', title: 'Tools', ids: ['continue', 'inspect', 'check', 'maint'] },
@@ -2606,8 +2603,9 @@ function renderSideCats() {
   const cats = GROUPS.map((g, i) => ({ g, i, n: all.filter((s) => g.test(s.name)).length })).filter((c) => c.n || c.g.id === 'fav');
   const btn = ({ g, i, n }, sub) => `<button class="cat" data-cat="${g.id}" aria-current="${view === 'run' && group === g.id}" title="${esc(g.intro || g.title)}">
     <span class="ico${CAT_ICONS.has(g.id) ? '' : ' dflt'}" style="--c:${CAT_COLORS[i % CAT_COLORS.length]}"></span><span class="lbl2">${esc(g.title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="n">${n}</span></button>`;
-  const mainTotal = all.filter((s) => !isWlOnly(s.name)).length;
-  const fav = cats.filter((c) => c.g.id === 'fav'), wl = cats.filter((c) => c.g.id === 'wl'), main = cats.filter((c) => c.g.id !== 'fav' && c.g.id !== 'wl');
+  const trialG = GROUPS.find((g) => g.id === 'trial');
+  const mainTotal = all.filter((s) => !isWlOnly(s.name) && !(trialG && trialG.test(s.name))).length;
+  const fav = cats.filter((c) => c.g.id === 'fav'), wl = cats.filter((c) => c.g.id === 'wl'), main = cats.filter((c) => c.g.id !== 'fav' && c.g.id !== 'wl' && c.g.id !== 'trial'), trial = cats.filter((c) => c.g.id === 'trial');
   const wlHost = wlInfo && wlInfo.url ? wlInfo.url.replace(/^https?:\/\//, '') : 'client app not set';
   // the main suite in collapsible groups (open / closed is remembered; the group of the open category is always open)
   const closed = new Set(pref('ff-side-closed', 'tools').split(',').filter(Boolean));
@@ -2622,6 +2620,7 @@ function renderSideCats() {
   };
   box.innerHTML = fav.map((c) => btn(c)).join('')
     + `<div class="cats-sec"><span>Main suite</span><b title="Flows in the main suite">${mainTotal}</b></div>` + grouped.map(groupHtml).join('')
+    + (trial.length ? `<div class="cats-sec"><span>Free trial</span><b title="Flows in the Free trial module">${trial[0].n}</b></div>` + trial.map((c) => btn({ ...c, g: { ...c.g, title: 'Free trial plans' } }, 'every plan, monthly + yearly')).join('') : '')
     + (wl.length ? `<div class="cats-sec wl"><span>White label</span><b title="Flows in the White label module">${wl[0].n}</b></div>` + wl.map((c) => btn({ ...c, g: { ...c.g, title: 'Client app' } }, wlHost)).join('') : '');
 }
 document.addEventListener('click', (e) => {

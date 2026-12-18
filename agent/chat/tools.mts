@@ -33,6 +33,8 @@ export const TOOL_DEFS = [
   { name: 'ask_choices', description: 'Ask the person to PICK options (a card with buttons; they can also type their own). Use it BEFORE writing a new test, and before a run whenever a decision is missing: which account, start from scratch (create project + product) or use an existing project, payment gateway, 1-step or 2-step checkout, currency, coupon type... One card, 1-4 questions, 2-6 short options each (multi: true when several can be picked). After calling it STOP: no more tools in this answer - the answers come as the next message.',
     input_schema: { type: 'object', properties: { intro: { type: 'string', description: 'one short line above the questions' }, questions: { type: 'array', description: '1-4 questions', items: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: '2-6 short options' }, multi: { type: 'boolean', description: 'true = several options can be picked' } }, required: ['question', 'options'] } } }, required: ['questions'] } },
   { name: 'run_status', description: 'What is running right now (flow, current step, waiting for a manual step?) and what is queued.', input_schema: { type: 'object', properties: {}, required: [] } },
+  { name: 'bug_review', description: 'Bug tester + strategist review of the current (uncommitted) work: automatic checkpoints - TypeScript compiles, every test loads, JSON files parse, npm scripts / dashboard cards point at real files, personal files stay out of git, risky patterns in the changed lines (waits without limits, process.env leaks, hard-coded app URL, gateway by .first(), tests/imported). Use for "bug test / review / check what we did today", then follow the procedure (live proof = propose runs of the changed flow + its base flow). Read-only; takes 1-3 minutes (fast: true skips tsc + test list).',
+    input_schema: { type: 'object', properties: { fast: { type: 'boolean', description: 'skip tsc and playwright --list' } }, required: [] } },
   { name: 'failure_digest', description: 'What failed recently, grouped by cause and sorted into App bug / Test needs a fix / Account setup / Browser or network / Stopped, with what to do first. Use for "what failed overnight / today / this week", "morning summary", "anything broken?". Read-only.',
     input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'period in hours, default 24 (max 720)' } }, required: [] } },
   { name: 'recent_runs', description: 'The latest runs with their result, newest first. Optional filter by script or status.',
@@ -153,6 +155,11 @@ export async function runTool(host: Host, name: string, input: Record<string, un
       const s = host.status();
       return [s.running ? `Running: ${s.running.script} (run ${s.running.id}), started ${Math.round((Date.now() - s.running.started) / 60000)} min ago${s.running.step ? `, now at: ${s.running.step}` : ''}${s.running.manual ? `, WAITING FOR A MANUAL STEP: ${s.running.manual}` : ''}` : 'Nothing is running.',
         s.queue.length ? `Queued: ${s.queue.map((q) => q.label || q.script).join(', ')}` : 'Queue empty.'].join('\n');
+    }
+    case 'bug_review': {
+      const B = await import('../lib/bugtester.mts');
+      const cps = B.runReviewCheckpoints({ skipSlow: !!input.fast });
+      return `${B.checkpointsText(cps)}\n\n${B.BUG_TESTER_PROCEDURE}`.slice(0, 9000);
     }
     case 'failure_digest': {
       const hours = Math.max(1, Math.min(720, Number(input.hours) || 24));

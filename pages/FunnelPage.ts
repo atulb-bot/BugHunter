@@ -252,7 +252,8 @@ export class FunnelPage {
     const cards = this.page.locator('[class*="template" i], [class*="card" i]').filter({ hasNotText: /blank template/i }).filter({ has: this.page.locator('img') });
     const n = await cards.count().catch(() => 0);
     if (n > 0) {
-      const pick = cards.nth(Math.floor(Math.random() * Math.min(n, 12)));
+      const limit = /checkout/i.test(pageName) ? FunnelPage.CHECKOUT_TEMPLATE_LIMIT : 12;
+      const pick = cards.nth(Math.floor(Math.random() * Math.min(n, limit)));
       await pick.scrollIntoViewIfNeeded().catch(() => {});
       await pick.click({ timeout: 8000 }).catch(softFail('FunnelPage.ts:257 click { timeout: 8000 }'));
       if (await select.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false)) {
@@ -285,8 +286,10 @@ export class FunnelPage {
     }
 
     const total = await templateButtons.count();
-    const chosenIndex = total > 1 ? Math.floor(Math.random() * total) : 0;
-    Logger.info('TEMPLATE', `Page "${pageName}" -> Found ${total} templates | Selected index: ${chosenIndex}`);
+    // checkout templates: only the first 5 work properly (the later ones break checkout), so pick from those
+    const pool = /checkout/i.test(tabLabel) || /checkout/i.test(pageName) ? Math.min(total, FunnelPage.CHECKOUT_TEMPLATE_LIMIT) : total;
+    const chosenIndex = pool > 1 ? Math.floor(Math.random() * pool) : 0;
+    Logger.info('TEMPLATE', `Page "${pageName}" -> Found ${total} templates (choosing from first ${pool}) | Selected index: ${chosenIndex}`);
 
     const target = templateButtons.nth(chosenIndex);
     await target.scrollIntoViewIfNeeded().catch(() => {});
@@ -461,6 +464,9 @@ export class FunnelPage {
 
     Logger.info('FUNNEL', `🎉 ${specs.length} page(s) created, templated, and published!`);
   }
+
+  /** Checkout pages pick a random template only from the first N in the gallery: the later ones don't work properly. */
+  public static readonly CHECKOUT_TEMPLATE_LIMIT = 5;
 
   /** Checkout pages get the Blank Template (their Order Form is built afterwards) instead of a random gallery template. */
   private blankCheckouts = false;

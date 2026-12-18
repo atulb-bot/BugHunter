@@ -22,13 +22,28 @@
   "quiz",
   "blog",
   "bump",
-  "tickets"
+  "tickets",
+  "captcha"
  ],
  "hidden": [
+  "funnel:products-only",
   "funnel:for",
   "funnel:full-blank",
   "funnel:full-blank-decline",
-  "single:product-blank"
+  "single:product-blank",
+  "membership:communities",
+  "membership:ai-course",
+  "membership:communities-quick",
+  "membership:settings",
+  "membership:mock-test",
+  "membership:existing",
+  "membership:two-courses",
+  "membership:community-create",
+  "membership:community-course-linked",
+  "membership:member-invite",
+  "membership:full-build",
+  "membership:existing-add-community",
+  "membership:existing-member-area"
  ],
  "sections": [
   "Create (nothing bought)",
@@ -2328,14 +2343,14 @@
    ]
   },
   "single:subscription-manual": {
-   "t": "Subscription: manual renewal, 2 days + free trial",
+   "t": "Subscription: manual renewal, weekly + free trial",
    "short": "Manual-renewal subscription",
-   "d": "New project + FE Sales / FE Checkout / Thank You, a product with a SUBSCRIPTION price: Renewal \"Manual renewal (customer pays each cycle)\" with the \"not an autopay\" acknowledgement, INR 100 every 2 days, 2-day free trial, grace period 7 days (Stripe account from Settings). Checks the notice, the acknowledgement, the billing preview and the Summary, then a new customer starts the subscription (Thank You) and the product's Subscriptions list must show the buyer. Test account.",
+   "d": "New project + FE Sales / FE Checkout / Thank You, a product with a SUBSCRIPTION price: Renewal \"Manual renewal (customer pays each cycle)\" with the \"not an autopay\" acknowledgement, INR 100 weekly, 2-day free trial, grace period 7 days (Stripe account from Settings). Checks the notice, the acknowledgement, the billing preview and the Summary, then a new customer starts the subscription (Thank You) and the product's Subscriptions list must show the buyer. Test account.",
    "s": [
     "Log in",
     "Create the project",
     "Create the 3 pages",
-    "Subscription product (manual renewal, 2 days, 2-day trial) + pages",
+    "Subscription product (manual renewal, weekly, 2-day trial) + pages",
     "Wire + publish FE Sales",
     "Publish checkout + Thank You",
     "New customer starts the subscription -> Thank You",
@@ -2350,14 +2365,14 @@
    "profile": "test"
   },
   "single:subscription-manual-no-trial": {
-   "t": "Subscription: manual renewal, 2 days, NO free trial",
+   "t": "Subscription: manual renewal, weekly, NO free trial",
    "short": "Manual-renewal subscription, no trial",
-   "d": "Same as the manual-renewal subscription but WITHOUT a free trial: INR 100 every 2 days, grace period 7 days, Free trial switch OFF (checked). The Summary must show the price and no trial; a new customer pays the first INR 100 (plus bumps) at checkout with the Stripe test card -> Thank You, and the product's Subscriptions list must show the buyer as active. Test account.",
+   "d": "Same as the manual-renewal subscription but WITHOUT a free trial: INR 100 weekly, grace period 7 days, Free trial switch OFF (checked). The Summary must show the price and no trial; a new customer pays the first INR 100 (plus bumps) at checkout with the Stripe test card -> Thank You, and the product's Subscriptions list must show the buyer as active. Test account.",
    "s": [
     "Log in",
     "Create the project",
     "Create the 3 pages",
-    "Subscription product (manual renewal, 2 days, no trial) + pages",
+    "Subscription product (manual renewal, weekly, no trial) + pages",
     "Wire + publish FE Sales",
     "Publish checkout + Thank You",
     "New customer pays the first cycle -> Thank You",
@@ -2374,7 +2389,7 @@
   "single:subscription-full-manual": {
    "t": "Subscription: FULL test, manual renewal",
    "short": "Full subscription test (manual)",
-   "d": "FULL subscription test on one product (manual renewal, INR 100 every 2 days, no trial, grace 7 days). The product's Set Rules send the purchase and EVERY subscription event (renewed, payment fails, cancelled, paused, resumed, expires) to the Subscription events URL (your Google Sheet's Apps Script, Settings -> Product setup). Two new buyers subscribe. Checks the Subscriptions list (status, Started, Next Payment = today + 2 days), the subscriber page, then on buyer B: PAUSE (resume in 5 days), RESUME, EXTEND billing 3 days (next payment +3), PAY THE RENEWAL from the payment link (2 cycles billed), CANCEL - each with its row in the sheet. Buyer A is left alone and goes to Results -> Subscriptions with reminders for the renewal day, emails and the grace period. Test account.",
+   "d": "FULL subscription test on one product (manual renewal, INR 100 weekly, no trial, grace 7 days). The product's Set Rules send the purchase and EVERY subscription event (renewed, payment fails, cancelled, paused, resumed, expires) to the Subscription events URL (your Google Sheet's Apps Script, Settings -> Product setup). Two new buyers subscribe. Checks the Subscriptions list (status, Started, Next Payment = today + 7 days), the subscriber page, then on buyer B: PAUSE (resume in 5 days), RESUME, EXTEND billing 3 days (next payment +3), PAY THE RENEWAL from the payment link (2 cycles billed), CANCEL - each with its row in the sheet. Buyer A is left alone and goes to Results -> Subscriptions with reminders for the renewal day, emails and the grace period. Test account.",
    "s": [
     "Log in",
     "Create the project",
@@ -2405,7 +2420,7 @@
   "single:subscription-full-auto": {
    "t": "Subscription: FULL test, automatic renewal",
    "short": "Full subscription test (auto)",
-   "d": "FULL subscription test on one product (auto renewal, INR 100 every 2 days, no trial). The product's Set Rules send the purchase and EVERY subscription event (renewed, payment fails, cancelled, paused, resumed, expires) to the Subscription events URL (your Google Sheet's Apps Script, Settings -> Product setup). Two new buyers subscribe. Checks the Subscriptions list (status, Started, Next Payment = today + 2 days), the subscriber page, then on buyer B: PAUSE (resume in 5 days), RESUME, EXTEND billing 3 days (next payment +3), CANCEL - each with its row in the sheet. Buyer A is left alone and goes to Results -> Subscriptions with reminders for the renewal day, emails and the automatic charge. Test account.",
+   "d": "FULL subscription test on one product (auto renewal, INR 100 weekly, no trial). The product's Set Rules send the purchase and EVERY subscription event (renewed, payment fails, cancelled, paused, resumed, expires) to the Subscription events URL (your Google Sheet's Apps Script, Settings -> Product setup). Two new buyers subscribe. Checks the Subscriptions list (status, Started, Next Payment = today + 7 days), the subscriber page, then on buyer B: PAUSE (resume in 5 days), RESUME, EXTEND billing 3 days (next payment +3), CANCEL - each with its row in the sheet. Buyer A is left alone and goes to Results -> Subscriptions with reminders for the renewal day, emails and the automatic charge. Test account.",
    "s": [
     "Log in",
     "Create the project",
@@ -2436,7 +2451,7 @@
   "membership:subscription-manual": {
    "t": "Membership course: subscription, manual renewal",
    "short": "Course subscription (manual)",
-   "d": "FlexiMembership has no subscription options yet, so: the course is built in FlexiMembership (one-time USD price, Stripe, module + lesson, group, landing pages), then its product is edited in the MAIN dashboard: Payment & Pricing -> Add Price -> Subscription (manual renewal, USD 5 every 2 days, grace 7 days), made Preferred, plus webhook rules for every subscription event -> your sheet. Two new buyers enroll and log in to the member area. Then on the product's Subscriptions: status + dates; buyer B PAUSE (member access must be removed), RESUME (access back), EXTEND 3 days, PAY THE RENEWAL from the payment link, CANCEL - each with its row in the sheet. Buyer A goes to Results -> Subscriptions with reminders. Test account.",
+   "d": "FlexiMembership has no subscription options yet, so: the course is built in FlexiMembership (one-time USD price, Stripe, module + lesson, group, landing pages), then its product is edited in the MAIN dashboard: Payment & Pricing -> Add Price -> Subscription (manual renewal, USD 5 weekly, grace 7 days), made Preferred, plus webhook rules for every subscription event -> your sheet. Two new buyers enroll and log in to the member area. Then on the product's Subscriptions: status + dates; buyer B PAUSE (member access must be removed), RESUME (access back), EXTEND 3 days, PAY THE RENEWAL from the payment link, CANCEL - each with its row in the sheet. Buyer A goes to Results -> Subscriptions with reminders. Test account.",
    "s": [
     "Log in",
     "FlexiMembership: course + landing pages",
@@ -2464,7 +2479,7 @@
   "membership:subscription-auto": {
    "t": "Membership course: subscription, auto renewal",
    "short": "Course subscription (auto)",
-   "d": "FlexiMembership has no subscription options yet, so: the course is built in FlexiMembership (one-time USD price, Stripe, module + lesson, group, landing pages), then its product is edited in the MAIN dashboard: Payment & Pricing -> Add Price -> Subscription (auto renewal, USD 5 every 2 days), made Preferred, plus webhook rules for every subscription event -> your sheet. Two new buyers enroll and log in to the member area. Then on the product's Subscriptions: status + dates; buyer B PAUSE (member access must be removed), RESUME (access back), EXTEND 3 days, CANCEL - each with its row in the sheet. Buyer A goes to Results -> Subscriptions with reminders. Test account.",
+   "d": "FlexiMembership has no subscription options yet, so: the course is built in FlexiMembership (one-time USD price, Stripe, module + lesson, group, landing pages), then its product is edited in the MAIN dashboard: Payment & Pricing -> Add Price -> Subscription (auto renewal, USD 5 weekly), made Preferred, plus webhook rules for every subscription event -> your sheet. Two new buyers enroll and log in to the member area. Then on the product's Subscriptions: status + dates; buyer B PAUSE (member access must be removed), RESUME (access back), EXTEND 3 days, CANCEL - each with its row in the sheet. Buyer A goes to Results -> Subscriptions with reminders. Test account.",
    "s": [
     "Log in",
     "FlexiMembership: course + landing pages",
@@ -2560,7 +2575,7 @@
   "single:subscription-manual-multicurrency": {
    "t": "Subscription: manual renewal + multi-currency (USD, EUR)",
    "short": "Manual-renewal subscription, multi-currency",
-   "d": "Same as the manual-renewal subscription (INR 100 every 2 days, 2-day free trial, grace 7 days), plus \"Sell in other currencies\": manual prices USD 1 and EUR 1, each accepted with the Stripe account from Settings. The buyer switches the checkout to USD and starts the subscription; the product's Subscriptions list must show the buyer. Test account.",
+   "d": "Same as the manual-renewal subscription (INR 100 weekly, 2-day free trial, grace 7 days), plus \"Sell in other currencies\": manual prices USD 1 and EUR 1, each accepted with the Stripe account from Settings. The buyer switches the checkout to USD and starts the subscription; the product's Subscriptions list must show the buyer. Test account.",
    "s": [
     "Log in",
     "Create the project",
@@ -2907,6 +2922,63 @@
     "E2E"
    ],
    "profile": "test"
+  },
+  "tickets:e2e:recheck": {
+   "t": "FlexiTickets: recheck the known issues",
+   "short": "Recheck known issues",
+   "d": "Reproduces the reported FlexiTickets issues on the live app instead of assuming they are fixed: description after new requester + CC, contact creation (+ search), custom domain verify, Help Widget in Admin settings, own-mailbox / SMTP verification, shift and out-of-office save. Logs every save call (status only). Creates 1 ticket, 1 contact, 1 shift, 1 out-of-office period in the far future; nothing is deleted. Test account.",
+   "s": [
+    "RC-01 New ticket: new requester + CC, then type and scroll a 25-line description",
+    "RC-02 Create a contact (fills the account’s required contact fields), count goes up",
+    "RC-02b Contacts search finds the new contact by name and by email",
+    "RC-03 Domains: Verify now; live domains vs. waiting for DNS",
+    "RC-04 Admin settings has a Help Widget setting",
+    "RC-05 Own email addresses (forwarding / custom SMTP) show Verified",
+    "RC-06a Create a shift, listed after refresh",
+    "RC-06b Add an out-of-office period 12 months ahead"
+   ],
+   "tags": [
+    "Test account",
+    "Apps",
+    "FlexiTickets",
+    "E2E"
+   ],
+   "profile": "test"
+  },
+  "captcha:optin": {
+   "t": "Email opt-in with captcha",
+   "d": "Opt-in form with the captcha switched on (Form Submit Action -> Captcha). Checks a wrong code is blocked and the right code reaches Thank You. Test account.",
+   "profile": "test",
+   "s": [
+    "New project, blank opt-in page + Thank You page",
+    "Form: Name, Email, Phone, Address, City",
+    "Form Submit Action -> Thank You URL + Captcha tab: switched on",
+    "Publish, open the live page",
+    "Captcha shown; a wrong code shows \"Incorrect code\" and does not submit",
+    "Right code (read from the Listen button) -> SUBMIT -> Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "Signs up a lead",
+    "Captcha"
+   ]
+  },
+  "captcha:single": {
+   "t": "Single product with checkout captcha",
+   "d": "One FE product; its checkout order form gets the captcha. A wrong code must block the order, the right code + test card completes it. Test account.",
+   "profile": "test",
+   "s": [
+    "New project, FE Sales / FE Checkout / Thank You",
+    "FE product wired with Go To Next Step In Product",
+    "FE Checkout: order form gear -> Form Submit Action -> Captcha on, publish",
+    "Live checkout: wrong code -> \"Incorrect code\", no order",
+    "Right code + test card -> Complete Order -> Thank You"
+   ],
+   "tags": [
+    "Creates a project",
+    "Buys with test card",
+    "Captcha"
+   ]
   }
  },
  "whitelabel": {

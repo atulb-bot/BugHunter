@@ -23,6 +23,7 @@ import { withEnglishHints } from '../lib/hinglish.mts';
 import { fileMeta, fileText, fileBase64, filePath, transcribe, type ChatFile } from './files.mts';
 import { claudeCodeVersion, CC_MODEL, runClaudeCode, readMarkers, APPLY_PROMPT, gitSnapshot, changedSince } from './claudecode.mts';
 import { learnedText } from '../qa/learn.mts';
+import { BUG_TESTER_PROCEDURE, wantsBugReview } from '../lib/bugtester.mts';
 import { UNTRUSTED_RULE } from '../qa/analyze.mts';
 
 export type ChatProvider = 'claude' | 'gemini' | 'ollama' | 'claudecode' | 'ergo';
@@ -198,6 +199,8 @@ async function prefetch(host: Host, text: string, propose: Parameters<typeof run
   }
   // what BugHunter learned from this tester's work (usual choices, focus areas, flaky flows)
   pt('runs'); const learned = learnedText(); if (learned) parts.push(learned); pt('learned');
+  // "bug test / review what we did": the team's bug tester + strategist procedure (call bug_review for the automatic checkpoints)
+  if (wantsBugReview(text)) parts.push(`${BUG_TESTER_PROCEDURE}\n(Start with the bug_review tool, then live proof through Run cards.)`);
   // what BugHunter knows about the feature this chat is about (agent/knowledge/*.md); the full guide via the feature_guide tool
   const about = [text, ...(c?.messages || []).filter((m) => m.role === 'user').slice(-4).map((m) => m.text)].join(' ');
   const guide = guideFor(about, { short: true });
@@ -253,6 +256,8 @@ const INTENT_TOOLS: [RegExp, string[]][] = [
   [/(https?:\/\/|\bticket|\bpublished|\bslow|\bspeed|\bcach|\bpixel|\bcdn\b|crawler|googlebot|verification|\bgtm\b|gtag|datalayer|conversion|noindex|robots)/i, ['page_check']],
   // MCP / backend tool suite
   [/\b(mcp|connectors?|tool ?suite|backend|api|features? list|xlsx)\b/i, ['propose_tool_suite']],
+  // bug tester + strategist review of the work
+  [/\b(bug ?test\w*|bug tester|strategist|review|checkpoints?|self[- ]consisten\w*|verify)\b/i, ['bug_review', 'propose_run', 'recent_runs']],
   // QA Lab
   [/\b(qa lab|bug ?sheets?|bugs?|test ?cases?|sheet|blocked)\b/i, ['qa_overview', 'qa_bug', 'qa_write_cases']],
 ];

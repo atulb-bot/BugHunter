@@ -84,9 +84,14 @@ export class LoginPage {
     const emailInput = this.page.getByRole('textbox', { name: 'Email ID' });
     // the login form may not load when the internet drops for a moment: reload it (up to ~3 min) before giving up
     for (let i = 1; i <= 6; i++) {
-      if (await emailInput.waitFor({ state: 'visible', timeout: 20000 }).then(() => true).catch(() => false)) break;
+      // wait for EITHER the login form OR the app (when /login redirects into the app) - no 20 s wait for a form that never comes
+      const seen = await Promise.race([
+        emailInput.waitFor({ state: 'visible', timeout: 20000 }).then(() => 'form' as const),
+        this.page.getByRole('link', { name: 'Projects' }).waitFor({ state: 'visible', timeout: 20000 }).then(() => 'app' as const),
+      ]).catch(() => 'none' as const);
+      if (seen === 'form') break;
       // /login sent us into the app: the session is valid after all
-      if (!this.onLoginPage() && (await this.page.getByRole('link', { name: 'Projects' }).isVisible().catch(() => false))) {
+      if (seen === 'app' && !this.onLoginPage()) {
         Logger.info('LOGIN', 'Already logged in (the login page opened the app) - nothing to submit.');
         return;
       }

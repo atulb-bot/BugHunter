@@ -257,6 +257,7 @@ export class FlexiTicketsPage {
   }
 
   async moreAction(item: 'Merge…' | 'Create child ticket' | 'Add to a shared issue…' | 'Make it a shared issue' | 'Mark as spam' | 'Delete'): Promise<void> {
+    if (/delete|trash|remove/i.test(String(item))) throw new Error("FlexiTickets suite never deletes created data (blocked: " + String(item) + ")");
     await this.btn('More actions').click();
     const mi = this.page.getByRole('menuitem', { name: item }).or(this.page.getByRole('button', { name: item, exact: true })).first();
     await mi.waitFor({ state: 'visible', timeout: 10000 }); await mi.click();
@@ -297,6 +298,7 @@ export class FlexiTicketsPage {
 
   /** Opens the "<kind> actions" menu next to a named row and clicks an item (e.g. Delete), confirming when asked. */
   async adminRowAction(name: string, actionsLabel: string, item: string | RegExp): Promise<void> {
+    if (/delete|trash|remove/i.test(String(item))) throw new Error("FlexiTickets suite never deletes created data (blocked: " + String(item) + ")");
     const container = this.page.locator('li, tr, [role=row], div').filter({ hasText: name }).filter({ has: this.page.getByRole('button', { name: actionsLabel }) }).last();
     await container.getByRole('button', { name: actionsLabel }).first().click();
     const mi = this.page.getByRole('menuitem', { name: item }).or(this.page.getByRole('button', { name: item })).last();

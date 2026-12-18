@@ -9,6 +9,7 @@ import { saveEditorPage, waitForPublishDone, waitForEditorReady, gotoSafely } fr
 import { APP_URL } from '../utils/account-profile';
 import { softFail } from '../utils/soft';
 import { openProjectByName } from '../utils/open-by-name';
+import { enableCaptchaInDialog } from '../utils/captcha';
 
 /** marks a click whose element vanished (the list re-drew) - the caller finds it again */
 const GONE_MARK = '[element gone]';
@@ -808,13 +809,20 @@ export class FunnelBuilderPage {
     const NO_THANKS = /^\s*no,?\s*thanks\s*$/i;
 
     // Wait for the canvas to load (a blank page shows "+Add New Section")
-    const canvasReady = await frame
+    const waitCanvas = (ms: number) => frame
       .locator('section, h1, h2, h3, p')
       .or(frame.getByText('+Add New Section'))
       .first()
-      .waitFor({ state: 'visible', timeout: 45000 })
+      .waitFor({ state: 'visible', timeout: ms })
       .then(() => true)
       .catch(() => false);
+    let canvasReady = await waitCanvas(45000);
+    // the editor sometimes hangs on "Loading Editor...": reload it (up to 2 times) before giving up
+    for (let r = 1; !canvasReady && r <= 2; r++) {
+      Logger.warn('FUNNEL_BUILDER', `"${pageName}": the editor is still loading after the wait - reloading it (try ${r}/2)`);
+      await this.page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      canvasReady = await waitCanvas(60000);
+    }
     if (!canvasReady) {
       await Helpers.captureDiagnosticScreenshot(this.page, `canvas-not-loaded-${pageName}`);
       throw new Error(`"${pageName}": the editor canvas did not load.`);
@@ -2269,6 +2277,58 @@ export class FunnelBuilderPage {
     await saveEditorPage(p, checkoutPageName);
     await this.publishCurrentPage(checkoutPageName);
     Logger.info('FUNNEL_BUILDER', `✅ "${checkoutPageName}": ${o.double ? 'Double Order Form' : 'Order Form'}${o.coupon ? ' + Coupon code' : ''} added, saved and published`);
+  }
+
+  /**
+   * Checkout CAPTCHA (recorded): open the checkout in the editor -> click a field of the order form (selects the form)
+   * -> its gear icon -> Advanced Settings -> "Form Submit Action" -> Captcha tab -> tick "Ask visitors to type a code"
+   * -> Add Action -> Save -> Publish.
+   */
+  public async enableCheckoutCaptcha(checkoutPageName: string, length?: 4 | 5 | 6): Promise<void> {
+    this.context.recordStep(`Checkout captcha on: ${checkoutPageName}`);
+    const p = this.page;
+    p.once('dialog', (d) => { d.dismiss().catch(() => {}); });
+    if (!(await this.openPageInProjectEditor(checkoutPageName))) throw new Error(`Could not open "${checkoutPageName}" in the editor`);
+    const frame = p.locator('iframe:not([name="fc_widget"])').first().contentFrame();
+    const field = frame.locator('input[type="email"], input[name="email"], input[placeholder*="email" i]').first();
+    await field.waitFor({ state: 'visible', timeout: 60000 });
+    const fsa = p.getByRole('button', { name: /form submit action/i }).first();
+    const fsaShown = (ms: number) => fsa.waitFor({ state: 'visible', timeout: ms }).then(() => true).catch(() => false);
+    for (let i = 1; i <= 3 && !(await fsaShown(1500)); i++) {
+      await field.click({ force: true });
+      await p.waitForTimeout(1500);
+      // the selected element's toolbar (outside the canvas): the gear is its last icon
+      const gear = p.locator('.gjs-toolbar .gjs-toolbar-item').filter({ visible: true }).last();
+      if (await gear.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) {
+        await gear.click();
+      } else {
+        // the toolbar sits on the selected form's top-right corner, the gear is its right-most icon
+        const form = frame.locator('form').filter({ has: field }).first();
+        const box = await form.boundingBox().catch(() => null) || await field.boundingBox().catch(() => null);
+        if (box) {
+          const x = box.x + box.width - 13, y = box.y - 17;
+          const what = await p.evaluate(([px, py]) => { const e = document.elementFromPoint(px, py); return e ? e.outerHTML.slice(0, 160) : 'nothing'; }, [x, y]).catch(() => '?');
+          Logger.info('FUNNEL_BUILDER', `Checkout captcha: clicking the form toolbar gear at ${Math.round(x)},${Math.round(y)} (${what.replace(/\s+/g, ' ')})`);
+          await p.mouse.click(x, y);
+        }
+      }
+      await p.waitForTimeout(2000);
+      Logger.info('FUNNEL_BUILDER', `Checkout captcha: order form settings, attempt ${i}`);
+    }
+    if (!(await fsaShown(3000))) {
+      const ok = await waitForManualStep(p, 'Open the order form settings',
+        'Click a field of the order form, then the gear icon of the form, so "Form Submit Action" shows.', async () => fsa.isVisible().catch(() => false));
+      if (!ok) throw new Error('Could not open the order form settings ("Form Submit Action").');
+    }
+    await fsa.scrollIntoViewIfNeeded().catch(() => {});
+    await fsa.click();
+    await enableCaptchaInDialog(p, length);
+    const add = p.getByRole('button', { name: /^\s*add action\s*$/i }).first();
+    await add.click();
+    await add.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+    await saveEditorPage(p, checkoutPageName);
+    await this.publishCurrentPage(checkoutPageName);
+    Logger.info('FUNNEL_BUILDER', `✅ "${checkoutPageName}": captcha switched on, saved and published`);
   }
 
   public async publishAllCheckoutPages(products: ProductConfig[]): Promise<void> {

@@ -1,3 +1,4 @@
+import { enableCaptchaInDialog, captchaShown, expectWrongCodeBlocked, solveCaptcha } from '../utils/captcha';
 import { FrameLocator, Locator, Page, expect } from '@playwright/test';
 import { seen } from '../utils/wait';
 import { Logger } from '../utils/logger';
@@ -325,7 +326,7 @@ export class OptinPage {
   }
 
   /** Form settings -> add Last Name, Address, Phone, City -> Form Submit Action = Thank You URL */
-  async setUpForm(thankYouUrl: string) {
+  async setUpForm(thankYouUrl: string, opts: { captcha?: boolean } = {}) {
     if (!(await this.openFormSettings())) {
       const ok = await waitForManualStep(this.page, 'Open the form settings', 'Click the form on the page, then its settings (gear) icon so the field list shows.',
         async () => this.formSettingsOpen());
@@ -340,15 +341,15 @@ export class OptinPage {
     }
 
     // Form Submit Action -> "Submit" option -> website URL = the Thank You page -> Add Action
-    const done = await this.setSubmitAction(thankYouUrl);
+    const done = await this.setSubmitAction(thankYouUrl, !!opts.captcha);
     if (!done) {
       const ok = await waitForManualStep(this.page, 'Set the Form Submit Action',
-        `Form settings -> Form Submit Action -> Submit -> website URL: ${thankYouUrl} -> Add Action.`);
+        `Form settings -> Form Submit Action -> Submit -> website URL: ${thankYouUrl}${opts.captcha ? ' -> Captcha tab: tick "Ask visitors to type a code"' : ''} -> Add Action.`);
       if (!ok) throw new Error('Could not set the Form Submit Action.');
     }
   }
 
-  private async setSubmitAction(thankYouUrl: string): Promise<boolean> {
+  private async setSubmitAction(thankYouUrl: string, captcha = false): Promise<boolean> {
     let action = this.page.getByRole('button', { name: /form submit action/i }).first();
     if (!(await this.visible(action, 5000))) {
       await this.openFormSettings();
@@ -384,6 +385,7 @@ export class OptinPage {
     await urlBox.click();
     await urlBox.fill(thankYouUrl);
     await this.page.waitForTimeout(400);
+    if (captcha) await enableCaptchaInDialog(this.page);
     const addAction = this.page.getByRole('button', { name: /add action|save action|^\s*save\s*$/i }).first();
     if (!(await this.visible(addAction, 6000))) return false;
     await addAction.click();
@@ -427,7 +429,8 @@ export class OptinPage {
 
   // ------------------------------------------------------------------ 5. sign up on the live page
   /** Fills the form, presses SUBMIT and waits for the Thank You page. Returns its URL. */
-  async submitLiveForm(live: Page, lead: { first: string; last: string; email: string }, thankYouUrl: string): Promise<string> {
+  async submitLiveForm(live: Page, lead: { first: string; last: string; email: string }, thankYouUrl: string,
+    opts: { captcha?: boolean } = {}): Promise<string> {
     const fill = async (names: string[], value: string, wait: number, optional = false) => {
       for (const name of names) {
         const box = live.getByRole('textbox', { name, exact: true });
@@ -445,6 +448,12 @@ export class OptinPage {
     Logger.info('OPTIN', `Form filled for ${lead.email}`);
 
     const submit = live.getByRole('link', { name: /^\s*submit\s*$/i }).or(live.getByRole('button', { name: /^\s*submit\s*$/i })).first();
+    if (opts.captcha) {
+      // the captcha must be on the live form; a wrong code must be blocked; then the right code is typed
+      if (!(await captchaShown(live, 15000))) throw new Error('APP BUG: the captcha was switched on in the editor but is not on the published form.');
+      await expectWrongCodeBlocked(live, submit);
+      await solveCaptcha(live);
+    }
     await submit.click();
     Logger.info('OPTIN', 'Pressed SUBMIT - waiting for the Thank You page...');
 

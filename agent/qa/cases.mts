@@ -18,6 +18,7 @@ import { bugs as bugTable, cases as caseTable, newId, type Bug, type Readiness, 
 import { knowledgeSummary, loadFlows } from './knowledge.mts';
 import { redact, ruleAnalysis, UNTRUSTED_RULE } from './analyze.mts';
 import { learnedText } from './learn.mts';
+import { BUG_TESTER_SHORT } from '../lib/bugtester.mts';
 import { guideFor } from '../lib/guides.mts';
 
 const TYPES = ['reproduction', 'functional', 'positive', 'negative', 'boundary', 'regression', 'ui', 'responsive', 'cross-browser', 'api', 'integration', 'security', 'workflow', 'exploratory', 'data-integrity'];
@@ -81,7 +82,7 @@ Write only USEFUL, non-duplicate test cases for THIS bug: always one exact repro
 Steps must be actionable on the real app (menus, buttons, fields by their visible names), each with a specific expected result. Test data must be synthetic (QA names, the Stripe test card), never real customer data.
 "flow": the name of an EXISTING automated flow ONLY if it performs exactly this test end to end (else "").`;
   const fg = guideFor([bug.title, bug.description, bug.steps, bug.expected, bug.actual, an.module, an.feature].filter(Boolean).join(' '), { maxChars: 20000 });
-  const prompt = `${knowledgeSummary(4000)}\n\n${learnedText(true)}${fg ? `\n\n${fg}` : ''}\n\nBUG (analysis: module ${an.module}; risk ${an.risk}; journey ${an.journey}; missing ${an.missing.join(', ') || 'nothing'}):\n<<<DATA\n${redact([`title: ${bug.title}`, bug.description && `description: ${bug.description}`, bug.steps && `steps: ${bug.steps}`, bug.expected && `expected: ${bug.expected}`, bug.actual && `actual: ${bug.actual}`, bug.url && `url: ${bug.url}`, bug.environment && `environment: ${bug.environment}`].filter(Boolean).join('\n')).slice(0, 3000)}\nDATA>>>
+  const prompt = `${knowledgeSummary(4000)}\n\n${BUG_TESTER_SHORT}\n\n${learnedText(true)}${fg ? `\n\n${fg}` : ''}\n\nBUG (analysis: module ${an.module}; risk ${an.risk}; journey ${an.journey}; missing ${an.missing.join(', ') || 'nothing'}):\n<<<DATA\n${redact([`title: ${bug.title}`, bug.description && `description: ${bug.description}`, bug.steps && `steps: ${bug.steps}`, bug.expected && `expected: ${bug.expected}`, bug.actual && `actual: ${bug.actual}`, bug.url && `url: ${bug.url}`, bug.environment && `environment: ${bug.environment}`].filter(Boolean).join('\n')).slice(0, 3000)}\nDATA>>>
 Root-cause hypothesis: ${an.rootCause}\nAccount to use: ${env}\n\nAnswer JSON: {"cases":[{"title": "", "objective": "", "type": "one of ${TYPES.join('|')}", "priority": "P1|P2|P3", "severity": "critical|major|minor", "risk": "high|medium|low",
 "preconditions": [], "testData": "", "steps": [{"action": "", "expected": ""}], "finalExpected": "", "automation": "high|medium|low|manual", "flow": "", "flowFields": {}, "tags": [], "reasoning": "why this test", "evidence": ["what to capture"]}]}  (at most ${max} cases)`;
   let [ans] = await ask(prompt, { system, json: true, maxTokens: 8000, timeoutMs: 300000 });

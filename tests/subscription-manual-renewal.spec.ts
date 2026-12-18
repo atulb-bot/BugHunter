@@ -17,7 +17,7 @@ import { seen } from '../utils/wait';
 /**
  * SUBSCRIPTION - MANUAL RENEWAL (no autopay) with a FREE TRIAL, on the Test account.
  *   project -> FE Sales / FE Checkout / Thank You -> product with a SUBSCRIPTION price:
- *   Renewal "Manual renewal (customer pays each cycle)" (+ the "not an autopay" acknowledgement), every 2 days,
+ *   Renewal "Manual renewal (customer pays each cycle)" (+ the "not an autopay" acknowledgement), weekly,
  *   SUB_PRICE (default INR 100 - Stripe's INR minimum rules out tiny prices), free trial SUB_TRIAL_DAYS (default 2), grace period SUB_GRACE_DAYS (default 7)
  *   -> wire + publish -> a new customer buys -> Thank You -> the product's Subscriptions list shows the buyer.
  *   npm run single:subscription-manual   (the dashboard card always uses the Test account)
@@ -28,7 +28,7 @@ import { seen } from '../utils/wait';
  * real days to pass (see docs/subscription-manual-renewal.md for those test cases).
  */
 test.describe('Subscription - manual renewal', () => {
-  test('product with a manual-renewal subscription (2 days, free trial) -> live purchase', async ({ page }) => {
+  test('product with a manual-renewal subscription (weekly, free trial) -> live purchase', async ({ page }) => {
     test.setTimeout(35 * 60 * 1000);
     const ctx = new TestContext('regular');
     const base = FlowReporter.keep('baseRandom', () => generateAlphaNumericId(6));
@@ -37,7 +37,7 @@ test.describe('Subscription - manual renewal', () => {
     const price = process.env.SUB_PRICE || '100'; // Stripe refuses INR amounts below its minimum (INR 2 -> the card form never loads)
     const trialDays = Number(process.env.SUB_TRIAL_DAYS || 2);
     const graceDays = Number(process.env.SUB_GRACE_DAYS || 7);
-    const frequency = process.env.SUB_FREQUENCY || '2 Days';
+    const frequency = process.env.SUB_FREQUENCY || 'Weekly';
     // SUB_CURRENCIES=USD:1,EUR:1 -> manual prices in those currencies (+ CHECKOUT_CURRENCY=USD: the buyer pays in USD)
     const otherCurrencies = (process.env.SUB_CURRENCIES || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const [code, p] = x.split(':'); return { code: code.toUpperCase(), price: p || '1' }; });
     const trialText = trialDays ? `${trialDays}-day trial` : 'no free trial';

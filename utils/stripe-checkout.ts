@@ -1,6 +1,7 @@
 import { Frame, Locator, Page } from '@playwright/test';
 import { Logger } from './logger';
 import { waitForManualStep } from './manual-assist';
+import { solveCaptchaIfPresent } from './captcha';
 import { ME, testEmail } from './my-details';
 import { softFail } from './soft';
 import { markPaid } from './flow-reporter';
@@ -144,6 +145,8 @@ async function payOnStripeCheckoutSteps(page: Page, buyer: Buyer, card = TEST_CA
     await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
     throw new Error(`The "Complete Order" button did not show within 45s after the card was entered (screenshot: ${shot}).`);
   }
+  // form captcha (Form Submit Action -> Captcha): solved only when the checkout has one
+  await solveCaptchaIfPresent(page, complete);
   lastCurrency = await detectCheckoutCurrency(page); // what the buyer is paying in (specs assert it)
   if (lastCurrency) Logger.info('CHECKOUT', `Checkout currency: ${lastCurrency}`);
   await complete.click();
@@ -288,6 +291,7 @@ export async function payWithGateway(page: Page, buyer: Buyer, gateway: 'cashfre
     throw new Error(`The "Complete Order" button did not show within 45s after the card was entered (screenshot: ${shot}).`);
   }
   lastCurrency = await detectCheckoutCurrency(page);
+  await solveCaptchaIfPresent(page, complete); // form captcha on a Cashfree / Razorpay / Paddle checkout too
   await complete.click();
   markPaid(`Complete Order clicked (${GW}) on ${page.url().split('?')[0]}`);
   Logger.info('CHECKOUT', `Complete Order clicked - pay in the ${GW} window${lastCurrency ? ` (checkout in ${lastCurrency})` : ''}`);

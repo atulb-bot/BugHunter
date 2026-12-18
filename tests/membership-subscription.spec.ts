@@ -26,7 +26,7 @@ import { seen } from '../utils/wait';
  *   -> buyer B: PAUSE -> paused + member access removed + sheet row -> RESUME -> active + access back + sheet row
  *      -> EXTEND 3 days -> (manual) PAY THE RENEWAL from the payment link -> CANCEL (at period end) + sheet row
  *   -> buyer A goes to the dashboard's Subscriptions tab with reminders.
- * SUB_RENEWAL=manual|auto, SUB_PRICE (USD, default 5), SUB_FREQUENCY (default "2 Days"), SUB_GRACE_DAYS (default 7).
+ * SUB_RENEWAL=manual|auto, SUB_PRICE (USD, default 5), SUB_FREQUENCY (default "Weekly"), SUB_GRACE_DAYS (default 7).
  *   npm run membership:subscription-manual | membership:subscription-auto
  */
 const RENEWAL = (process.env.SUB_RENEWAL || 'manual').toLowerCase() === 'auto' ? 'auto' : 'manual';
@@ -40,7 +40,7 @@ test.describe('Membership course - subscription', () => {
     const buyerA = FlowReporter.keep('buyerA', () => testEmail(generateRandomLetters(8).toLowerCase()));
     const buyerB = FlowReporter.keep('buyerB', () => testEmail(generateRandomLetters(8).toLowerCase()));
     const price = process.env.SUB_PRICE || '5';
-    const frequency = process.env.SUB_FREQUENCY || '2 Days';
+    const frequency = process.env.SUB_FREQUENCY || 'Weekly';
     const graceDays = Number(process.env.SUB_GRACE_DAYS || 7);
     const cfg = loadProductSetup();
     const sheetUrl = cfg.sheetUrl || '';

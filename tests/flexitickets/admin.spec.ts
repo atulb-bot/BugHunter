@@ -5,7 +5,7 @@ import { openFlexiTickets, qaName } from './_shared';
 
 /**
  * FlexiTickets - Admin: create / validate / persist / delete for Groups, Ticket statuses, Canned responses and
- * Ticket templates (each "QA BH <run> ..." record is deleted again), plus read-only checks of the other admin screens.
+ * Ticket templates (the "QA BH <run> ..." records are KEPT - nothing is deleted), plus read-only checks of the other admin screens.
  * Not touched on purpose: agents (invites send e-mail), domains, security, API keys, integrations, Delete helpdesk.
  *   npm run tickets:admin     (Test account)
  */
@@ -88,15 +88,8 @@ test('FlexiTickets: admin settings', async ({ page }, info) => {
       return n > 1 ? 'duplicate allowed' : 'not duplicated';
     });
 
-    await qa.case(`ADM-${e.key}-05`, `${e.label}: delete -> gone from the list after refresh`, 'Delete', async () => {
-      await t.goto(`/admin/${e.path}`);
-      for (let i = 0; i < 3 && (await t.page.getByText(name, { exact: true }).count()); i++) {
-        await t.adminRowAction(name, e.actions, /^Delete/);
-        await t.page.reload({ waitUntil: 'domcontentloaded' }); await t.page.waitForTimeout(1500);
-      }
-      for (let i = leftovers.length - 1; i >= 0; i--) if (leftovers[i][1] === name) leftovers.splice(i, 1);
-      must(!(await t.page.getByText(name, { exact: true }).count()), 'still listed after delete');
-    });
+    // no delete (team rule): test data stays
+    qa.blocked(`ADM-${e.key}-05`, `${e.label}: delete -> gone from the list after refresh`, "Delete", "Not run: the suite never deletes created data.", "Skipped");
   }
 
   await qa.case('ADM-STS-07', 'Ticket status with a name but no Customer label: refused with a message, never shown as saved', 'Mandatory fields', async () => {
@@ -171,7 +164,7 @@ test('FlexiTickets: admin settings', async ({ page }, info) => {
   qa.blocked('ADM-BLK-06', 'Security: IP whitelist / 2FA / session timeout', 'Security', 'Changing these can lock the test account out; check by hand on a spare account.', 'Manual');
   qa.blocked('ADM-BLK-07', 'Delete helpdesk / Export all data', 'Account', 'Destructive / mails an export; never run on the shared Test account.', 'Manual');
 
-  // cleanup of anything a failed case left behind
-  for (const [e, n] of leftovers) { await t.goto(`/admin/${e.path}`).catch(() => {}); while (await t.page.getByText(n, { exact: true }).count().catch(() => 0)) { await t.adminRowAction(n, e.actions, /^Delete/).catch(() => {}); await t.page.reload(); await t.page.waitForTimeout(1200); if (await t.page.getByText(n, { exact: true }).count()) break; } }
+  // nothing is deleted (team rule): list what this run created
+  if (leftovers.length) console.log(`>>> Kept test records: ${leftovers.map(([, n]) => n).join(", ")}`);
   qa.finish();
 });

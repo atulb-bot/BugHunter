@@ -44,7 +44,7 @@ test.describe('Subscription - full test', () => {
     const buyerB = FlowReporter.keep('buyerB', () => generateCustomerEmail());
     ctx.customerEmail = buyerA;
     const price = process.env.SUB_PRICE || '100';
-    const frequency = process.env.SUB_FREQUENCY || '2 Days';
+    const frequency = process.env.SUB_FREQUENCY || 'Weekly';
     const trialDays = Number(process.env.SUB_TRIAL_DAYS || 0);
     const graceDays = Number(process.env.SUB_GRACE_DAYS || 7);
     const cfg = loadProductSetup();
@@ -153,7 +153,7 @@ test.describe('Subscription - full test', () => {
       await subs.open(productId);
       const d = await subs.openSubscriber(buyerB);
       Logger.info('SUBSCRIPTION', `Buyer B: ${JSON.stringify(d)}`);
-      check(d.plan.includes(price) && /2 days|every/i.test(d.plan), `Plan shows the price and the cycle ("${d.plan}")`);
+      check(d.plan.includes(price) && /week|every/i.test(d.plan), `Plan shows the price and the cycle ("${d.plan}")`);
       check(/^1 cycle/i.test(d.cycles) || trialDays > 0, `Cycles Billed = 1 ("${d.cycles}")`);
       check(d.nextInvoice.includes(appDate(firstDue)), `Next Invoice = ${appDate(firstDue)} ("${d.nextInvoice}")`);
       check(d.period.includes(appDate(today)) && d.period.includes(appDate(firstDue)), `Current Period = ${appDate(today)} -> ${appDate(firstDue)} ("${d.period}")`);

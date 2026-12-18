@@ -617,7 +617,12 @@ export class MembershipPage {
         for (let a = 0; a < 3 && !picked; a++) {
           await curField.click({ timeout: 8000 }).catch(softFail('MembershipPage.ts:608 click { timeout: 8000 }'));
           const opt = tab.getByRole('button', { name: new RegExp(`\\(${code}\\)\\s*$`) }).or(tab.getByRole('option', { name: new RegExp(`\\(${code}\\)`) })).last();
-          if (await seen(opt, 4000)) { await opt.click({ timeout: 8000 }); picked = true; }
+          // the list re-renders while it opens (the option is "not stable" / detached): wait for it to settle, retry, then force
+          if (await seen(opt, 4000)) {
+            await tab.waitForTimeout(700);
+            picked = await opt.click({ timeout: 4000 }).then(() => true)
+              .catch(() => opt.click({ timeout: 4000, force: true }).then(() => true).catch(() => false));
+          }
           else await tab.waitForTimeout(800);
         }
         const after = ((await curField.innerText().catch(() => '')) || '').trim();
@@ -1396,6 +1401,13 @@ export class MembershipPage {
     ] as const) {
       const box = salesTab.getByRole('textbox', { name, exact: true });
       if (await box.isVisible().catch(() => false)) await box.fill(value, { timeout: 5000 }).catch(softFail('MembershipPage.ts:1354 fill value, { timeout: 5000 }'));
+    }
+    // fallback by field name: the checkout's (required) Phone Number is a type=tel box the label match can miss
+    for (const [nm, value] of [['phone', buyer.phone ?? '9876543210'], ['billing_address', buyer.address ?? 'Dehradun'], ['city', buyer.city ?? 'Dehradun'], ['state', 'Uttarakhand'], ['country', 'India']] as const) {
+      const box = salesTab.locator(`input[name="${nm}"]`).first();
+      if ((await box.isVisible().catch(() => false)) && !((await box.inputValue().catch(() => 'x')) || '').trim()) {
+        await box.fill(value, { timeout: 5000 }).catch(softFail(`MembershipPage fill ${nm}`));
+      }
     }
     Logger.info('MEMBERSHIP', 'Checkout details filled');
 

@@ -34,10 +34,17 @@ const COURSES: CourseRun[] = [
   { title: 'One-Time',  pricingType: 'one_time',                              price: '97' },
 ];
 
+/** Currency: USD (default, Stripe test card) or INR (MEMBERSHIP_CURRENCY=INR: Razorpay / Cashfree, ₹1, you pay by hand). Everything else is the same flow. */
+const INR = (process.env.MEMBERSHIP_CURRENCY || "").toUpperCase() === "INR";
+const CUR = INR ? "INR" : "USD";
+const INR_GATEWAY: "razorpay" | "cashfree" = process.env.INR_GATEWAY === "cashfree" ? "cashfree" : "razorpay";
+const TAG = INR ? " INR" : "";
+if (INR) for (const c of COURSES) c.price = "1";
+
 const LESSONS_PER_MODULE = 1;
 const YOUTUBE_URL = 'https://youtu.be/9QyiEgv33z4';
 
-test.describe('Membership Billing Frequencies', () => {
+test.describe(`Membership Billing Frequencies${INR ? " - INR" : ""}`, () => {
   test.setTimeout(20 * 60 * 1000); // 20 min per course: build, publish and live checkout
 
   // One shared browser window: each pricing flow runs in a new tab; thank-you pages stay open.
@@ -59,23 +66,23 @@ test.describe('Membership Billing Frequencies', () => {
   for (const run of COURSES) {
     const label = run.pricingType === 'subscription' ? `Subscription ${run.title}` : run.title;
 
-    test(`Course ${run.title} (${label})`, async () => {
+    test(`Course ${run.title}${TAG} (${label})`, async () => {
       const page = await context.newPage(); // new tab in the shared window
       const suffix = generateRandomLetters(6);
       const names = {
-        project: `Project ${run.title} ${suffix}`,
-        course: `Course ${run.title} ${suffix}`,
-        group: `Community ${run.title} ${suffix}`,
+        project: `Project ${run.title}${TAG} ${suffix}`,
+        course: `Course ${run.title}${TAG} ${suffix}`,
+        group: `Community ${run.title}${TAG} ${suffix}`,
         instructor: `Instructor${generateRandomLetters(5)}`,
         buyerName: `${ME.firstName} ${generateRandomLetters(5)}`,
         buyerEmail: testEmail(generateRandomLetters(8).toLowerCase()),
       };
       const loginPage = new LoginPage(page, new TestContext('regular'));
       const membershipPage = new MembershipPage(page);
-      const flow = new FlowReporter(`Course ${run.title} (${label})`, 8, {
+      const flow = new FlowReporter(`Course ${run.title}${TAG} (${label})`, 8, {
         Project: names.project,
         Course: names.course,
-        Pricing: `${label} - $${run.price}`,
+        Pricing: INR ? `${label} - ₹${run.price} (INR)` : `${label} - $${run.price}`,
       });
 
       // 1. Login
@@ -103,13 +110,13 @@ test.describe('Membership Billing Frequencies', () => {
           city: 'Dehradun',
           supportEmail: 'support@flexifunnels.com',
           pricingType: run.pricingType,
-          currency: 'USD',
+          currency: CUR,
           price: run.price,
           interval: run.interval,
           duration: 'until_cancelled',
-          gatewayName: 'stripe',
-          moduleName: `Module ${run.title}`,
-          lessonName: `Lesson ${run.title}`,
+          gatewayName: INR ? INR_GATEWAY : 'stripe',
+          moduleName: `Module ${run.title}${TAG}`,
+          lessonName: `Lesson ${run.title}${TAG}`,
           youtubeUrl: YOUTUBE_URL,
           lessonCount: LESSONS_PER_MODULE,
         };
@@ -132,11 +139,11 @@ test.describe('Membership Billing Frequencies', () => {
         );
 
         // 7. Enroll now -> checkout -> Stripe card -> Complete Order -> thank-you
-        await flow.step('Purchase with Stripe -> thank-you page', async () => {
+        await flow.step(INR ? `Purchase with ${INR_GATEWAY === 'cashfree' ? 'Cashfree' : 'Razorpay'} (you pay by hand) -> thank-you page` : 'Purchase with Stripe -> thank-you page', async () => {
           thankYouUrl = await membershipPage.completeSalesPagePurchase(salesTab, {
             fullName: names.buyerName,
             email: names.buyerEmail,
-          });
+          }, undefined, INR ? INR_GATEWAY : undefined);
           expect(thankYouUrl, 'should land on the thank-you page').toMatch(/thank[-_\s]?you/i);
         });
 

@@ -5,8 +5,8 @@ import { openFlexiTickets, qaName, qaEmail } from './_shared';
 
 /**
  * FlexiTickets - ticket lifecycle: create (validation, boundary, duplicate, unsafe input), view, persistence, search,
- * private note, reply, property changes, mark resolved, delete. Creates only "QA BH <run> ..." tickets with
- * @example.com requesters and moves every one of them to Trash at the end.
+ * private note, reply, property changes, mark resolved. Creates only "QA BH <run> ..." tickets with
+ * @example.com requesters - all of them are KEPT (nothing is deleted).
  *   npm run tickets:lifecycle     (Test account)
  */
 test('FlexiTickets: ticket lifecycle', async ({ page }, info) => {
@@ -191,18 +191,9 @@ test('FlexiTickets: ticket lifecycle', async ({ page }, info) => {
     must(!(await t.rowNumbers()).length, 'a ticket was created');
   });
 
-  await qa.case('TKT-030', 'Delete: the ticket leaves the list and is in Trash', 'Delete', async () => {
-    const n = made[made.length - 1];
-    await t.openTicket(n);
-    await t.deleteOpenTicket();
-    await t.goto('/tickets'); await t.search(`#${n}`);
-    must(!(await t.rowNumbers()).includes(n), 'still in the unresolved list');
-    made.pop();
-    return `#${n} deleted`;
-  });
+  qa.blocked('TKT-030', 'Delete: the ticket leaves the list and is in Trash', 'Delete', 'Not run: the suite never deletes created data.', 'Skipped');
 
-  // cleanup: every ticket this run made goes to Trash
-  for (const n of made) { await t.openTicket(n).catch(() => {}); await t.deleteOpenTicket().catch(() => console.log(`(cleanup) could not delete #${n}`)); }
-  console.log(`>>> Cleanup: ${made.length} test ticket(s) moved to Trash`);
+  // nothing is deleted (team rule): list the tickets this run made
+  console.log(`>>> Kept ${made.length} test ticket(s): ${made.map((n) => '#' + n).join(', ')}`);
   qa.finish();
 });

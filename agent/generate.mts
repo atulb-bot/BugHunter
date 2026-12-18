@@ -18,6 +18,7 @@ import { args, ROOT, GENERATED_DIR } from './lib/env.mts';
 import { relevantUnits, catalogText, catalog, type Unit } from './lib/catalog.mts';
 import { ask, describeAnswer } from './lib/llm.mts';
 import { learnedText } from './qa/learn.mts';
+import { BUG_TESTER_SHORT } from './lib/bugtester.mts';
 import { guideFor } from './lib/guides.mts';
 
 // ---------- the scenario ----------
@@ -89,7 +90,7 @@ const RULES = `Project conventions (follow all of them):
 - Where the listed methods do not cover a step: use the LIVE PAGE FINDINGS locators when given (they were seen on the real app); otherwise getByRole / getByText. Put a comment above such a step starting with "// TODO(review):" saying what must be checked. Never invent a page-object method.
 - Answer with the complete spec in ONE \`\`\`ts code block, nothing else.`;
 const featureGuide = guideFor(`${scenario} ${exploreNotes}`);
-const prompt = `SCENARIO (from the testing sheet):\n${scenario}\n\n${learnedText() ? `${learnedText()}\n\n` : ''}${featureGuide ? `${featureGuide}\n\n` : ''}AVAILABLE PAGE OBJECTS AND HELPERS (signatures, read from the project source):\n${catalogText(units, 14000)}\n\n` +
+const prompt = `SCENARIO (from the testing sheet):\n${scenario}\n\n${BUG_TESTER_SHORT}\n\n${learnedText() ? `${learnedText()}\n\n` : ''}${featureGuide ? `${featureGuide}\n\n` : ''}AVAILABLE PAGE OBJECTS AND HELPERS (signatures, read from the project source):\n${catalogText(units, 14000)}\n\n` +
   (ref ? `EXISTING TEST closest to this scenario (${ref.file}) - it works on the real app; reuse its calls (imports there start with '../' too):\n\`\`\`ts\n${ref.code}\n\`\`\`\n\n` : '') +
   (exploreNotes ? `LIVE PAGE FINDINGS (read-only exploration of the real app - real fields, buttons and locators):\n${exploreNotes}\n\n` : '') +
   `EXAMPLE of the project's style:\n\`\`\`ts\nimport { test } from '@playwright/test';\nimport { LoginPage } from '../pages/LoginPage';\nimport { TestContext } from '../utils/test-context';\nimport { FlowReporter } from '../utils/flow-reporter';\nimport { TEST_CREDENTIALS } from '../config/test-credentials';\n\ntest('Example: log in and open Projects', async ({ page }) => {\n  test.setTimeout(10 * 60 * 1000);\n  const flow = new FlowReporter('Example', 2);\n  await flow.step('Log in', async () => { const login = new LoginPage(page, new TestContext('regular')); await login.openLogin(); await login.login(TEST_CREDENTIALS.email, TEST_CREDENTIALS.password); });\n  await flow.step('Open Projects', async () => { await page.getByRole('link', { name: 'Projects' }).click(); });\n  flow.completed();\n});\n\`\`\``;

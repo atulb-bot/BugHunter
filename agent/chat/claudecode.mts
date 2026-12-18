@@ -26,7 +26,7 @@ export function claudeCodeVersion(): string | null {
   return v;
 }
 
-const SAFE_BASH = ['Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(npx tsc:*)', 'Bash(npx playwright test --list:*)'];
+const SAFE_BASH = ['Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(npx tsc:*)', 'Bash(npx playwright test --list:*)', 'Bash(npm run agent:review:*)'];
 const READ_TOOLS = ['Read', 'Grep', 'Glob', ...SAFE_BASH];
 /** BugHunter may only write into its OWN area: tests/saved/ (its tests, listed under "BugHunter tests" on the dashboard) and
  *  generated/ (drafts). The main suite (pages/, utils/, tests/*, config/, dashboard/, agent/ ...) is never changed by BugHunter:
@@ -57,7 +57,11 @@ RIGHT NOW YOU MAY ONLY READ: you have Read / Grep / Glob and a few safe commands
 - BugHunter NEVER changes the main test suite (pages/, utils/, config/, tests/ outside tests/saved/, dashboard/, agent/). A new test,
   or a fixed / changed version of an existing test, is written as a NEW file in tests/saved/<name>.spec.ts (it may import the page
   objects and helpers but not change them; put any changed helper code inside the new spec). Say so in the proposal.
-- Never commit, never touch tests/imported/, never print or copy logins / keys from the git-ignored settings files.`;
+- Never commit, never touch tests/imported/, never print or copy logins / keys from the git-ignored settings files.
+- "Bug test / review / check what we did": follow the BUG TESTER + STRATEGIST procedure in agent/lib/bugtester.mts - step back,
+  run \`npm run agent:review\` (automatic checkpoints, read-only), read git diff, check each claim two ways (self-consistency),
+  report findings by severity with file:line and what is still untested; live proof = PROPOSE_RUN of the changed flow and of the
+  base flow it shares code with. Never mark anything passed that did not run.`;
 
 export const APPLY_PROMPT = `The person clicked "Apply changes": make exactly the change you proposed above, nothing more.
 Rules: edit only files in this project; never tests/imported/; never commit; never run tests on the live app.

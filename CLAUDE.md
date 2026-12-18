@@ -126,6 +126,12 @@ Read `COMMANDS.md` for every script and what it does.
   mcp-accounts.json, helpdesk-customer.json, notify-email.json, edition.json, dashboard/team-sync.json, dashboard/subscriptions.json, WhiteLabel_Audit/, dashboard/team-data/, dashboard/outbox/, dist/, dashboard/.auth/, dashboard/runs/, dashboard/bugs/, qa-data/, state/, created_accounts.csv, and the wallpaper
   videos in dashboard/wallpapers/.
 
+## Bug tester + strategist review
+When asked to bug-test / review the work: follow the procedure in `agent/lib/bugtester.mts` (step back, small checkpoints,
+self-consistency = every claim checked two ways, evidence only, findings by severity). Start with `npm run agent:review`
+(automatic checkpoints, read-only; `--fast` skips tsc + list, `--ai` adds a model review); then live proof of the changed
+flow AND the base flow it shares code with. BugHunter chat has the same as tool `bug_review`.
+
 ## How to check a change
 1. `npx tsc --noEmit` — must compile (ignore the known errors in tests/free-trial-flow.spec.ts).
 2. `npx playwright test --list` — every test must still load.

@@ -178,6 +178,7 @@ The report collects everything from that time window: every run (flow, result, t
 | **Explain this failure:** What / Why / Fix for a failed run, plus **Copy failure report** | 💡 button on a failed run | – |
 | **Pre-flight check** (read-only, ~30 s): login works, app opens, gateway names set, apps the flows need are on the account. Runs by itself before each scheduled batch; if it fails, that account's runs are skipped as "account setup" | Maintenance → Pre-flight check | `npm run preflight` (`$env:PREFLIGHT_APPS="FlexiViral"`) |
 | **Morning digest:** every failed run of the last 24 h grouped by cause and kind (App bug / Test needs a fix / Account setup / Browser or network), what to do first; built daily, emailed with the run emails | Results → Morning digest (⚙ Automation for time, email, auto-resume, weekly cleanup) | `npm run agent:digest -- --since 24h [--triage] [--no-ai]` |
+| **Bug tester + strategist review** of the current (uncommitted) work: TypeScript, every test loads, JSON, scripts/cards wiring, personal files, risky changed lines; then live proof of the changed + base flow | BugHunter chat: "bug test what we did" (tool bug_review) | `npm run agent:review [-- --fast] [-- --ai]` |
 | **Auto-resume:** a run that failed on a timeout / network error and saves progress is resumed once from the stuck step | Results → ⚙ Automation | – |
 | **Propose fix:** Claude Code reads a failed run, proposes the change (Apply card), then a Run card that resumes from the stuck step | 🛠 button on a failed run, or on a digest row | – |
 | **Find test data** (read-only): projects, products and funnels the tests created | Maintenance → Find test data | `npm run maint:cleanup-find` |
@@ -487,24 +488,24 @@ Each test creates a random project and course, then runs these steps:
 
 **Payment:** INR courses are sold through **Razorpay** (default) or **Cashfree**, not Stripe. After **Complete Order** the gateway window opens: **pay by hand**, and the test carries on by itself at the Thank You page (it waits up to 15 minutes). Choose the gateway in the run panel (**Payment gateway**), or from the terminal: PowerShell `$env:INR_GATEWAY="cashfree"; npm run membership-inr:yearly`.
 
-File: `tests/membership-billing-frequencies-inr.spec.ts` — same flow as USD, with Indian Rupee pricing.
+File: `tests/membership-billing-frequencies.spec.ts` with `MEMBERSHIP_CURRENCY=INR` (the npm scripts set it) — the same test as USD, only the currency, ₹1 prices and the Razorpay / Cashfree gateway change.
 
 | What it runs | Price | Full command | Shortcut |
 |---|---|---|---|
-| **Weekly** subscription | ₹1 | `npx playwright test tests/membership-billing-frequencies-inr.spec.ts -g "Weekly" --headed` | `npm run membership-inr:weekly` |
-| **Monthly** subscription | ₹1 | `npx playwright test tests/membership-billing-frequencies-inr.spec.ts -g "Monthly" --headed` | `npm run membership-inr:monthly` |
-| **Quarterly** subscription | ₹1 | `npx playwright test tests/membership-billing-frequencies-inr.spec.ts -g "Quarterly" --headed` | `npm run membership-inr:quarterly` |
-| **6 Months** subscription | ₹1 | `npx playwright test tests/membership-billing-frequencies-inr.spec.ts -g "6 Months" --headed` | `npm run membership-inr:6months` |
-| **Yearly** subscription | ₹1 | `npx playwright test tests/membership-billing-frequencies-inr.spec.ts -g "Yearly" --headed` | `npm run membership-inr:yearly` |
-| **One-Time** payment | ₹1 | `npx playwright test tests/membership-billing-frequencies-inr.spec.ts -g "One-Time" --headed` | `npm run membership-inr:onetime` |
-| **All 6 INR** courses | — | `npx playwright test tests/membership-billing-frequencies-inr.spec.ts --headed` | `npm run membership-inr:all` |
+| **Weekly** subscription | ₹1 | `npx cross-env MEMBERSHIP_CURRENCY=INR playwright test tests/membership-billing-frequencies.spec.ts -g "Weekly" --headed` | `npm run membership-inr:weekly` |
+| **Monthly** subscription | ₹1 | `npx cross-env MEMBERSHIP_CURRENCY=INR playwright test tests/membership-billing-frequencies.spec.ts -g "Monthly" --headed` | `npm run membership-inr:monthly` |
+| **Quarterly** subscription | ₹1 | `npx cross-env MEMBERSHIP_CURRENCY=INR playwright test tests/membership-billing-frequencies.spec.ts -g "Quarterly" --headed` | `npm run membership-inr:quarterly` |
+| **6 Months** subscription | ₹1 | `npx cross-env MEMBERSHIP_CURRENCY=INR playwright test tests/membership-billing-frequencies.spec.ts -g "6 Months" --headed` | `npm run membership-inr:6months` |
+| **Yearly** subscription | ₹1 | `npx cross-env MEMBERSHIP_CURRENCY=INR playwright test tests/membership-billing-frequencies.spec.ts -g "Yearly" --headed` | `npm run membership-inr:yearly` |
+| **One-Time** payment | ₹1 | `npx cross-env MEMBERSHIP_CURRENCY=INR playwright test tests/membership-billing-frequencies.spec.ts -g "One-Time" --headed` | `npm run membership-inr:onetime` |
+| **All 6 INR** courses | — | `npx cross-env MEMBERSHIP_CURRENCY=INR playwright test tests/membership-billing-frequencies.spec.ts --headed` | `npm run membership-inr:all` |
 
 ## 6. Membership — Everything
 
 | What it runs | Full command |
 |---|---|
-| All 12 courses (6 USD + 6 INR) | `npx playwright test tests/membership-billing-frequencies.spec.ts tests/membership-billing-frequencies-inr.spec.ts --headed` |
-| Yearly in USD **and** INR | `npx playwright test tests/membership-billing-frequencies.spec.ts tests/membership-billing-frequencies-inr.spec.ts -g "Yearly" --headed` |
+| All 12 courses (6 USD + 6 INR) | `npm run membership:all` then `npm run membership-inr:all` |
+| Yearly in USD **and** INR | `npm run membership:yearly` then `npm run membership-inr:yearly` |
 
 **How membership runs behave**
 
@@ -666,6 +667,8 @@ File: `tests/email-optin.spec.ts`. In the dashboard it is under **Email opt-in**
 | What it runs | Full command | Shortcut |
 |---|---|---|
 | Email opt-in, end to end | `npx playwright test tests/email-optin.spec.ts --headed` | `npm run optin:email` |
+| Email opt-in with captcha (Test account): wrong code blocked, right code -> Thank You | `npx playwright test tests/captcha-email-optin.spec.ts --headed` | `npm run captcha:optin` |
+| Single product with checkout captcha (Test account): wrong code blocked, right code + card -> Thank You | `npx playwright test tests/captcha-single-product.spec.ts --headed` | `npm run captcha:single` |
 
 The Thank You page stays open at the end (use **Finish run** on the dashboard). If the form saves the lead but doesn't go to the Thank You page, the test fails with "check the Form Submit Action URL".
 
