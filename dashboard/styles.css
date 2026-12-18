@@ -1393,3 +1393,43 @@ body[data-view="teamlive"] #teamliveView { display: flex; flex-direction: column
 .hx-settings select option { background: var(--panel-strong); }
 .hx-settings label { font-size: 12.5px; display: inline-flex; gap: 5px; align-items: center; }
 @media (max-width: 760px) { .hx-row { grid-template-columns: auto 1fr; } .hx-btns { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* ---- sidebar: one colour per group (SIDE_GROUPS in app.js) + the selected group highlighted ---- */
+.cats-grp { --g: #9AA6C1; margin-top: 6px; border-radius: 12px; transition: background .2s; }
+.cats-grp + .cats-grp { border-top: 1px solid var(--line); padding-top: 4px; }
+.cats-grp-h { color: var(--g) !important; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; opacity: .85; }
+.cats-grp-h:hover { opacity: 1; }
+.cats-grp-b { margin: 2px 0 6px 12px; padding-left: 6px; border-left: 2px solid color-mix(in srgb, var(--g) 30%, transparent); }
+.cats-grp .cat { padding: 7px 10px; }
+.cats-grp .cat:hover { background: color-mix(in srgb, var(--g) 10%, transparent); border-color: color-mix(in srgb, var(--g) 25%, transparent); }
+/* the group that holds the open tab */
+.cats-grp.active { background: color-mix(in srgb, var(--g) 7%, transparent); }
+.cats-grp.active > .cats-grp-h { opacity: 1; }
+.cats-grp.active > .cats-grp-h::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--g); box-shadow: 0 0 8px var(--g); order: 1; }
+.cats-grp.active > .cats-grp-b { border-left-color: var(--g); }
+/* the open tab */
+.cats-grp .cat[aria-current="true"] { background: color-mix(in srgb, var(--g) 22%, transparent); border-color: color-mix(in srgb, var(--g) 60%, transparent); color: var(--text); }
+.cats-grp .cat[aria-current="true"] .ico { background: var(--g); }
+.cats-grp .cat[aria-current="true"] .n { background: color-mix(in srgb, var(--g) 35%, transparent); }
+/* board title: Group › Tab */
+.group-crumb { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.group-crumb span { color: var(--g); font-weight: 700; }
+.group-crumb b { color: var(--text); }
+.board-head[style*="--g"] { border-left: 4px solid var(--g); }
+.board-head .group-crumb { margin: 0 0 2px; }
+
+/* ---- top bar: one colour per page (NAV_COLORS in app.js), the open page highlighted, its sub-tabs in the same colour ---- */
+.navitem[data-group="run"] { --nc: #5AA9FF; } .navitem[data-group="assistant"] { --nc: #FF8FB1; } .navitem[data-group="qa"] { --nc: #B28CFF; }
+.navitem[data-group="results"] { --nc: #3DDC97; } .navitem[data-group="bugs"] { --nc: #FF6B6B; } .navitem[data-group="team"] { --nc: #FFA36B; }
+.navitem[data-group="settings"] { --nc: #9AA6C1; }
+:root .topnav .navitem svg { color: var(--nc, currentColor); }
+:root .topnav .navitem:hover { background: color-mix(in srgb, var(--nc) 10%, transparent); border-color: color-mix(in srgb, var(--nc) 30%, transparent); }
+:root .topnav .navitem[aria-current="page"] { background: color-mix(in srgb, var(--nc) 20%, transparent) !important; color: var(--text) !important;
+  border-color: color-mix(in srgb, var(--nc) 55%, transparent) !important; box-shadow: inset 0 -2px 0 var(--nc), 0 4px 16px color-mix(in srgb, var(--nc) 22%, transparent) !important; }
+:root .topnav .navitem[aria-current="page"] svg { color: var(--nc); }
+:root .subnav { border-left-color: color-mix(in srgb, var(--nc, var(--edge)) 50%, transparent); }
+:root .subnav button:hover { color: var(--text); background: color-mix(in srgb, var(--nc, var(--sky)) 10%, transparent); }
+:root .subnav button[aria-selected="true"] { color: var(--nc, var(--text)) !important; font-weight: 600; background: color-mix(in srgb, var(--nc, var(--sky)) 12%, transparent) !important;
+  border-color: transparent !important; box-shadow: inset 0 -2px 0 var(--nc, var(--accent)) !important; border-radius: 6px 6px 0 0 !important; }
+/* narrow windows hide the page icons: a small dot keeps each page's colour visible */
+@media (max-width: 1500px) { :root .topnav .navitem::before { content: ''; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--nc); opacity: .8; } }

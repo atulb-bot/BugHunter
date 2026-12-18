@@ -541,7 +541,9 @@ function renderFlows() {
     .sort((a, b) => { const ia = ORDER.indexOf(a.name), ib = ORDER.indexOf(b.name); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
   if (!q && group === 'fav') list.sort((a, b) => favRank(a.name) - favRank(b.name));
   const g = GROUPS.find((x) => x.id === group);
-  const intro = !q && g && g.intro ? `<p class="group-intro">${esc(g.intro)}</p>` : '';
+  const sg = !q && g ? sideGroupOf(g.id) : null;
+  const crumb = sg ? `<p class="group-crumb" style="--g:${sg.color}"><span>${esc(sg.title)}</span> › <b>${esc(g.title)}</b></p>` : '';
+  const intro = crumb + (!q && g && g.intro ? `<p class="group-intro">${esc(g.intro)}</p>` : '');
   $('flows').innerHTML = intro + list.map((s) => { const m = meta(s.name), lr = lastRunOf(s.name), need = m.fields.some((f) => f.required);
     const st = isRunningHere(s.name) ? 'running' : lr ? lr.status : '';
     return `<div class="flowrow"><label class="fsel" title="${need ? 'Needs typed values: open it and press Add to queue' : 'Tick to queue it with others'}"><input type="checkbox" data-pick="${esc(s.name)}" ${caseSel.has(s.name) ? 'checked' : ''} ${need ? 'disabled' : ''} aria-label="Queue ${esc(m.t)}"></label>
@@ -754,8 +756,8 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-op
 function boardHtml() {
   const g = GROUPS.find((x) => x.id === group), n = caseSel.size;
   const count = scripts.filter((s) => !HIDDEN.has(s.name) && g && g.test(s.name)).length;
-  return `${setupBanner()}${overviewHtml()}${group === 'wl' ? wlPanelHtml() : ''}<section class="glass board-head">
-      <div class="bh-text"><h2>${esc(g ? g.title : 'Flows')}</h2><p>${esc(g && g.intro ? g.intro : `${count} flow${count === 1 ? '' : 's'}. Click one to set it up and run it, or tick several and queue them.`)}</p></div>
+  return `${setupBanner()}${overviewHtml()}${group === 'wl' ? wlPanelHtml() : ''}<section class="glass board-head"${g && sideGroupOf(g.id) ? ` style="--g:${sideGroupOf(g.id).color}"` : ''}>
+      <div class="bh-text">${g && sideGroupOf(g.id) ? `<p class="group-crumb"><span>${esc(sideGroupOf(g.id).title)}</span></p>` : ''}<h2>${esc(g ? g.title : 'Flows')}</h2><p>${esc(g && g.intro ? g.intro : `${count} flow${count === 1 ? '' : 's'}. Click one to set it up and run it, or tick several and queue them.`)}</p></div>
       <div class="bh-tools"><input class="search" id="bq" type="search" placeholder="Search all flows" value="${esc(boardQ)}" aria-label="Search all flows">
         <button class="btn go" id="bQueue" type="button" ${n && API !== null ? '' : 'disabled'}>Queue ${n ? n + ' ' : ''}ticked</button>
         ${viewing ? '<button class="btn" id="bBack" type="button">Back to the last run</button>' : ''}</div></section>
@@ -1198,8 +1200,11 @@ const NAV = [
 ];
 const SUBNAV = { run: 'Run a flow', dashboard: 'Overview', scripts: 'Custom scripts', schedules: 'Schedules', results: 'Runs', reports: 'Reports', subs: 'Subscriptions', wlaudit: 'White label audit', qa: 'Bugs', qacases: 'Test cases', qasuites: 'Suites', qasupport: 'Support & MCP', qareport: 'Report & knowledge', shift: 'My shift', team: 'Team dashboard' };
 const sectionOf = (v) => NAV.find((g) => g.views.includes(v)) || NAV[0];
+/** one colour per top-bar page (styles.css .navitem[data-group]); its sub-tabs use the same colour */
+const NAV_COLORS = { run: '#5AA9FF', assistant: '#FF8FB1', qa: '#B28CFF', results: '#3DDC97', bugs: '#FF6B6B', team: '#FFA36B', settings: '#9AA6C1' };
 function renderSubnav() {
   const g = sectionOf(view), el = $('subnav'); if (!el) return;
+  el.style.setProperty('--nc', NAV_COLORS[g.id] || 'var(--sky)');
   el.innerHTML = g.views.length > 1 ? g.views.map((v) => `<button role="tab" data-sub="${v}" aria-selected="${v === view}">${esc(SUBNAV[v] || VIEWS[v][0])}</button>`).join('') : '';
 }
 function setView(v) {
@@ -2582,13 +2587,16 @@ document.addEventListener('click', async (e) => {
 const CAT_ICONS = new Set(["affiliate", "purchase", "inspect", "funnel", "continue", "musd", "minr", "single", "optin", "basic", "split", "trial", "apps", "combo", "coupon", "maint", "check", "custom"]);
 const CAT_COLORS = ['#7CC4FF', '#FFC247', '#3DDC97', '#FF8FB1', '#B28CFF', '#6EE7F9', '#FFA36B', '#9CF3CC', '#FF6B6B', '#C3D1FF', '#F9E07C', '#A3E635'];
 /** Sidebar groups of the main suite (category ids from GROUPS). A category not listed here goes under "Other". */
+// one colour per sidebar group: the header, the bar beside its tabs, the tab icons, the selected tab and the board title use it
 const SIDE_GROUPS = [
-  { id: 'build', title: 'Funnels & checkout', ids: ['funnel', 'single', 'coupon', 'bump', 'basic'] },
-  { id: 'member', title: 'Membership & trials', ids: ['musd', 'minr'] },
-  { id: 'apps', title: 'Apps & affiliate', ids: ['apps', 'tickets', 'affiliate'] },
-  { id: 'mine', title: 'My tests', ids: ['saved', 'custom'] },
-  { id: 'tools', title: 'Tools', ids: ['continue', 'inspect', 'check', 'maint'] },
+  { id: 'build', title: 'Build & buy', color: '#5AA9FF', ids: ['basic', 'funnel', 'single', 'coupon', 'bump'] },
+  { id: 'member', title: 'Membership', color: '#B28CFF', ids: ['musd', 'minr'] },
+  { id: 'apps', title: 'Apps & affiliate', color: '#FFA36B', ids: ['apps', 'tickets', 'quizblog', 'affiliate'] },
+  { id: 'checks', title: 'Checks (read-only)', color: '#3DDC97', ids: ['check', 'tracking', 'inspect'] },
+  { id: 'tools', title: 'Tools', color: '#9AA6C1', ids: ['continue', 'maint'] },
+  { id: 'mine', title: 'My tests', color: '#2DD4BF', ids: ['saved', 'custom'] },
 ];
+const sideGroupOf = (id) => SIDE_GROUPS.find((sg) => sg.ids.includes(id));
 document.addEventListener('click', (e) => {
   const h = e.target.closest('[data-side-grp]'); if (!h) return;
   const closed = new Set(pref('ff-side-closed', 'tools').split(',').filter(Boolean)), id = h.dataset.sideGrp;
@@ -2603,8 +2611,8 @@ function renderSideCats() {
   // every count comes from the listed flows themselves (package.json scripts + flows.json), never a fixed number
   const all = listed();
   const cats = GROUPS.map((g, i) => ({ g, i, n: all.filter((s) => g.test(s.name)).length })).filter((c) => c.n || c.g.id === 'fav');
-  const btn = ({ g, i, n }, sub) => `<button class="cat" data-cat="${g.id}" aria-current="${view === 'run' && group === g.id}" title="${esc(g.intro || g.title)}">
-    <span class="ico${CAT_ICONS.has(g.id) ? '' : ' dflt'}" style="--c:${CAT_COLORS[i % CAT_COLORS.length]}"></span><span class="lbl2">${esc(g.title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="n">${n}</span></button>`;
+  const btn = ({ g, i, n, color }, sub) => `<button class="cat" data-cat="${g.id}" aria-current="${view === 'run' && group === g.id}" title="${esc(g.intro || g.title)}">
+    <span class="ico${CAT_ICONS.has(g.id) ? '' : ' dflt'}" style="--c:${color || CAT_COLORS[i % CAT_COLORS.length]}"></span><span class="lbl2">${esc(g.title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="n">${n}</span></button>`;
   const trialG = GROUPS.find((g) => g.id === 'trial');
   const mainTotal = all.filter((s) => !isWlOnly(s.name) && !(trialG && trialG.test(s.name))).length;
   const fav = cats.filter((c) => c.g.id === 'fav'), wl = cats.filter((c) => c.g.id === 'wl'), main = cats.filter((c) => c.g.id !== 'fav' && c.g.id !== 'wl' && c.g.id !== 'trial'), trial = cats.filter((c) => c.g.id === 'trial');
@@ -2616,9 +2624,9 @@ function renderSideCats() {
   const groupHtml = (sg) => {
     const active = view === 'run' && sg.cats.some((c) => c.g.id === group);
     const open = active || !closed.has(sg.id), n = sg.cats.reduce((t, c) => t + c.n, 0);
-    return `<div class="cats-grp${open ? ' open' : ''}"><button class="cats-grp-h" type="button" data-side-grp="${sg.id}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} ${esc(sg.title)}">
+    return `<div class="cats-grp${open ? ' open' : ''}${active ? ' active' : ''}" style="--g:${sg.color || '#9AA6C1'}"><button class="cats-grp-h" type="button" data-side-grp="${sg.id}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} ${esc(sg.title)}">
       <span class="chev" aria-hidden="true">▸</span><span>${esc(sg.title)}</span><b>${n}</b></button>
-      <div class="cats-grp-b"${open ? '' : ' hidden'}>${sg.cats.map((c) => btn(c)).join('')}</div></div>`;
+      <div class="cats-grp-b"${open ? '' : ' hidden'}>${sg.cats.map((c) => btn({ ...c, color: sg.color })).join('')}</div></div>`;
   };
   box.innerHTML = fav.map((c) => btn(c)).join('')
     + `<div class="cats-sec"><span>Main suite</span><b title="Flows in the main suite">${mainTotal}</b></div>` + grouped.map(groupHtml).join('')
