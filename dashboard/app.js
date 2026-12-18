@@ -253,6 +253,7 @@ const favStar = (name, label) => { const on = favPinned().has(name);
 function onFavClick(e) { const b = e.target.closest('[data-fav]'); if (!b) return false; e.stopPropagation(); toggleFav(b.dataset.fav);
   renderFlows(); renderSideCats(); const bb = $('boardBody'); if (bb && boardMode) bb.innerHTML = boardTiles(); return true; }
 
+const IS_TRACKING = (n) => n === 'check:tracking' || n.startsWith('track:');
 const GROUPS = [
   { id: 'fav', title: 'Favourites', test: (n) => isFav(n),
     intro: 'Your starred flows (press ☆ on any flow) and the flows you run most, counted from the run history.' },
@@ -275,7 +276,8 @@ const GROUPS = [
   { id: 'tickets', title: 'FlexiTickets', test: (n) => n.startsWith('tickets:'), intro: 'FlexiTickets helpdesk app (Apps -> Flexi Ticket): every test case is a checklist line (✅ pass / ❌ fail / ⚠️ blocked or manual). Test records are named QA BH <run> and removed at the end. npm run tickets:sheet builds the test-case sheet + report from the last runs. Test account.' },
   { id: 'bump', title: 'Bumps', test: (n) => n.startsWith('bump:'), intro: 'Products -> Bumps: one bump per bump template, or the rotation check. Every flow that creates bumps now gives each bump the next unused template (BUMP_TEMPLATE=off = old default design).' },
   { id: 'maint', title: 'Maintenance', test: (n) => n.startsWith('maint:'), intro: 'Housekeeping: find the projects, products and funnels the tests created, and delete them (only test data, only after you confirm).' },
-  { id: 'check', title: 'Check existing', test: (n) => n.startsWith('check:'), intro: 'Read-only: looks at something that already exists and reports what is there and what is missing. Nothing is edited, published, submitted or bought.' },
+  { id: 'check', title: 'Check existing', test: (n) => (n.startsWith('check:') && !IS_TRACKING(n)) || n === 'purchase:multi', intro: 'Read-only: looks at something that already exists and reports what is there and what is missing. Nothing is edited, published, submitted or bought - except "Several purchases on the same checkout", which buys in test mode on your existing checkout.' },
+  { id: 'tracking', title: 'Tracking & backend', test: (n) => IS_TRACKING(n), intro: 'Meta Pixel + Conversions API on live pages (every hit to Meta is blocked, so no test events reach the dataset) and whether FlexiFunnels really saved a lead / order. Backend check from the terminal: npm run check:backend.' },
   { id: 'saved', title: 'BugHunter tests', test: (n) => n.startsWith('saved:'), intro: 'Tests made by Flexi BugHunter: new tests it wrote, fixed copies of main-suite tests, or a flow saved with its account and values. BugHunter never changes the main suite - its work always lands here. They run like any other flow (queue, schedules, history, triage).' },
   { id: 'custom', title: 'Imported', test: (n) => n.startsWith('custom:'), intro: 'Scripts imported with the Import test button (or npm run import). Saved in tests/imported/.' },
 ];
