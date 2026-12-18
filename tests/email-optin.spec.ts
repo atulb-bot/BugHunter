@@ -7,6 +7,7 @@ import { generateRandomLetters } from '../utils/helpers';
 import { FlowReporter } from '../utils/flow-reporter';
 import { keepBrowserOpenIfSingleRun } from '../utils/free-trial-runner';
 import { ME, testEmail } from '../utils/my-details';
+import { checkLeadSaved } from '../utils/backend-check';
 
 /**
  * Email opt-in: project -> blank opt-in page + Thank You template -> Thank You published (URL copied)
@@ -39,8 +40,11 @@ test.describe('Email Opt-in', () => {
     await flow.step('Build the opt-in page (section, 2 columns, headline, form)', () => optin.buildOptinPage());
     await flow.step('Form fields + Form Submit Action -> Thank You URL', () => optin.setUpForm(thankYouUrl));
     const live = await flow.step('Publish the opt-in page and open it', () => optin.publishOptinAndOpenLive());
+    const optinUrl = live.url();
     const reached = await flow.step('Sign up on the live page -> Thank You page', () => optin.submitLiveForm(live, lead, thankYouUrl));
     expect(reached).toBeTruthy();
+
+    checkLeadSaved(lead.email, optinUrl); // only with BACKEND_CHECK=1
 
     flow.completed({ 'Thank-you URL': reached, 'Thank-you tab': 'left open' });
     await keepBrowserOpenIfSingleRun(live);

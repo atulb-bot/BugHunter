@@ -31,6 +31,8 @@ export function newBuyer(): Buyer {
   const suffix = pick(5);
   return { name: `${ME.firstName} ${suffix[0].toUpperCase()}${suffix.slice(1)}`, email: testEmail(pick(8)) };
 }
+/** the buyer whose details were filled in last (read by utils/backend-check.ts) */
+export let lastBuyer: Buyer | null = null;
 
 /**
  * Checkout page: First Name, Email ID (+ Phone / Billing / City / State / Country when shown)
@@ -382,6 +384,7 @@ async function emptyRequiredFields(page: Page): Promise<string[]> {
  * Phone: the 10-digit number typed key by key (country-code boxes ignore a pasted value).
  */
 export async function fillBuyerDetails(page: Page, buyer: Buyer, opts: { waitMs?: number; quiet?: boolean } = {}): Promise<void> {
+  lastBuyer = buyer;
   const nameParts = (buyer.name || ME.firstName).trim().split(/\s+/);
   const phone = digits(buyer.phone ?? ME.phone);
   const national = phone.length > 10 ? phone.slice(-10) : phone;

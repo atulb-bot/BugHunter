@@ -12,6 +12,7 @@ import { FunnelBuilderPage } from '../pages/FunnelBuilderPage';
 import { SalesPage } from '../pages/SalesPage';
 import { PaymentPage } from '../pages/PaymentPage';
 import { keepBrowserOpenIfSingleRun } from '../utils/free-trial-runner';
+import { checkOrderSaved } from '../utils/backend-check';
 import { FlowReporter } from '../utils/flow-reporter';
 
 /**
@@ -122,6 +123,7 @@ test.describe('FlexiFunnels Single Product (No Funnel)', () => {
       return paymentPage.completeFunnelPurchase(liveSalesPage, 'accept');
     });
     expectThankYouUrl(thankYouUrl);
+    checkOrderSaved(); // only with BACKEND_CHECK=1
     flow.completed({ 'Thank-you URL': String(thankYouUrl) });
 
     console.log('\n' + '#'.repeat(64));

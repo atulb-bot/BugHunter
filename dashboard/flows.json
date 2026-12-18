@@ -1473,6 +1473,29 @@
     }
    ]
   },
+  "check:tracking": {
+   "t": "Meta Pixel + CAPI check: one Lead per sign-up",
+   "d": "Read-only: which Pixel fires, PageView, CAPI mode, native or hand-built form, the Thank You Lead and its dedup id. Every hit to Meta is blocked.",
+   "s": [
+    "Form page: Pixel id, PageView, CAPI mode",
+    "Form type: native (sends Lead) or hand-built (sends none)",
+    "Thank You with ?event=lead: exactly one Lead, shared -ld- id",
+    "Reload keeps the same id (no double count)"
+   ],
+   "tags": [
+    "Read-only",
+    "No login needed"
+   ],
+   "fields": [
+    {
+     "key": "checkUrl",
+     "label": "Form page, Thank You page",
+     "hint": "Form page first, then its Thank You page, separated by a comma.",
+     "ph": "https://xyz.flexi-funnels.com/abc, https://xyz.flexi-funnels.com/def",
+     "required": true
+    }
+   ]
+  },
   "check:visual": {
    "t": "Visual check: has the page changed?",
    "d": "Read-only: compares screenshots (desktop + mobile) with the saved known-good look and shows changes in red.",

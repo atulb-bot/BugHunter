@@ -102,6 +102,8 @@
     "combo:single-split-proof": "playwright test tests/combo-single-split-proof.spec.ts --headed",
     "check:mobile": "playwright test tests/mobile-check.spec.ts --headed",
     "check:visual": "playwright test tests/visual-check.spec.ts --headed",
+    "check:tracking": "playwright test tests/tracking-check.spec.ts",
+    "check:backend": "node agent/qa/backendcheck.mts",
     "app:smoke": "playwright test tests/apps-smoke.spec.ts --headed",
     "preflight": "playwright test tests/preflight.spec.ts",
     "maint:cleanup-find": "playwright test tests/cleanup-test-data.spec.ts --headed",

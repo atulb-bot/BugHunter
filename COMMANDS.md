@@ -184,6 +184,9 @@ The report collects everything from that time window: every run (flow, result, t
 | **Find test data** (read-only): projects, products and funnels the tests created | Maintenance → Find test data | `npm run maint:cleanup-find` |
 | **Delete test data:** exactly the list from "Find", after you type DELETE | Maintenance → Delete test data | PowerShell `$env:CLEANUP_CONFIRM="DELETE"; npm run maint:cleanup-delete` |
 | **Mobile check** (read-only): iPhone 13, Pixel 7, iPad Mini; layout fits, CTA tappable, form usable | Check existing → Mobile check | `$env:CHECK_URL="https://..."; npm run check:mobile` |
+| **Meta Pixel + CAPI check** (read-only, hits to Meta blocked): Pixel id, PageView, CAPI mode, native vs hand-built form, one Lead with the shared -ld- id on Thank You, same id on reload. LEAD_SUBMIT=1 also submits the form (own test pages only) and checks the lead in FlexiFunnels | Check existing → Meta Pixel + CAPI check | `$env:CHECK_URL="<form page>, <thank-you page>"; npm run check:tracking` |
+| **Backend check** (read-only, FlexiFunnels MCP): a lead is saved exactly once / a buyer has a completed order | - | `npm run check:backend -- --lead <email> --page <url>` or `-- --order <email>` |
+| **Backend check inside a flow** (optin:email, single:product): `BACKEND_CHECK=1` logs whether the lead / order was really saved; `BACKEND_CHECK=strict` fails the run if not. Test profile by default, other profiles need `BACKEND_CHECK_ACCOUNT` | - | `$env:FF_ACCOUNT="test"; $env:BACKEND_CHECK="1"; npm run optin:email` |
 | **Visual check** (read-only): desktop + mobile screenshots vs the known-good look; changes in red | Check existing → Visual check | `$env:CHECK_URL="https://..."; npm run check:visual` |
 | **App smoke tests:** AI Site Builder, Website Cloner, Leads Navigator, Cookie Consent, AI Marketing Agent, Timeline Domination launch and load | Apps → App smoke tests | `npm run app:smoke` |
 
