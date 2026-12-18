@@ -686,6 +686,17 @@ let boardMode = false, boardQ = '';
 const BADGE = [[/creates/i, 'mk'], [/buys|pay/i, 'buy'], [/your project|uses your/i, 'own'], [/read-only/i, 'ro'], [/work in progress|production|deletes/i, 'warn']];
 const badgeHtml = (t) => `<span class="badge ${(BADGE.find(([re]) => re.test(t)) || [, ''])[1]}">${esc(t)}</span>`;
 const flowIndex = (n) => { const i = Object.keys(FLOWS).indexOf(n); return i < 0 ? 9999 : i; };
+/** What a flow does to the account, for the coloured badge on its card: read-only / creates data / buys (test mode). Tags first, else the script name. */
+function flowKind(name, m) {
+  const tg = (m.tags || []).join(' ');
+  if (/read-only/i.test(tg) || /^(check|inspect):/.test(name)) return { c: 'ro', label: '🟢 Read-only', tip: 'Only looks: nothing is created, published or bought' };
+  if (/buys|pay/i.test(tg) || /^(single|purchase|membership|membership-inr|trial|affiliate|combo):|^(funnel|split):(?!optin)|^captcha:single/.test(name)) return { c: 'buy', label: '🔴 Buys (test mode)', tip: 'Places test-mode orders' };
+  return { c: 'mk', label: '🟡 Creates data', tip: 'Creates projects / products / pages, buys nothing' };
+}
+/** Which profile the npm script forces (FF_ACCOUNT=...), else none (= the profile chosen in the run bar). */
+function flowAccount(s) { const m = /FF_ACCOUNT=(\w+)/.exec(s.command || ''); return m ? (m[1] === 'test' ? '🔵 Test account' : m[1] === 'whitelabel' ? '🔵 White label' : '🔵 Your account') : ''; }
+/** usual run time: average of the last passed runs (seconds), else of all finished runs */
+function avgRunSecs(last) { const ok = last.filter((r) => r.status === 'passed' && r.seconds), use = ok.length ? ok : last.filter((r) => r.seconds); return use.length ? Math.round(use.reduce((a, r) => a + r.seconds, 0) / use.length) : 0; }
 /** A flow's recent health: its last 10 finished runs (oldest -> newest), pass rate, and "flaky" = it keeps flipping. */
 function flowHealth(name) {
   const last = runs.filter((r) => r.script === name && r.status !== 'running' && groupEnvOk(r)).slice(0, 10).reverse();
@@ -727,12 +738,17 @@ function boardTiles() {
     return `<section class="board-sec">${secs.length > 1 || sec ? `<h3>${esc(sec || 'Other')}<span class="cnt">${items.length}</span></h3>` : ''}<div class="tiles">${items.map((s) => {
       const m = meta(s.name), lr = lastRunOf(s.name), need = m.fields.some((f) => f.required);
       const st = isRunningHere(s.name) ? 'running' : lr ? lr.status : 'none';
-      return `<article class="tile" data-open="${esc(s.name)}" tabindex="0" role="button" aria-label="Set up and run: ${esc(m.short || m.t)}">
-        <div class="tile-top"><label class="fsel" title="${need ? 'Asks for names: open it and press Add to queue' : 'Tick to queue it with others'}"><input type="checkbox" data-pick="${esc(s.name)}" ${caseSel.has(s.name) ? 'checked' : ''} ${need ? 'disabled' : ''} aria-label="Queue ${esc(m.short || m.t)}"></label>
-          <span class="tile-st ${cls(st)}" title="${lr ? 'Last run ' + esc(when(lr.started)) : ''}">${st === 'none' ? 'Not run yet' : esc(STATUS[st] || st)}${lr && st !== 'running' ? ` · ${esc(agoTxt(lr.started))}` : ''}</span>${favStar(s.name, m.short || m.t)}</div>
-        ${wlView && WL.area[s.name] ? `<span class="tile-area">${esc(WL.area[s.name])}</span>` : ''}<b>${esc(wlView ? m.t : (m.short || m.t))}</b><p>${esc(m.d)}</p>
-        ${healthHtml(flowHealth(s.name))}
-        <div class="badges">${favView && counts[s.name] ? `<span class="badge runs">${counts[s.name]} run${counts[s.name] === 1 ? '' : 's'}</span>` : ''}${m.tags.map(badgeHtml).join('')}${need ? '<span class="badge need">Asks for names</span>' : ''}</div></article>`; }).join('')}</div></section>`;
+      const kind = flowKind(s.name, m), acct = flowAccount(s), h = flowHealth(s.name), avg = avgRunSecs(h.last);
+      const failed = st === 'failed' || st === 'stopped', sg = sideGroupOf((GROUPS.find((x) => x.id !== 'fav' && x.id !== 'wl' && x.test(s.name)) || {}).id) || sideGroupOf(group);
+      const extra = m.tags.filter((x) => !/read-only|creates|buys|pay/i.test(x) && !(acct && /test account|your account/i.test(x)));
+      const full = m.d + (m.s && m.s.length ? '\n\nSteps:\n- ' + m.s.join('\n- ') : '');
+      return `<article class="tile${failed ? ' tile-failed' : ''}${caseSel.has(s.name) ? ' picked' : ''}" style="--g:${sg ? sg.color : 'var(--sky)'}" data-open="${esc(s.name)}" tabindex="0" role="button" aria-label="Set up and run: ${esc(m.short || m.t)}">
+        <div class="tile-top"><label class="fsel" title="${need ? 'Needs values: press Set up' : 'Tick to queue it with others'}"><input type="checkbox" data-pick="${esc(s.name)}" ${caseSel.has(s.name) ? 'checked' : ''} ${need ? 'disabled' : ''} aria-label="Queue ${esc(m.short || m.t)}"></label>
+          ${healthHtml({ ...h, last: h.last.slice(-5) })}<span class="tile-sp"></span>${favStar(s.name, m.short || m.t)}</div>
+        <div class="tile-meta"><span class="tile-st ${cls(st)}" title="${lr ? 'Last run ' + esc(when(lr.started)) : ''}">${st === 'none' ? 'Not run yet' : esc(STATUS[st] || st)}${lr && st !== 'running' ? ` · ${esc(agoTxt(lr.started))}` : ''}${avg ? ` · ~${Math.max(1, Math.round(avg / 60))} min` : ''}</span></div>
+        ${wlView && WL.area[s.name] ? `<span class="tile-area">${esc(WL.area[s.name])}</span>` : ''}<b>${esc(wlView ? m.t : (m.short || m.t))}</b><p title="${esc(full)}">${esc(m.d)}</p>
+        <div class="badges"><span class="badge kind ${kind.c}" title="${esc(kind.tip)}">${kind.label}</span>${acct ? `<span class="badge acct">${acct}</span>` : ''}${favView && counts[s.name] ? `<span class="badge runs">${counts[s.name]} run${counts[s.name] === 1 ? '' : 's'}</span>` : ''}${extra.map(badgeHtml).join('')}</div>
+        <div class="tile-act">${failed ? `<button class="btn sm warn" type="button" data-tile-resume="${esc(s.name)}" title="Carry on from the step where it stopped">↻ Resume</button>` : ''}${need ? `<button class="btn sm" type="button" data-tile-setup="${esc(s.name)}">⚙ Set up</button>` : `<button class="btn sm go" type="button" data-tile-run="${esc(s.name)}" ${API === null || st === 'running' ? 'disabled' : ''}>▶ Run</button>`}</div></article>`; }).join('')}</div></section>`;
   }).join('');
 }
 /** The strip on top of "Run a flow": what is running, the last run, this week's pass rate, open bugs - each one clickable. */
@@ -790,7 +806,11 @@ function bindBoard() {
   const bq = $('bq'); if (bq) bq.oninput = () => { boardQ = bq.value; $('boardBody').innerHTML = boardTiles(); };
   const back = $('bBack'); if (back) back.onclick = () => { boardMode = false; renderStage(); };
   const qb = $('bQueue'); if (qb) qb.onclick = async () => { const names = scripts.map((x) => x.name).filter((x) => caseSel.has(x)); if (!names.length) return; await runQueue(names); caseSel.clear(); renderStage(); renderTabs(); };
-  st.onclick = (e) => { if (!boardMode || e.target.closest('.fsel')) return; if (onFavClick(e)) return; const t = e.target.closest('[data-open]'); if (t) openSheet(t.dataset.open); };
+  st.onclick = (e) => { if (!boardMode || e.target.closest('.fsel')) return; if (onFavClick(e)) return;
+    const tb = e.target.closest('[data-tile-run],[data-tile-resume],[data-tile-setup]');
+    if (tb) { e.stopPropagation(); const n = tb.dataset.tileRun || tb.dataset.tileResume || tb.dataset.tileSetup;
+      if (tb.dataset.tileSetup) { openSheet(n); return; }
+      tb.disabled = true; startRun({ ...runDefaults(), script: n, ...(tb.dataset.tileResume ? { resume: true } : {}) }).then((ok) => { if (ok) toast(tb.dataset.tileResume ? 'Resuming - finished steps are skipped' : 'Started'); else tb.disabled = false; }); return; } const t = e.target.closest('[data-open]'); if (t) openSheet(t.dataset.open); };
   st.onkeydown = (e) => { if (!boardMode || e.key !== 'Enter' || e.target.closest('[data-fav]')) return; const t = e.target.closest('[data-open]'); if (t && !e.target.closest('.fsel')) openSheet(t.dataset.open); };
   st.onchange = (e) => { const c = e.target.closest('[data-pick]'); if (!boardMode || !c) return; c.checked ? caseSel.add(c.dataset.pick) : caseSel.delete(c.dataset.pick);
     const b = $('bQueue'); if (b) { b.disabled = !caseSel.size || API === null; b.textContent = `Queue ${caseSel.size ? caseSel.size + ' ' : ''}ticked`; } renderTabs(); };
